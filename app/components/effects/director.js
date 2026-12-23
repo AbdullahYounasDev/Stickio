@@ -70,35 +70,45 @@ function execution(fx, state, was, dt) {
     [fx.dark, fx.darkLasts] = [1.6, 1.6];
     ring(fx, x, y, { radius: 150, color: "#ffc94a", flat: 0.25, width: 10, life: 0.5 });
   }
-  if (at(EXECUTE.grab)) {
-    shout(fx, "SPARTAN WRATH", "#ffd35a");
-    flash(fx, 0.35, "#ffd35a");
-    burst(fx, x + dir * 30, y + 40, { count: 16, color: "#ffc94a", speed: 420, size: 3 });
+  const dirt = (from, count, speed) => burst(fx, from, y + 6, { count, color: "#c9a271", speed, size: 6, life: 0.6, angle: Math.PI / 2, fan: 2.6, streak: false });
+  if (at(EXECUTE.grab)) shout(fx, "SPARTAN WRATH", "#ffd35a");
+  if (at(EXECUTE.pull - 0.1)) {
+    // the axe tears out of the earth
+    dirt(x + dir * 32, 30, 300);
+    flash(fx, 0.25, "#ffd35a");
+    ring(fx, x + dir * 32, y + 4, { radius: 90, color: "#ffc94a", flat: 0.25, width: 9 });
   }
-  if (t > EXECUTE.grab && t < EXECUTE.chop) {
-    // power runs into him and up the haft
-    // embers rise around him, clear of his hands and the axe
-    if (Math.random() < dt * (fx.low ? 14 : 40)) {
-      const side = Math.random() < 0.5 ? -1 : 1;
-      mote(fx, { x: x + side * between(55, 130), y: y + between(0, 40), vx: -side * 40, vy: between(160, 340), life: 0.4, size: between(2, 4), color: Math.random() < 0.5 ? "#ffc94a" : "#ff5a1f" });
-    }
-    if (Math.random() < dt * (fx.low ? 8 : 26)) bolt(fx, [x + between(-120, 120), y + 620], [x - dir * 10, y + 200], { color: "#bfe3ff", width: 4, life: 0.14 });
+  if (at(EXECUTE.jump)) {
+    dirt(x, 34, 260);
+    ring(fx, x, y + 4, { radius: 130, color: "#ffe08a", flat: 0.22, width: 12 });
   }
-  if (at(EXECUTE.chop - 0.2)) {
-    for (let n = 0; n < 3; n++) arc(fx, x + dir * 20, y + 130, { dir, radius: 125 + n * 22, color: ["#fff", "#ffc94a", "#ff3b2a"][n], from: -2.6, to: 0.9, width: 20 - n * 5, life: 0.3 + n * 0.06 });
+  if (t > EXECUTE.jump && t < EXECUTE.chop) {
+    // embers trail him up, and the sky reaches for the blade
+    if (Math.random() < dt * (fx.low ? 16 : 46)) mote(fx, { x: x + between(-26, 26), y: state.drawY + between(0, 60), vy: between(-120, -30), life: 0.45, size: between(2, 5), color: Math.random() < 0.5 ? "#ffc94a" : "#ff5a1f" });
+    if (Math.random() < dt * (fx.low ? 8 : 22)) bolt(fx, [x + between(-140, 140), state.drawY + 620], [x - dir * 30, state.drawY + 270], { color: "#bfe3ff", width: 4, life: 0.14 });
   }
-  if (at(EXECUTE.whirl)) {
-    flash(fx, 0.5, "#ffe9b0");
-    [0, 0.1, 0.2].forEach((delay, n) => ring(fx, x, y + 90, { radius: 260 + n * 130, color: n ? "#ff7a2a" : "#ffe08a", flat: 0.3, width: 14 - n * 3, life: 0.6, delay }));
+  if (at(EXECUTE.chop - 0.12)) {
+    for (let n = 0; n < 3; n++) arc(fx, x + dir * 15, state.drawY + 135, { dir, radius: 130 + n * 24, color: ["#fff", "#ffc94a", "#ff3b2a"][n], from: -2.7, to: 0.9, width: 22 - n * 6, life: 0.3 + n * 0.07 });
+  }
+  if (at(EXECUTE.down)) dirt(x + dir * 60, 44, 380);
+  if (at(EXECUTE.pose)) {
+    // he stands over him
+    shout(fx, "FOR SPARTA", "#ffd35a");
+    pillar(fx, x, y, { height: 460, color: "#ffd35a", delay: 0, life: 0.7 });
+    ring(fx, x, y + 6, { radius: 210, color: "#ffc94a", flat: 0.24, width: 12, life: 0.7 });
+    burst(fx, x, y + 170, { count: 36, color: "#ffc94a", speed: 330, gravity: 200 });
+  }
+  if (at(EXECUTE.throw)) {
+    flash(fx, 0.4, "#ffe9b0");
+    arc(fx, x + dir * 10, y + 140, { dir, radius: 120, color: "#ffc94a", from: -2.4, to: 0.4, width: 20, life: 0.3 });
   }
   const reaper = state.war.reaper;
   if (reaper && Math.random() < dt * (fx.low ? 10 : 30)) bolt(fx, [reaper.x, reaper.y], [reaper.x + between(-90, 90), y], { color: "#9ad0ff", width: 3, life: 0.14 });
-  if (at(EXECUTE.lands)) smash(fx, x + dir * 60, y, 0.7);
+  if (at(EXECUTE.lands) && state.war.planted) smash(fx, state.war.planted.x, state.war.planted.y, 1.5);
 }
 
 // Something very heavy hitting the ground.
 function smash(fx, x, y, power) {
-  fx.cracks.push({ x, y, size: power, t: 0, life: 1.6 });
   ring(fx, x, y, { radius: 170 * power, color: "#ff8a3a", flat: 0.22, width: 13 * power });
   burst(fx, x, y + 8, { count: 46 * power, color: "#ffb04a", speed: 440 * power, angle: Math.PI / 2, fan: 2.6 });
   burst(fx, x, y + 14, { count: 24 * power, color: "#c9a271", speed: 160, size: 8, life: 0.8, gravity: -40, streak: false });
@@ -204,6 +214,8 @@ export function direct(fx, before, after, dt) {
       shout(fx, "ENRAGED", "#ff3b2a");
       flash(fx, 0.3, "#ff3b2a");
       ring(fx, foe.x, foe.y + 130, { radius: 190, color: "#ff3b2a", width: 10, life: 0.5 });
+    } else if (foe.state === "strike" && old.state === "windup" && foe.attack !== "wave") {
+      for (let n = 0; n < 2; n++) arc(fx, foe.x, foe.y + 115, { dir: foe.dir, radius: 190 + n * 32, color: n ? "#ff8a2a" : "#ff3b2a", from: -2.4, to: 0.75, width: 20 - n * 8, life: 0.28 });
     } else if (foe.crush && foe.hit && !old.hit) {
       smash(fx, foe.x + foe.dir * 110, foe.y, 0.8);
     }

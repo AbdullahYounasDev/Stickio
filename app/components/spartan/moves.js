@@ -104,17 +104,27 @@ export function spartanPose(base, man) {
       }
     }
   } else if (action?.name === "execute") {
-    // Stoop for the axe, heave it high, bring it down, then whirl it away and catch his breath.
-    const { grab, chop, whirl, time: all } = EXECUTE;
-    const keys = [[0, -24, -50, 56], [grab, -34, -16, 150], [chop * 0.82, -200, -30, -48], [chop, -52, -8, 132], [whirl, -40, -12, 140], [whirl + 0.14, -96, -2, 96], [all - 0.3, -100, -4, 90], [all, -6, -58, 58]];
+    const { grab, pull, jump, chop, down, pose: stood, throw: hurl, time: all } = EXECUTE;
+    // [time, shoulder, elbow, angle of what he holds]
+    const keys = [
+      [0, -24, -50, 56], [grab, -40, -8, 166], // down to the haft, its head in the earth
+      [pull - 0.14, -52, -40, 150], [pull, -150, -30, 24], // strain, and it tears free
+      [jump, -170, -55, -55], [jump + 0.4, -208, -30, -105], [chop - 0.14, -196, -22, -55], // high behind him
+      [chop, -76, -6, 104], [down + 0.06, -34, -10, 150], [stood - 0.2, -34, -10, 150], // through, into the ground
+      [stood + 0.15, -172, -8, 4], [hurl - 0.25, -168, -10, -8], // raised to the sky
+      [hurl - 0.06, -205, -46, -105], [hurl + 0.08, -78, -4, 82], [all - 0.4, -70, -12, 90], [all, -6, -58, 58],
+    ];
     const i = Math.max(1, keys.findIndex(([at]) => at >= action.t));
     const [a, b] = [keys[i - 1], keys[i]];
     const u = smooth(Math.min(1, Math.max(0, (action.t - a[0]) / (b[0] - a[0]))));
     sword = [1, 2, 3].map((n) => mix(a[n], b[n], u));
-    spine += -14 * ramp(action.t, grab, chop * 0.82) * (1 - ramp(action.t, chop * 0.82, chop)) + 34 * ramp(action.t, chop * 0.82, chop) * (1 - ramp(action.t, chop, whirl));
-    if (action.t > whirl && action.t < whirl + 0.45) spin = Math.cos(((action.t - whirl) / 0.45) * Math.PI * 2);
-    // the axe is in his hands from the stoop until he lets it fly
-    weapon = action.t < grab ? "sword" : action.t < whirl + 0.14 ? "axe" : "none";
+    const bend = (from, to, out, end) => ramp(action.t, from, to) * (1 - ramp(action.t, out, end));
+    spine += 30 * bend(0.1, grab, grab + 0.15, pull) // stooping
+      - 22 * bend(jump, jump + 0.4, chop - 0.2, chop) // arched at the top of the leap
+      + 38 * bend(chop - 0.16, chop, stood - 0.2, stood) // doubled over the blow
+      - 12 * bend(stood - 0.1, stood + 0.2, hurl - 0.25, hurl - 0.1) // chest out
+      - 20 * bend(hurl - 0.3, hurl - 0.06, hurl - 0.05, hurl + 0.08) + 26 * bend(hurl - 0.04, hurl + 0.12, all - 0.6, all - 0.2);
+    weapon = action.t < grab ? "none" : action.t < hurl + 0.04 ? "axe" : action.t < all - 0.35 ? "none" : "sword";
   } else if (action?.name === "javelin") {
     // Sheathe, draw a javelin over the shoulder, throw, and take up the sword again.
     const t = Math.min(1, action.t / EQUIPMENT.javelin.time);

@@ -16,11 +16,17 @@ export function spartanSounds(before, after) {
   if (is.action?.name === "execute") {
     const last = was.action?.name === "execute" ? was.action.t : -1;
     const passed = (moment) => last < moment && is.action.t >= moment;
+    const { grab, pull, jump, chop, down, pose, throw: hurl, lands } = EXECUTE;
     if (passed(0)) sounds.push("warHorn");
-    if (passed(EXECUTE.grab)) sounds.push("draw", "warcry");
-    if (passed(EXECUTE.chop - 0.2)) sounds.push("spin");
-    if (passed(EXECUTE.chop)) sounds.push("behead", "slam");
-    if (passed(EXECUTE.lands)) sounds.push("slam");
+    if (passed(grab)) sounds.push("draw");
+    if (passed(pull - 0.1)) sounds.push("land", "warcry");
+    if (passed(jump)) sounds.push("jump");
+    if (passed(chop - 0.14)) sounds.push("spin");
+    if (passed(chop)) sounds.push("behead", "slam");
+    if (passed(down)) sounds.push("land");
+    if (passed(pose)) sounds.push("warcry");
+    if (passed(hurl)) sounds.push("throw", "spin");
+    if (passed(lands)) sounds.push("slam");
   } else if (is.action) {
     const { name, move } = is.action;
     const time = name === "sword" ? SWORD[move].time : name === "taunt" ? TAUNT.time : EQUIPMENT.javelin.time;
@@ -62,8 +68,7 @@ export function spartanSounds(before, after) {
 // The sounds his enemies make.
 export function warSounds(before, after) {
   const sounds = [];
-  if (after.reaper && !before.reaper) sounds.push("spin", "warcry");
-  for (const foe of after.foes) {
+    for (const foe of after.foes) {
     const was = before.foes.find((f) => f.id === foe.id);
     const boss = foe.kind === "champion";
     if (!was) {

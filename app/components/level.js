@@ -5,7 +5,7 @@
 // made of gaps in the ground, blocks to stand on, or a low barrier to crouch under.
 // Every environment also has two mountains to climb.
 import { ZONE } from "./biomes";
-import { deal, mod, noise, shuffled } from "./random";
+import { deal, mod, noise, shuffled, world } from "./random";
 
 export { noise };
 
@@ -48,6 +48,8 @@ export function feature(i) {
   if (i === 0 || onMountain(i)) return null;
   let type = i >= 1 && i <= EASY.length ? shuffled(EASY, 900)[i - 1] : deal(ROUND, i, 100);
   if (!type) return null;
+  // Sparta is dry land: something to hop over stands where a trench would be.
+  if (world.mod === "SPARTA") type = { trench: "medium", stones: "double" }[type] ?? type;
   // Stones and tunnels reach close to the section's end, so they never sit beside a ledge.
   if (level(i) !== level(i + 1)) type = { stones: "trench", tunnel: "barrier" }[type] ?? type;
   const shift = type === "stones" || type === "tunnel" ? 0 : noise(i + 333) * 40 - 30; // not on a grid

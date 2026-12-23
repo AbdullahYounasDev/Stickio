@@ -2,8 +2,35 @@
 // and the numbers that fly up.
 import { Loose, Stains } from "./GoreScene";
 import Swordsman from "./Swordsman";
+import { land } from "../level";
 import { Axe } from "./ChampionLooks";
 import { ENEMIES } from "./types";
+
+// Ground broken in by something very heavy: a hollow that follows the lie of the land, broken
+// earth thrown up at its edges and cracks running down from it.
+function Dent({ dent: { x, width: w }, camera, ground }) {
+  const at = (u) => [x + u * w - camera, ground - land(x + u * w)];
+  const steps = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1];
+  const rim = steps.map((u) => at(u));
+  // the floor of the hollow, a little ragged
+  const floor = steps.map((u, i) => {
+    const [px, py] = at(u);
+    return [px, py + (1 - u * u) * w * 0.2 * (i % 2 ? 1 : 0.8)];
+  });
+  const line = (points) => points.map(([px, py]) => `${px.toFixed(1)} ${py.toFixed(1)}`).join(" L");
+  const clod = (u, size) => {
+    const [px, py] = at(u);
+    return `M${px - size} ${py + 1} L${px - size * 0.3} ${py - size * 0.9} L${px + size * 0.7} ${py - size * 0.4} L${px + size} ${py + 1} Z`;
+  };
+  return (
+    <g strokeLinejoin="round" strokeLinecap="round" fill="none">
+      <path d={`M${line(rim.map(([px, py]) => [px, py - 3]))} L${line([...floor].reverse())} Z`} fill="#3d2816" />
+      <path d={`M${line(floor)}`} stroke="#c79a5e" strokeWidth="3" />
+      <path d={`${clod(-1.12, 8)} ${clod(-0.94, 5)} ${clod(0.98, 7)} ${clod(1.17, 5)}`} fill="#a5763f" stroke="#3d2816" strokeWidth="1.5" />
+      <path d={`M${line([floor[2], [floor[2][0] - 8, floor[2][1] + 14]])} M${line([floor[4], [floor[4][0] + 5, floor[4][1] + 17]])} M${line([floor[6], [floor[6][0] + 11, floor[6][1] + 12]])}`} stroke="#3d2816" strokeWidth="2.5" />
+    </g>
+  );
+}
 
 // A kneeling boss: his axe thrown into the earth beside him, and the time left to use it.
 function Yield({ foe }) {
@@ -13,7 +40,7 @@ function Yield({ foe }) {
   return (
     <g>
       {!foe.picked && (
-        <g transform={`translate(${foe.dir * (20 + 58 * u)} ${-140 * (1 - u) - Math.sin(Math.PI * u) * 60 - 88 * u}) rotate(${foe.dir * (196 * u + 720 * (1 - u))})`}>
+        <g transform={`translate(${foe.dir * (20 + 130 * u)} ${-140 * (1 - u) - Math.sin(Math.PI * u) * 60 - 88 * u}) rotate(${foe.dir * (196 * u + 720 * (1 - u))})`}>
           <Axe />
         </g>
       )}
@@ -36,6 +63,13 @@ export default function BattleScene({ war, camera, ground, time }) {
   return (
     <g>
       <Stains stains={war.stains} camera={camera} ground={ground} />
+      {war.dents.map((d) => <Dent key={d.id} dent={d} camera={camera} ground={ground} />)}
+      {/* the hurled axe, standing where it struck */}
+      {war.planted && (
+        <g transform={`translate(${war.planted.x - camera} ${ground - war.planted.y - 88}) rotate(${war.planted.dir * 196})`} opacity={Math.min(1, (20 - war.planted.t) / 2)}>
+          <Axe />
+        </g>
+      )}
       {/* the ground breaking as the Warlord's wave runs along it */}
       {war.waves.map((w) => (
         <g key={w.id} transform={`translate(${w.x - camera} ${ground - w.y}) scale(${w.dir} 1)`} opacity={Math.min(1, (1.5 - w.t) * 4)} strokeLinejoin="round">

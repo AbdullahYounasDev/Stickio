@@ -32,3 +32,6 @@ export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = f
   if (warrior.action?.move !== "fury") warrior.action = null; // a hit breaks his stroke
   if (warrior.health === 0) Object.assign(warrior, { dead: true, action: null, trip: null, block: 0 });
 }
+
+// A hole broken into the ground, which stays.
+export const dent = (war, x, y, width) => (war.dents = [...war.dents, { id: war.next++, x, y, width }].slice(-8));

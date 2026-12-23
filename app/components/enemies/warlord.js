@@ -10,11 +10,16 @@
 // them break his guard. Mid-swing he shrugs off most of a blow. His real openings are as he
 // recovers, and while his guard is broken.
 import { PIT, surface } from "../level";
-import { blow, mark } from "./blows";
+import { blow, dent, mark } from "./blows";
+import { spurt } from "./gore";
 import { ENEMIES } from "./types";
 
 export const LEAP_TIME = 0.66;
 export const IMPACT_AT = 0.2; // seconds into his swing that the axe arrives
+// How far ahead of him the axe really sweeps (measured from the drawing), and how far off
+// he begins a swing.
+export const REACH = 238;
+const SWINGS_FROM = 200;
 const GUARD_HOLDS = 3; // blocked blows before the guard breaks
 const STUNNED = 1.9;
 const WAVE = { speed: 430, lasts: 1.5 };
@@ -22,7 +27,7 @@ const WAVE = { speed: 430, lasts: 1.5 };
 export const speak = (foe, key) => (foe.say = { text: ENEMIES[foe.kind].says[key], t: 0 });
 const enter = (foe, state) => Object.assign(foe, { state, t: 0 });
 const boast = (foe, lasts) => Object.assign(foe, { state: "taunt", t: 0, lasts });
-const windupOf = (foe) => (foe.attack === "leap" ? 0.5 : foe.attack === "wave" ? 0.75 : foe.power.windup * (foe.crush ? 1.7 : 1));
+const windupOf = (foe) => (foe.combo ? 0.26 : foe.attack === "leap" ? 0.5 : foe.attack === "wave" ? 0.75 : foe.power.windup * (foe.crush ? 1.7 : 1));
 
 // Does he turn this blow aside? how: the stroke, or "javelin".
 export function parry(war, warrior, foe, how, from) {
@@ -87,6 +92,7 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
     if (foe.y <= floor) {
       foe.y = floor;
       war.quake = 0.6;
+      dent(war, foe.x, foe.y, 105);
       boast(foe, 1.8);
       speak(foe, "arrive");
     }
@@ -94,7 +100,8 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   }
 
   if (foe.state === "dead") {
-    // nothing left to decide
+    // the neck of a beheaded man jets for a moment
+    if (foe.executed && foe.t < 1.5 && Math.random() < dt * 55) spurt(war, foe.x + foe.dir * 24, foe.y + 128 - Math.max(0, foe.t - 0.8) * 120, foe.dir * (Math.random() < 0.5 ? 1 : -1), 3, 1.5);
   } else if (foe.state === "taunt") {
     if (foe.t >= foe.lasts) enter(foe, "stand");
   } else if (warrior.dead) {
@@ -113,20 +120,20 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "block") {
     if (foe.t >= 0.3) enter(foe, "stand");
   } else if (foe.state === "walk" || foe.state === "stand") {
-    if (foe.special <= 0 && far > 190 && far < 560) {
+    if (foe.special <= 0 && far > 240 && far < 560) {
       foe.attack = foe.lastSpecial === "leap" ? "wave" : "leap";
       foe.lastSpecial = foe.attack;
       foe.special = foe.enraged ? 3.2 : 5;
       foe.crush = false;
       enter(foe, "windup");
+    } else if (foe.rest <= 0 && far <= SWINGS_FROM && Math.abs(y - foe.y) < 70) {
+      foe.crush = (foe.swings + 1) % ENEMIES[foe.kind].crushEvery === 0;
+      foe.attack = foe.crush ? "crush" : "cleave";
+      enter(foe, "windup");
     } else if (far > place + 8) {
       step += foe.dir * foe.power.speed;
       foe.walk = 1;
       foe.state = "walk";
-    } else if (foe.rest <= 0 && Math.abs(y - foe.y) < 70) {
-      foe.crush = (foe.swings + 1) % ENEMIES[foe.kind].crushEvery === 0;
-      foe.attack = foe.crush ? "crush" : "cleave";
-      enter(foe, "windup");
     } else foe.state = "stand"; // axe up, watching
   } else if (foe.state === "windup" && foe.t >= windupOf(foe)) {
     foe.swings += 1;
@@ -143,6 +150,7 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
     foe.y = landing + Math.sin(Math.PI * u) * 210;
     if (u >= 1) {
       war.quake = 0.45;
+      dent(war, foe.x, landing, 115);
       foe.slams += 1;
       if (Math.abs(x - foe.x) < 150 && y - foe.y < 45) blow(war, warrior, foe, him, { heavy: true });
       Object.assign(foe, { state: "strike", t: IMPACT_AT, hit: true });
@@ -156,13 +164,20 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
         foe.slams += 1;
         war.waves = [...war.waves, { id: war.next++, x: foe.x + foe.dir * 70, y: foe.y, dir: foe.dir, t: 0, spent: false }];
       } else {
-        if (foe.crush) war.quake = 0.3;
-        const reach = Math.max(120, place + 34) + (foe.crush ? 40 : 0);
+        if (foe.crush) {
+          war.quake = 0.3;
+          dent(war, foe.x + foe.dir * 150, floor, 65);
+        }
+        const reach = REACH + (foe.crush ? 15 : 0);
         // step back or jump high and it cuts only air
         if (Math.abs(x - foe.x) <= reach && Math.abs(y - foe.y) < (foe.crush ? 45 : 80)) blow(war, warrior, foe, him, { heavy: foe.crush });
       }
     }
-    if (foe.t >= 0.34) enter(foe, "recover");
+    if (foe.t >= 0.34) {
+      // every other cut comes straight back at you a second time
+      foe.combo = foe.attack === "cleave" && !foe.combo && foe.swings % 2 === 1 && far <= REACH;
+      enter(foe, foe.combo ? "windup" : "recover");
+    }
   } else if (foe.state === "recover" && foe.t >= foe.power.recover) {
     foe.rest = foe.enraged ? 0.45 : 0.9;
     enter(foe, "stand");

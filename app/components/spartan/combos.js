@@ -26,5 +26,15 @@ export function chooseStrike({ fury, grounded, running, chain }) {
 }
 export const IMPACT_LASTS = 1.1; // seconds the broken ground stays
 
-// Finishing a beaten boss with his own axe. All in seconds from the press.
-export const EXECUTE = { time: 2.7, grab: 0.4, chop: 1.05, whirl: 1.4, lands: 2.4, reach: 150, stand: 110 };
+// Finishing a beaten boss with his own axe, in seconds from the press: grip it, pull it from
+// the earth, spring, take his head on the way down, stand over him, and hurl the axe away.
+export const EXECUTE = {
+  time: 4, grab: 0.45, pull: 0.82, jump: 1.05, chop: 1.88, down: 1.96, pose: 2.5, throw: 3.15, lands: 3.8,
+  reach: 230, stand: 182, strike: 138, height: 175, flight: 620,
+};
+
+// Where the leap carries him. t: time into the finisher.
+export function leapOf(t) {
+  const u = Math.min(1, Math.max(0, (t - EXECUTE.jump) / (EXECUTE.down - EXECUTE.jump)));
+  return { u, height: Math.sin(Math.PI * u) * EXECUTE.height };
+}

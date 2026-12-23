@@ -1,15 +1,15 @@
 // The rules of battle: enemies arrive, close in and strike; his blows and javelins land;
 // health and shield wear down. No drawing here (see Swordsman.js and BattleScene.js).
-import { surface, terrain, PIT } from "../level";
+import { land, surface, terrain, PIT } from "../level";
 import { EXECUTE, SWORD } from "../spartan/combos";
-import { blow, mark } from "./blows";
+import { blow, dent, mark } from "./blows";
 import { parry, speak, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [] };
 
 const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
@@ -152,20 +152,32 @@ function finisher(war, warrior, dt, { x, y }) {
     if (action.t >= EXECUTE.grab) boss.picked = true;
     if (action.t >= EXECUTE.chop) {
       behead(war, boss, action.dir, { height: 118, up: 520 }); // he is on his knees, and it goes high
+      boss.executed = true; // he stays upright a moment, headless
       die(war, boss, action.dir, "execute");
+      dent(war, x + action.dir * 70, y, 55);
       mark(war, boss.x, boss.y + 260, "EXECUTED", "#ffd35a");
       war.quake = 0.5;
     }
   }
-  if (action.t >= EXECUTE.whirl && action.t < EXECUTE.lands) {
-    // round and round him in a widening circle
-    const u = (action.t - EXECUTE.whirl) / (EXECUTE.lands - EXECUTE.whirl);
-    const radius = 70 + 620 * u;
-    const angle = u * Math.PI * 7;
-    war.reaper = { x: x + Math.cos(angle) * radius, y: y + 95 + Math.sin(angle) * 34, turn: u * 2600, from: x };
-    for (const f of war.foes) {
-      if (f.state !== "dead" && !ENEMIES[f.kind].tough && Math.abs(f.x - x) <= radius) wound(war, f, f.health, x, "reap");
-    }
+  // He hurls the axe: it flies far, cutting down whoever is in its path, and where it
+  // bites the ground the blast takes everyone left.
+  const { throw: hurl, lands, flight } = EXECUTE;
+  if (action.t < hurl) return;
+  const u = Math.min(1, (action.t - hurl) / (lands - hurl));
+  const from = x + action.dir * 50;
+  const to = from + action.dir * flight;
+  const at = from + (to - from) * u;
+  const height = y + 130 + (land(to) + 88 - y - 130) * u + Math.sin(Math.PI * u) * 130;
+  const landed = u >= 1;
+  if (!landed) war.reaper = { x: at, y: height, turn: action.dir * u * (1440 + 196), from: x };
+  for (const f of war.foes) {
+    if (f.state !== "dead" && !ENEMIES[f.kind].tough && (landed || (f.x - at) * action.dir < 0 && (f.x - x) * action.dir > 0)) wound(war, f, f.health, x, "reap");
+  }
+  if (landed && !action.planted) {
+    warrior.action = { ...action, planted: true };
+    war.planted = { x: to, y: land(to), dir: action.dir, t: 0 };
+    war.quake = 0.55;
+    dent(war, to, land(to), 70);
   }
 }
 
@@ -247,7 +259,7 @@ function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
     id: war.next++, kind, power, x: at, y: terrain(at) + (boss ? 520 : 0), dir: -side, health: power.health, full: power.health, hit: false,
     state: boss ? "entrance" : "walk", t: 0, push: 0, walk: boss ? 0 : 1, cycle: Math.random(), swings: 0, stuck: [], lost: {}, headHits: 0, snap: 0, crush: false, seed: Math.floor(Math.random() * 1000),
     // the Warlord's own
-    vy: -250, rest: 0, special: 3, guard: 0, parries: 0, slams: 0,
+    vy: -250, rest: 0, special: 0.5, guard: 0, parries: 0, slams: 0,
   });
 }
 
@@ -265,6 +277,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
   for (const foe of war.foes) moveFoe(war, warrior, foe, dt, { x, y, dir }, spot.get(foe.id));
   updateWaves(war, warrior, dt, { x, y, dir });
   war.quake = Math.max(0, war.quake - dt);
+  if (war.planted && (war.planted = { ...war.planted, t: war.planted.t + dt }).t > 20) war.planted = null;
   updateGore(war, dt);
 
   for (const foe of war.foes) {

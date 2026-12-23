@@ -43,8 +43,10 @@ const FALL = {
 
 // Returns the pose, the pelvis height and the angle of the sword.
 export function swordsmanPose(foe, time) {
-  if (foe.state === "dead") {
-    const [height, spine, head, rHip, rKnee, lHip, lKnee, rArm, rElbow, lArm, lElbow] = track(FALL[foe.fall ?? "back"], foe.t);
+  // Beheaded by the finisher, he stays kneeling a moment before he topples.
+  const kneeling = foe.state === "yield" || (foe.executed && foe.t < 0.8);
+  if (foe.state === "dead" && !kneeling) {
+    const [height, spine, head, rHip, rKnee, lHip, lKnee, rArm, rElbow, lArm, lElbow] = track(FALL[foe.fall ?? "back"], foe.executed ? foe.t - 0.8 : foe.t);
     const foot = (hip, knee) => -90 - (hip + knee) * 0.35;
     return {
       height,
@@ -59,7 +61,7 @@ export function swordsmanPose(foe, time) {
 
   // knees a little bent: he comes on like a fighter, not a stroller
   // Beaten to his knees, weapon gone, head hanging, breathing hard.
-  if (foe.state === "yield") {
+  if (kneeling) {
     const heave = Math.sin(time * 5) * 3;
     const spine = 202 + heave;
     return {

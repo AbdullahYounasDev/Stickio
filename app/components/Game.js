@@ -19,7 +19,7 @@ import { spartanPose, STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
 import Spartan from "./spartan/Spartan";
 import { DroppedItems, Stones } from "./spartan/Items";
-import { EXECUTE, SWORD } from "./spartan/combos";
+import { EXECUTE, leapOf, SWORD } from "./spartan/combos";
 import { direct } from "./effects/director";
 import { drawFx } from "./effects/draw";
 import { busy, createFx, updateFx } from "./effects/particles";
@@ -71,6 +71,15 @@ const nameOf = (e) => (e.key.startsWith("Arrow") ? e.key : ACTIONS[e.code]);
 const ease = (value, target, rate, dt) => value + (target - value) * (1 - Math.exp(-rate * dt));
 
 // mod: the chosen age, or OVERALL. The world is already set up for it (see App).
+// How low he gets at each part of the finisher.
+function stoop(t) {
+  const { grab, pull, jump, down, pose } = EXECUTE;
+  if (t < pull - 0.14) return t < grab + 0.2 ? 0.95 : 0.7; // down at the haft, then heaving
+  if (t < pull) return 0.35;
+  if (t < jump) return 0.85; // gathering to spring
+  return t > down - 0.06 && t < pose - 0.15 ? 0.95 : 0; // landing deep, and holding it
+}
+
 export default function Game({ mod, onMenu }) {
   const hero = modOf(mod);
   const look = mod === OVERALL ? HERO : hero;
@@ -196,7 +205,6 @@ export default function Game({ mod, onMenu }) {
       const executing = spartan && warrior.action?.name === "execute";
       if (executing) [move, dir] = [0, warrior.action.dir];
       if (move && !trip && !stroke) dir = move;
-      if (executing) x = ease(x, warrior.action.stand, 14, dt); // a step to the axe
       facing = ease(facing, dir, 30, dt); // a quick turn
 
       if (grounded && !windup && !trip && stroke !== "fury" && !executing && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
@@ -228,6 +236,13 @@ export default function Game({ mod, onMenu }) {
       else if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
       else x = next;
 
+      // The finisher moves him itself: a step to the axe, then the leap.
+      const act = executing ? warrior.action : null;
+      if (act) {
+        const { u } = leapOf(act.t);
+        x = u > 0 ? act.stand - act.dir * (EXECUTE.strike - EXECUTE.stand) * u : ease(x, act.stand, 14, dt);
+      }
+
       // Up and down.
       const floor = floorAt(x);
       if (grounded && floor >= y - STEP_UP) {
@@ -244,6 +259,12 @@ export default function Game({ mod, onMenu }) {
         }
       }
       land = ease(land, 0, 9, dt);
+      if (act && act.t >= EXECUTE.jump && act.t < EXECUTE.down + 0.1) {
+        const { height } = leapOf(act.t);
+        [y, vy] = [floorAt(x) + height, 0];
+        if (grounded && height > 2) grounded = false;
+        else if (!grounded && height <= 2) [grounded, land] = [true, 1];
+      }
       // Remember the last spot well clear of a trench. Falling returns him there.
       if (grounded && surface(x - 36) > PIT && surface(x + 36) > PIT && !barrierAt(x, y, tall(0))) safe = { x, y };
       if (y < -180) {
@@ -264,7 +285,7 @@ export default function Game({ mod, onMenu }) {
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
       const down = warrior.dead || (trip?.kind === "fall" && trip.t < 1.15); // on the ground after a fall
-      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, executing && warrior.action.t < 0.4 ? 0.9 : 0, stroke === "fury" && warrior.action.struck && phase < 0.82 ? 0.9 : 0, windup ? 0.55 : 0, land * 0.6);
+      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, executing ? stoop(warrior.action.t) : 0, stroke === "fury" && warrior.action.struck && phase < 0.82 ? 0.9 : 0, windup ? 0.55 : 0, land * 0.6);
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
       time += dt;
