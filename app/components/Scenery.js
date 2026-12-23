@@ -30,6 +30,23 @@ export function Plant({ kind, color }) {
       </g>
     );
   }
+  if (kind === "bamboo") {
+    return (
+      <g stroke={color} fill="none" strokeLinecap="round">
+        {[[-18, -150, 0], [4, -200, 1], [24, -125, 2]].map(([x, top, n]) => (
+          <g key={n}>
+            <path d={`M${x} 0 L${x + 4} ${top}`} strokeWidth="8" strokeDasharray="30 3" strokeLinecap="butt" />
+            <path d={`M${x + 4} ${top + 20} q22 -16 34 -6 M${x + 3} ${top + 55} q-24 -14 -34 -2`} strokeWidth="5" />
+          </g>
+        ))}
+      </g>
+    );
+  }
+  if (kind === "dead") {
+    return (
+      <path d="M0 0 L-3 -70 L-30 -104 L-48 -100 M-30 -104 L-34 -132 M-3 -70 L6 -118 L-8 -150 M6 -118 L28 -138 M-1 -54 L30 -88 L52 -86 M30 -88 L36 -112" fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+    );
+  }
   if (kind === "palm") {
     return (
       <g fill="none" strokeLinecap="round">
@@ -57,103 +74,126 @@ export function Plant({ kind, color }) {
 
 // Something to look at in the distance. (0, 0) is its base.
 export function Landmark({ kind, time }) {
+  const flag = (x, y, color) => (
+    <g>
+      <path d={`M${x} ${y} v-34`} stroke="#2c2320" strokeWidth="3" />
+      <path d={`M${x} ${y - 34} q14 ${Math.sin(time * 4 + x) * 6} 28 0 v16 q-14 ${Math.sin(time * 4 + x) * 6} -28 0 Z`} fill={color} />
+    </g>
+  );
+  const ship = (sail, mark) => (
+    <g transform={`translate(0 ${-18 + Math.sin(time * 1.4) * 3}) rotate(${Math.sin(time) * 2})`}>
+      <path d="M-70 -8 Q0 26 70 -8 L54 18 H-54 Z" fill="#4a2c20" />
+      <path d="M-22 0 V-96 M28 0 V-76" stroke="#3a241a" strokeWidth="4" />
+      <path d="M-48 -88 H4 Q14 -56 4 -28 H-48 Q-36 -58 -48 -88 Z M8 -70 H48 Q56 -48 48 -24 H8 Q16 -46 8 -70 Z" fill={sail} />
+      {mark}
+    </g>
+  );
+
   switch (kind) {
-    case "tent":
+    case "temple":
       return (
-        <g>
-          <path d="M-60 0 L0 -70 L60 0 Z" fill="#46527f" />
-          <path d="M-16 0 L0 -44 L16 0 Z" fill="#ffc46b" />
-          <circle cx="92" cy="-6" r={11 + Math.sin(time * 9) * 2} fill="#ff9a3c" />
-          <circle cx="92" cy="-8" r="5" fill="#ffe08a" />
+        <g fill="#d9c7a8">
+          <rect x="-90" y="-10" width="180" height="10" />
+          {[-72, -44, -16, 12, 40, 68].map((x) => <rect key={x} x={x - 5} y="-84" width="12" height="74" />)}
+          <rect x="-86" y="-98" width="172" height="14" />
+          <path d="M-90 -98 L0 -134 L90 -98 Z" fill="#c4ae8c" />
         </g>
       );
-    case "pagoda":
+    case "dojo":
+    case "shiro": {
+      const wall = kind === "shiro" ? "#efe4d4" : "#2b3f4c";
       return (
-        <g fill="#6e4a70">
-          {[0, 1, 2, 3].map((n) => (
-            <g key={n} transform={`translate(0 ${-n * 42})`}>
-              <rect x={-30 + n * 5} y="-30" width={60 - n * 10} height="30" />
-              <path d={`M${-52 + n * 7} -26 Q0 -46 ${52 - n * 7} -26 L${30 - n * 5} -44 H${-30 + n * 5} Z`} fill="#4f3457" />
-              <rect x="-4" y="-20" width="8" height="12" fill="#ffd9a0" />
+        <g>
+          {kind === "shiro" && <path d="M-80 0 L-60 -34 H60 L80 0 Z" fill="#6a5a62" />}
+          {[0, 1, 2].map((n) => (
+            <g key={n} transform={`translate(0 ${-n * 42 - (kind === "shiro" ? 34 : 0)})`}>
+              <rect x={-42 + n * 9} y="-30" width={84 - n * 18} height="30" fill={wall} />
+              <path d={`M${-66 + n * 10} -26 Q0 -44 ${66 - n * 10} -26 L${40 - n * 9} -44 H${-40 + n * 9} Z`} fill="#23303c" />
+              <rect x="-5" y="-20" width="10" height="12" fill="#ffd28a" />
             </g>
           ))}
-          <path d="M0 -170 v-24" stroke="#4f3457" strokeWidth="4" />
         </g>
       );
-    case "boat":
+    }
+    case "domes":
       return (
-        <g transform={`translate(0 ${-18 + Math.sin(time * 1.4) * 3}) rotate(${Math.sin(time) * 2})`}>
-          <path d="M-46 0 H46 L30 16 H-30 Z" fill="#7a3f35" />
-          <path d="M0 0 V-82" stroke="#5a3a2a" strokeWidth="4" />
-          <path d="M3 -80 L44 -12 H3 Z" fill="#fff" />
-          <path d="M-3 -66 L-32 -12 H-3 Z" fill="#ffd3a8" />
+        <g fill="#8a4a5e">
+          <rect x="-96" y="-46" width="192" height="46" />
+          <rect x="-34" y="-80" width="68" height="40" />
+          <path d="M-36 -78 C-46 -112 -8 -112 0 -136 C8 -112 46 -112 36 -78 Z M-90 -44 C-92 -72 -52 -72 -54 -44 Z M54 -44 C52 -72 92 -72 90 -44 Z" fill="#c77a5a" />
+          <rect x="-112" y="-118" width="14" height="118" />
+          <path d="M-114 -116 q9 -28 18 0 Z" />
+          {[-66, -14, 22, 62].map((x) => <path key={x} d={`M${x} -10 v-14 q7 -12 14 0 v14 Z`} fill="#ffd28a" />)}
         </g>
       );
-    case "cabin":
+    case "church":
       return (
-        <g>
-          <rect x="-48" y="-52" width="96" height="52" fill="#6b4634" />
-          <path d="M-62 -48 L0 -100 L62 -48 Z" fill="#f5f9fd" />
-          <rect x="-30" y="-36" width="22" height="20" fill="#ffd978" />
-          <rect x="12" y="-32" width="20" height="32" fill="#3f2a20" />
-          {[0, 1, 2].map((n) => {
-            const t = (time * 0.25 + n / 3) % 1;
-            return <circle key={n} cx={30 + t * 26} cy={-92 - t * 60} r={6 + t * 12} fill="#fff" opacity={0.6 * (1 - t)} />;
-          })}
+        <g fill="#111815">
+          <path d="M-60 0 V-62 L-28 -86 L4 -62 V0 Z" />
+          <path d="M4 0 V-118 L14 -106 L22 -126 L30 -100 L34 -108 V0 Z" />
+          <path d="M19 -126 V-150 M10 -142 H28" stroke="#111815" strokeWidth="5" />
+          <path d="M-36 0 V-30 q8 -14 16 0 V0 Z" fill="#9fd44a" opacity="0.7" />
+          <path d="M55 0 v-24 M46 -16 h18 M82 0 v-18 M75 -12 h14 M-86 0 v-20 M-94 -13 h16" stroke="#111815" strokeWidth="5" />
         </g>
       );
-    case "balloon":
-      return (
-        <g transform={`translate(0 ${-190 + Math.sin(time * 0.7) * 12})`}>
-          <path d="M-22 40 L-10 70 M22 40 L10 70" stroke="#4a2f22" strokeWidth="2" />
-          <ellipse cx="0" cy="0" rx="42" ry="50" fill="#d9573f" />
-          <ellipse cx="0" cy="0" rx="18" ry="50" fill="#f5c04a" />
-          <rect x="-13" y="68" width="26" height="18" rx="3" fill="#7a4b2c" />
-        </g>
-      );
-    case "windmill":
-      return (
-        <g>
-          <path d="M-30 0 L-18 -100 H18 L30 0 Z" fill="#ece3d8" />
-          <path d="M-24 -98 L0 -122 L24 -98 Z" fill="#a34f4f" />
-          <g transform={`translate(0 -96) rotate(${(time * 25) % 360})`}>
-            {[0, 90, 180, 270].map((a) => (
-              <path key={a} d="M0 0 L6 -70 L22 -68 L8 -8 Z" transform={`rotate(${a})`} fill="#fff" stroke="#8a7a6a" strokeWidth="2" />
-            ))}
-            <circle r="7" fill="#8a7a6a" />
-          </g>
-        </g>
-      );
-    case "pyramid":
-      return (
-        <g>
-          <path d="M-130 0 L-30 -130 L70 0 Z" fill="#c77a52" />
-          <path d="M-30 -130 L70 0 H10 Z" fill="#9d5640" />
-          <path d="M40 0 L100 -78 L160 0 Z" fill="#b06a4c" />
-        </g>
-      );
+    case "longship":
+      return ship("#e8ded0", <path d="M-34 -86 V-30 M-14 -86 V-30 M28 -68 V-26 M-70 -8 q-18 -20 -8 -38 q14 2 16 14" stroke="#b8392f" strokeWidth="8" fill="none" />);
+    case "galleon":
+      return ship("#f2ead8", <g><rect x="-22" y="-118" width="30" height="20" fill="#111" /><circle cx="-7" cy="-110" r="5" fill="#fff" /></g>);
     default:
       return (
-        <g>
-          <path d="M-62 0 C-62 -76 62 -76 62 0 Z" fill="#cfeaf7" />
-          <path d="M-52 -26 H52 M-34 -48 H34 M-20 -26 V0 M18 -26 V0 M0 -48 V-26" stroke="#8fb8d0" strokeWidth="2" />
-          <path d="M40 0 V-20 C40 -40 70 -40 70 -20 V0 Z" fill="#cfeaf7" />
-          <path d="M47 0 V-18 C47 -30 63 -30 63 -18 V0 Z" fill="#ffcf7a" />
+        <g fill="#787d80">
+          <rect x="-70" y="-60" width="140" height="60" />
+          {[-84, 56].map((x) => (
+            <g key={x}>
+              <rect x={x} y="-98" width="28" height="98" fill="#868b8e" />
+              <path d={`M${x - 5} -98 L${x + 14} -130 L${x + 33} -98 Z`} fill="#7a3b3b" />
+              <rect x={x + 10} y="-80" width="8" height="14" fill="#2c2320" />
+            </g>
+          ))}
+          {[-56, -32, -8, 16, 40].map((x) => <rect key={x} x={x} y="-70" width="14" height="10" />)}
+          <path d="M-16 0 V-24 q16 -22 32 0 V0 Z" fill="#2c2320" />
+          {flag(-70, -128, "#c0392f")}
+          {flag(70, -128, "#2f5fa8")}
         </g>
       );
   }
+}
+
+// A soldier (or zombie) far away. (0, 0) is between the feet; marches on the spot.
+export function Soldier({ kind, time, phase }) {
+  const step = Math.sin(time * (kind === "zombie" ? 2.2 : 5) + phase) * (kind === "ninja" ? 12 : 8);
+  const zombie = kind === "zombie";
+  const color = { spartan: "#4a241c", ninja: "#05080c", arab: "#4a2430", zombie: "#6f8a4a", viking: "#2c3c4c", knight: "#3c4248", samurai: "#3a2236", pirate: "#123844" }[kind];
+  return (
+    <g stroke={color} strokeWidth="6" strokeLinecap="round" fill="none" transform={zombie ? `rotate(${9 + Math.sin(time + phase) * 5})` : undefined}>
+      <path d={`M${-step} 0 L0 -26 L${step} 0 M0 -26 L0 -52`} />
+      <path d={zombie ? `M0 -48 L24 ${-46 + step * 0.4} M0 -44 L22 ${-36 - step * 0.4}` : "M0 -46 L14 -34 M0 -46 L-10 -30"} strokeWidth="5" />
+      <circle cx={zombie ? 3 : 0} cy="-62" r="9" fill={color} stroke="none" />
+      {kind === "spartan" && <g><path d="M14 0 V-88" strokeWidth="3" /><circle cx="-4" cy="-38" r="13" fill="#b8863a" stroke="none" /><path d="M-10 -68 q10 -16 20 -2" stroke="#b8392f" /></g>}
+      {kind === "ninja" && <path d="M-8 -30 L12 -66 M-6 -64 q-16 2 -22 10" strokeWidth="3" />}
+      {kind === "arab" && <g><path d="M-9 -64 q9 -16 18 0" stroke="#e8dcc0" /><path d="M14 -34 q22 -6 26 -24" strokeWidth="3" stroke="#d8dde4" /></g>}
+      {kind === "viking" && <g><path d="M-8 -68 q-10 -2 -10 -12 M8 -68 q10 -2 10 -12" stroke="#e8ded0" strokeWidth="3" /><circle cx="8" cy="-38" r="12" fill="#9c3a30" stroke="none" /></g>}
+      {kind === "knight" && <g><path d="M14 -34 V-78 M8 -44 H20" strokeWidth="3" stroke="#c9d0d8" /><path d="M-16 -46 h16 v14 l-8 10 l-8 -10 Z" fill="#8a2f2a" stroke="none" /></g>}
+      {kind === "samurai" && <g><path d="M12 -34 q22 -10 30 -34" strokeWidth="3" stroke="#d8dde4" /><path d="M-12 -68 L0 -74 L12 -68 M-10 -72 q-4 -10 -10 -10 M10 -72 q4 -10 10 -10" strokeWidth="3" /></g>}
+      {kind === "pirate" && <g><path d="M-14 -68 q14 -14 28 0 Z" fill="#111" /><path d="M14 -34 q18 -8 20 -26" strokeWidth="3" stroke="#d8dde4" /></g>}
+    </g>
+  );
 }
 
 const wrap = (v, size) => ((v % size) + size) % size;
 
 const WEATHER = {
   snow: { n: 80, vx: -14, vy: 40, color: ["#fff"], r: 2.4 },
-  leaves: { n: 30, vx: -30, vy: 30, color: ["#d9632b", "#e8a33a"], r: 4.5 },
+  leaves: { n: 30, vx: -30, vy: 30, color: ["#8fbf5a", "#5f8f3f"], r: 4.5 },
   petals: { n: 40, vx: -26, vy: 24, color: ["#ffc2d6", "#fff0f5"], r: 4 },
   sand: { n: 45, vx: -120, vy: 5, color: ["#ffd9a0"], r: 1.3 },
   fireflies: { n: 24, vx: 6, vy: -5, color: ["#e4ff8a"], r: 2.2 },
   sparkle: { n: 40, vx: -4, vy: 9, color: ["#dffcff"], r: 1.8 },
   butterflies: { n: 9, vx: 16, vy: 0, color: ["#fff0a8", "#ff9fbd", "#fff"], r: 5 },
+  spores: { n: 30, vx: -5, vy: -14, color: ["#b6e35a"], r: 2.4 },
+  embers: { n: 30, vx: -12, vy: -26, color: ["#ffb45a", "#ff7a3c"], r: 2 },
+  crows: { n: 6, vx: 40, vy: 0, color: ["#1d2126"], r: 10 },
   gulls: { n: 6, vx: 34, vy: 0, color: ["#fff"], r: 9 },
 };
 
@@ -169,8 +209,8 @@ export function Weather({ kind, width, time, camera }) {
         const r = style.r * (0.6 + noise(i + 3) * 0.7);
         const color = style.color[i % style.color.length];
 
-        if (kind === "gulls" || kind === "butterflies") {
-          const gull = kind === "gulls";
+        if (kind === "gulls" || kind === "crows" || kind === "butterflies") {
+          const gull = kind !== "butterflies";
           const y = (gull ? 90 : 320) + noise(i + 2) * (gull ? 110 : 130) + Math.sin(time * (gull ? 1 : 2.3) + i) * (gull ? 9 : 26);
           const flap = Math.sin(time * (gull ? 5 : 16) + i * 2);
           return gull ? (
@@ -185,7 +225,7 @@ export function Weather({ kind, width, time, camera }) {
 
         const y = wrap(noise(i + 2) * 620 + time * style.vy * pace + sway, 620) - 10;
         const flat = kind === "leaves" || kind === "petals";
-        const twinkle = kind === "fireflies" || kind === "sparkle" ? 0.5 + 0.5 * Math.sin(time * 2.5 + i) : 0.85;
+        const twinkle = ["fireflies", "sparkle", "spores", "embers"].includes(kind) ? 0.5 + 0.5 * Math.sin(time * 2.5 + i) : 0.85;
         return (
           <ellipse key={i} cx={x} cy={y} fill={color} opacity={twinkle}
             rx={kind === "sand" ? r * 6 : r} ry={flat ? r * 0.55 : r}

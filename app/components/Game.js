@@ -223,6 +223,7 @@ export default function Game() {
     time: man.time,
     wind: man.pace,
     pop: Math.min(1, (man.time - man.changedAt) / 0.6),
+    crouch: man.crouch,
   });
   const turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
   const visible = Math.floor(man.blink * 10) % 2 === 0; // flashes after a fall

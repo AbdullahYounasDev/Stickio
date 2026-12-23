@@ -1,6 +1,6 @@
 // Things on the path. Each environment has its own; the sizes match what the man bumps into.
 
-const WOOD = "#7a4b2c", PALE = "#d9a86c", DARK = "#3d2415", STONE = "#9aa0a8", SHADE = "#676d78";
+const WOOD = "#7a4b2c", PALE = "#d9a86c", DARK = "#3d2415", STONE = "#9aa0a8", SHADE = "#676d78", IRON = "#4a4f57", GOLD = "#e8b84a";
 
 const planks = (l, t, w, h, a, b, line) => (
   <g stroke={line} strokeWidth="2">
@@ -36,21 +36,39 @@ const lying = (l, t, w, h, bark, cut, line) => (
 
 // Each drawing fills the box: left l, top t, width w, height h.
 const LOOKS = {
-  log: (l, t, w, h) => lying(l, t, w, h, WOOD, PALE, DARK),
-  pillar: (l, t, w, h) => lying(l, t, w, h, "#c98a58", "#edc089", "#8a5230"),
-  stump: (l, t, w, h) => (
-    <g>
-      <path d={`M${l - 6} ${t + h} L${l} ${t + h - 10} V${t + 3} H${l + w} V${t + h - 10} L${l + w + 6} ${t + h} Z`} fill={WOOD} />
-      <ellipse cx={l + w / 2} cy={t + 4} rx={w / 2} ry="5" fill={PALE} />
-      <ellipse cx={l + w / 2} cy={t + 4} rx={w / 4} ry="2.5" fill="none" stroke={WOOD} strokeWidth="1.5" />
+  // Sparta
+  drum: (l, t, w, h) => (
+    <g stroke="#8d816a" strokeWidth="2">
+      <rect x={l} y={t} width={w} height={h} rx="6" fill="#e8e0cf" />
+      {[0.2, 0.4, 0.6, 0.8].map((at) => <path key={at} d={`M${l + w * at} ${t + 3} v${h - 6}`} />)}
+      <rect x={l - 3} y={t} width="8" height={h} fill="#d3c8b2" />
     </g>
   ),
-  crates: (l, t, w, h) => planks(l, t, w, h, "#bd8550", "#a8713f", DARK),
-  bench: (l, t, w, h) => (
-    <g fill={STONE} stroke={SHADE} strokeWidth="2">
-      <rect x={l + 8} y={t + 10} width="12" height={h - 10} />
-      <rect x={l + w - 20} y={t + 10} width="12" height={h - 10} />
-      <rect x={l} y={t} width={w} height="12" rx="4" />
+  amphora: (l, t, w, h) => (
+    <g fill="#c0653a" stroke="#52250f" strokeWidth="2">
+      <path d={`M${l + w * 0.3} ${t + 6} C${l - 10} ${t + h * 0.3} ${l} ${t + h * 0.8} ${l + w * 0.34} ${t + h} H${l + w * 0.66} C${l + w} ${t + h * 0.8} ${l + w + 10} ${t + h * 0.3} ${l + w * 0.7} ${t + 6} Z`} />
+      <path d={`M${l + w * 0.3} ${t + 8} q-18 0 -10 18 M${l + w * 0.7} ${t + 8} q18 0 10 18`} fill="none" strokeWidth="4" />
+      <rect x={l + w * 0.22} y={t} width={w * 0.56} height="8" rx="3" />
+      <path d={`M${l + 4} ${t + h * 0.48} H${l + w - 4}`} stroke="#2a1006" strokeWidth="7" />
+    </g>
+  ),
+  shields: (l, t, w, h) => (
+    <g>
+      <rect x={l} y={t} width={w} height={h} fill="#6d5a44" />
+      <path d={`M${l} ${t + 2} H${l + w}`} stroke="#c89a4a" strokeWidth="5" />
+      {[0.24, 0.76].map((at) => (
+        <g key={at}>
+          <circle cx={l + w * at} cy={t + h / 2 + 2} r={h * 0.42} fill="#c89a4a" stroke="#5e431c" strokeWidth="3" />
+          <path d={`M${l + w * at - 9} ${t + h * 0.72} L${l + w * at} ${t + h * 0.3} L${l + w * at + 9} ${t + h * 0.72}`} fill="none" stroke="#9c2a22" strokeWidth="5" />
+        </g>
+      ))}
+    </g>
+  ),
+  // Ninja
+  bamboo: (l, t, w, h) => (
+    <g stroke="#2f4a1e" strokeWidth="2">
+      {[0, 1, 2].map((n) => <rect key={n} x={l} y={t + (n * h) / 3} width={w} height={h / 3} rx={h / 6} fill={n % 2 ? "#8fae4a" : "#a3c257"} />)}
+      <path d={`M${l + w * 0.2} ${t} v${h} M${l + w * 0.78} ${t} v${h}`} stroke="#6b4a2a" strokeWidth="6" />
     </g>
   ),
   lantern: (l, t, w, h) => (
@@ -61,109 +79,138 @@ const LOOKS = {
       <path d={`M${l - 4} ${t + h * 0.26} L${l + 8} ${t} H${l + w - 8} L${l + w + 4} ${t + h * 0.26} Z`} />
     </g>
   ),
-  rocks: (l, t, w, h) => (
-    <g fill={STONE} stroke={SHADE} strokeWidth="2" strokeLinejoin="round">
-      <path d={`M${l} ${t + h} L${l + 4} ${t + h * 0.35} L${l + w * 0.24} ${t} L${l + w * 0.5} ${t + h * 0.12} L${l + w * 0.56} ${t + h} Z`} />
-      <path d={`M${l + w * 0.42} ${t + h} L${l + w * 0.46} ${t + h * 0.24} L${l + w * 0.74} ${t} L${l + w - 3} ${t + h * 0.3} L${l + w} ${t + h} Z`} fill="#adb3bb" />
-    </g>
-  ),
-  barrel: (l, t, w, h) => (
-    <g>
-      <path d={`M${l + 3} ${t} H${l + w - 3} Q${l + w + 8} ${t + h / 2} ${l + w - 3} ${t + h} H${l + 3} Q${l - 8} ${t + h / 2} ${l + 3} ${t} Z`} fill="#a5673a" stroke={DARK} strokeWidth="2" />
-      <path d={`M${l - 1} ${t + h * 0.25} H${l + w + 1} M${l - 1} ${t + h * 0.75} H${l + w + 1}`} stroke="#4c4f57" strokeWidth="5" />
-    </g>
-  ),
-  castle: (l, t, w, h) => (
-    <g fill="#e8c07a" stroke="#a87c43" strokeWidth="2" strokeLinejoin="round">
-      <path d={`M${l} ${t + h} V${t} h12 v8 h10 v-8 h12 v18 h${w - 68} v-18 h12 v8 h10 v-8 h12 V${t + h} Z`} />
-      <path d={`M${l + w / 2 - 9} ${t + h} v-14 q9 -12 18 0 v14 Z`} fill="#a87c43" />
-      <path d={`M${l + 17} ${t} v-18 l16 6 l-16 6`} fill="#e5484d" stroke="#8a2b2f" />
-    </g>
-  ),
-  sled: (l, t, w, h) => (
-    <g fill="none" stroke="#a63a3a" strokeWidth="5" strokeLinecap="round">
-      <path d={`M${l + 4} ${t + h - 3} H${l + w - 12} q16 0 8 -18`} stroke="#6d7782" />
-      <path d={`M${l + 16} ${t + h - 4} v-16 M${l + w - 22} ${t + h - 4} v-16`} />
-      <rect x={l + 2} y={t} width={w - 8} height="14" rx="4" fill="#c04646" />
-    </g>
-  ),
-  snowman: (l, t, w, h) => (
-    <g fill="#fff" stroke="#9db6d0" strokeWidth="2">
-      <circle cx={l + w / 2} cy={t + h * 0.68} r={w * 0.5} />
-      <circle cx={l + w / 2} cy={t + h * 0.26} r={w * 0.33} />
-      <circle cx={l + w * 0.4} cy={t + h * 0.22} r="2" fill="#222" stroke="none" />
-      <circle cx={l + w * 0.6} cy={t + h * 0.22} r="2" fill="#222" stroke="none" />
-      <path d={`M${l + w / 2} ${t + h * 0.3} l12 3 l-12 3 Z`} fill="#f08a2c" stroke="none" />
-      <path d={`M${l + w * 0.2} ${t + h * 0.45} h${w * 0.6}`} stroke="#c0453f" strokeWidth="6" />
-    </g>
-  ),
-  ice: (l, t, w, h) => bricks(l, t, w, h, "#b4e2f7", "#96cfec", "#4f89ad"),
-  bricks: (l, t, w, h) => bricks(l, t, w, h, "#d69a64", "#bf7f4e", "#7a4428"),
-  pumpkins: (l, t, w, h) => (
-    <g stroke="#9c4a12" strokeWidth="2">
-      {[0.26, 0.74].map((at) => (
-        <g key={at}>
-          <ellipse cx={l + w * at} cy={t + h / 2} rx={w * 0.26} ry={h / 2} fill="#e9791f" />
-          <ellipse cx={l + w * at} cy={t + h / 2} rx={w * 0.11} ry={h / 2} fill="#f59132" />
-          <path d={`M${l + w * at} ${t + 2} q2 -10 9 -11`} fill="none" stroke="#4f6b2a" strokeWidth="4" />
-        </g>
+  palisade: (l, t, w, h) => (
+    <g stroke={DARK} strokeWidth="2">
+      {[0, 1, 2, 3, 4].map((n) => (
+        <path key={n} d={`M${l + (n * w) / 5} ${t + h} V${t + 10} l${w / 10} -10 l${w / 10} 10 V${t + h} Z`} fill={n % 2 ? "#7d5433" : "#93653e"} />
       ))}
+      <path d={`M${l} ${t + h * 0.4} H${l + w} M${l} ${t + h * 0.75} H${l + w}`} stroke="#c9b27a" strokeWidth="4" />
     </g>
   ),
-  mushroom: (l, t, w, h) => (
-    <g>
-      <rect x={l + w * 0.3} y={t + h * 0.4} width={w * 0.4} height={h * 0.6} rx="6" fill="#f0e2c6" />
-      <path d={`M${l - 8} ${t + h * 0.5} Q${l} ${t} ${l + w / 2} ${t} Q${l + w} ${t} ${l + w + 8} ${t + h * 0.5} Z`} fill="#c8402f" />
-      {[[0.2, 0.28], [0.5, 0.14], [0.76, 0.32]].map(([px, py]) => (
-        <circle key={px} cx={l + w * px} cy={t + h * py} r="4" fill="#fff" />
-      ))}
+  // Arabia
+  carpet: (l, t, w, h) => (
+    <g stroke="#4a1410" strokeWidth="2">
+      <rect x={l} y={t} width={w} height={h} rx={h / 2} fill="#a8322c" />
+      <path d={`M${l + w * 0.34} ${t} v${h} M${l + w * 0.62} ${t} v${h}`} stroke={GOLD} strokeWidth="7" />
+      <ellipse cx={l + h * 0.4} cy={t + h / 2} rx={h * 0.4} ry={h / 2} fill="#d9534a" />
+      <ellipse cx={l + h * 0.4} cy={t + h / 2} rx={h * 0.18} ry={h * 0.24} fill={GOLD} />
     </g>
   ),
-  hay: (l, t, w, h) => (
-    <g stroke="#a57c22" strokeWidth="2">
-      <rect x={l} y={t} width={w} height={h} rx="8" fill="#e3b84a" />
-      <path d={`M${l + 6} ${t + h * 0.3} h${w - 12} M${l + 10} ${t + h * 0.55} h${w - 24} M${l + 6} ${t + h * 0.78} h${w - 14}`} fill="none" />
-      <path d={`M${l + w * 0.3} ${t} v${h} M${l + w * 0.7} ${t} v${h}`} stroke="#7b4a26" strokeWidth="4" />
-    </g>
-  ),
-  beehive: (l, t, w, h) => (
-    <g fill="#e8b04a" stroke="#96671f" strokeWidth="2">
-      {[0, 1, 2, 3].map((n) => (
-        <rect key={n} x={l + [7, 2, -2, 1][n]} y={t + (n * h) / 4} width={w - 2 * [7, 2, -2, 1][n]} height={h / 4} rx={h / 8} />
-      ))}
-      <circle cx={l + w / 2} cy={t + h * 0.72} r="6" fill="#4a3210" />
-    </g>
-  ),
-  planter: (l, t, w, h) => (
-    <g>
-      {planks(l, t + 12, w, h - 12, "#8f6a4c", "#7d5a3f", DARK)}
-      {[0.12, 0.3, 0.5, 0.7, 0.88].map((at, n) => (
-        <circle key={at} cx={l + w * at} cy={t + 6 + (n % 2) * 4} r="8" fill={n % 2 ? "#c89bf5" : "#ff9fbd"} />
-      ))}
-    </g>
-  ),
-  pot: (l, t, w, h) => (
+  jar: (l, t, w, h) => (
     <g fill="#b5603a" stroke="#6e3420" strokeWidth="2">
       <path d={`M${l + 8} ${t + 8} Q${l - 8} ${t + h * 0.55} ${l + 8} ${t + h} H${l + w - 8} Q${l + w + 8} ${t + h * 0.55} ${l + w - 8} ${t + 8} Z`} />
       <rect x={l + 3} y={t} width={w - 6} height="9" rx="3" />
       <path d={`M${l + 2} ${t + h * 0.55} l8 -8 l8 8 l8 -8 l8 8 l8 -8`} fill="none" stroke="#f0c08a" />
     </g>
   ),
-  crystal: (l, t, w, h) => (
-    <g fill="#8fe3f0" stroke="#e5fdff" strokeWidth="1.5" strokeLinejoin="round">
-      <path d={`M${l} ${t + h} L${l + 4} ${t + 16} L${l + 13} ${t} L${l + 22} ${t + 18} L${l + 22} ${t + h} Z`} />
-      <path d={`M${l + 18} ${t + h} L${l + 22} ${t + 12} L${l + 33} ${t} L${l + w} ${t + 20} L${l + w} ${t + h} Z`} opacity="0.8" />
+  market: (l, t, w, h) => (
+    <g>
+      {planks(l, t + 14, w, h - 14, "#bd8550", "#a8713f", DARK)}
+      {[0.14, 0.34, 0.54].map((at) => <circle key={at} cx={l + w * at} cy={t + 9} r="9" fill="#e9791f" stroke="#9c4a12" />)}
+      <path d={`M${l + w * 0.68} ${t + 14} q4 -18 14 -14 q10 4 8 14 Z`} fill="#3f6fb0" stroke="#1d3a66" />
+    </g>
+  ),
+  // Zombies
+  coffin: (l, t, w, h) => (
+    <g stroke="#1c120c" strokeWidth="2">
+      <path d={`M${l} ${t + h * 0.5} L${l + w * 0.24} ${t} H${l + w} V${t + h} H${l + w * 0.24} Z`} fill="#5a4030" />
+      <path d={`M${l + w * 0.5} ${t + 6} V${t + h - 6} M${l + w * 0.36} ${t + h * 0.4} H${l + w * 0.64}`} stroke="#b9b39a" strokeWidth="4" />
+    </g>
+  ),
+  grave: (l, t, w, h) => (
+    <g>
+      <path d={`M${l} ${t + h} V${t + w / 2} A${w / 2} ${w / 2} 0 0 1 ${l + w} ${t + w / 2} V${t + h} Z`} fill="#8b9086" stroke="#3b4038" strokeWidth="2" />
+      <text x={l + w / 2} y={t + h * 0.55} textAnchor="middle" fontSize="14" fontFamily="Georgia, serif" fill="#2c2f2a">RIP</text>
+      <path d={`M${l + 6} ${t + h * 0.65} l8 8 l-4 6`} fill="none" stroke="#3b4038" strokeWidth="2" />
+    </g>
+  ),
+  crypt: (l, t, w, h) => (
+    <g>
+      {bricks(l, t, w, h, "#6d716a", "#5a5e57", "#2c2f2a")}
+      <circle cx={l + w / 2} cy={t + h * 0.45} r="12" fill="#e3e0cc" />
+      <path d={`M${l + w / 2 - 6} ${t + h * 0.62} h12 v8 h-12 Z`} fill="#e3e0cc" />
+      <path d={`M${l + w / 2 - 6} ${t + h * 0.43} h3 M${l + w / 2 + 3} ${t + h * 0.43} h3`} stroke="#14160f" strokeWidth="5" />
+    </g>
+  ),
+  // Vikings
+  logs: (l, t, w, h) => lying(l, t, w, h, WOOD, PALE, DARK),
+  mead: (l, t, w, h) => (
+    <g>
+      <path d={`M${l + 3} ${t} H${l + w - 3} Q${l + w + 8} ${t + h / 2} ${l + w - 3} ${t + h} H${l + 3} Q${l - 8} ${t + h / 2} ${l + 3} ${t} Z`} fill="#a5673a" stroke={DARK} strokeWidth="2" />
+      <path d={`M${l - 1} ${t + h * 0.25} H${l + w + 1} M${l - 1} ${t + h * 0.75} H${l + w + 1}`} stroke={IRON} strokeWidth="5" />
+    </g>
+  ),
+  runes: (l, t, w, h) => (
+    <g stroke="#3f4752" strokeWidth="2">
+      <path d={`M${l} ${t + h} L${l + 6} ${t + 8} L${l + w * 0.3} ${t} L${l + w * 0.46} ${t + h} Z`} fill="#8c96a3" />
+      <path d={`M${l + w * 0.5} ${t + h} L${l + w * 0.58} ${t + 4} L${l + w * 0.86} ${t} L${l + w} ${t + h} Z`} fill="#737e8c" />
+      <path d={`M${l + w * 0.2} ${t + 14} v24 l10 -12 l-10 -4 M${l + w * 0.72} ${t + 12} v28 M${l + w * 0.64} ${t + 20} l16 10`} fill="none" stroke="#7fe6ff" strokeWidth="3" />
+    </g>
+  ),
+  // Knights
+  anvil: (l, t, w, h) => (
+    <g fill={IRON} stroke="#1f2227" strokeWidth="2">
+      <path d={`M${l - 4} ${t + 4} L${l + 14} ${t} H${l + w} V${t + 13} H${l + w * 0.66} L${l + w * 0.6} ${t + h - 10} H${l + w * 0.8} V${t + h} H${l + w * 0.2} V${t + h - 10} H${l + w * 0.4} L${l + w * 0.34} ${t + 13} H${l + 14} Z`} />
+    </g>
+  ),
+  barrel: (l, t, w, h) => (
+    <g>
+      <path d={`M${l + 3} ${t} H${l + w - 3} Q${l + w + 8} ${t + h / 2} ${l + w - 3} ${t + h} H${l + 3} Q${l - 8} ${t + h / 2} ${l + 3} ${t} Z`} fill="#8f5a34" stroke={DARK} strokeWidth="2" />
+      <path d={`M${l - 1} ${t + h * 0.28} H${l + w + 1} M${l - 1} ${t + h * 0.72} H${l + w + 1}`} stroke={IRON} strokeWidth="5" />
+    </g>
+  ),
+  rampart: (l, t, w, h) => (
+    <g>
+      {bricks(l, t + 12, w, h - 12, "#a4a39c", "#8b8a83", "#4e4d48")}
+      {[0, 0.4, 0.8].map((at) => <rect key={at} x={l + w * at} y={t} width={w * 0.2} height="13" fill="#a4a39c" stroke="#4e4d48" strokeWidth="2" />)}
+    </g>
+  ),
+  // Samurai
+  taiko: (l, t, w, h) => (
+    <g stroke="#3a120c" strokeWidth="2">
+      <rect x={l} y={t} width={w} height={h} rx="12" fill="#a8322c" />
+      <ellipse cx={l + 12} cy={t + h / 2} rx="12" ry={h / 2} fill="#efe2c4" />
+      {[0.35, 0.55, 0.75, 0.92].map((at) => <circle key={at} cx={l + w * at} cy={t + 7} r="3" fill={GOLD} />)}
+    </g>
+  ),
+  sake: (l, t, w, h) => (
+    <g stroke="#5a4a2a" strokeWidth="2">
+      <rect x={l} y={t} width={w} height={h} rx="8" fill="#e6d3a0" />
+      <path d={`M${l} ${t + h * 0.22} H${l + w} M${l} ${t + h * 0.78} H${l + w}`} stroke="#8a6a3a" strokeWidth="5" />
+      <circle cx={l + w / 2} cy={t + h / 2} r={w * 0.22} fill="#b5302a" />
+    </g>
+  ),
+  // Pirates
+  cannonballs: (l, t, w, h) => (
+    <g fill="#2b2f36" stroke="#0f1114" strokeWidth="2">
+      {[[0.18, 0.74], [0.5, 0.74], [0.82, 0.74], [0.34, 0.28], [0.66, 0.28]].map(([px, py]) => (
+        <g key={`${px}-${py}`}>
+          <circle cx={l + w * px} cy={t + h * py} r={h * 0.27} />
+          <circle cx={l + w * px - 3} cy={t + h * py - 3} r="2" fill="#aeb6c2" stroke="none" />
+        </g>
+      ))}
+    </g>
+  ),
+  keg: (l, t, w, h) => (
+    <g>
+      {LOOKS.barrel(l, t, w, h)}
+      <text x={l + w / 2} y={t + h * 0.62} textAnchor="middle" fontSize="13" fontWeight="bold" fill="#f3e2b0">TNT</text>
+    </g>
+  ),
+  chest: (l, t, w, h) => (
+    <g stroke={DARK} strokeWidth="2">
+      <path d={`M${l} ${t + h * 0.4} Q${l} ${t} ${l + 18} ${t} H${l + w - 18} Q${l + w} ${t} ${l + w} ${t + h * 0.4} Z`} fill="#93603a" />
+      <rect x={l} y={t + h * 0.4} width={w} height={h * 0.6} fill="#7d4f2e" />
+      <path d={`M${l} ${t + h * 0.4} H${l + w} M${l + 14} ${t + 2} V${t + h} M${l + w - 14} ${t + 2} V${t + h}`} stroke={GOLD} strokeWidth="5" />
+      <rect x={l + w / 2 - 8} y={t + h * 0.32} width="16" height="18" rx="3" fill={GOLD} />
     </g>
   ),
 };
 
-// Steps are built from whatever the environment uses for its big obstacle.
-const STEP_LOOK = { crates: "crates", rocks: "rocks", castle: "bricks", ice: "ice", hay: "hay", planter: "crates", bricks: "bricks" };
-
 // Something to stand on. (x, y) is the left end of its base.
 export function Block({ look, x, y, width, height, biome }) {
-  const name = look === "step" ? STEP_LOOK[biome.looks.big] : biome.looks[look];
-  return LOOKS[name](x, y - height, width, height);
+  if (look === "step") return bricks(x, y - height, width, height, ...biome.stone);
+  return LOOKS[biome.looks[look]](x, y - height, width, height);
 }
 
 // A barrier to crouch under. (x, y) is the left end of its underside.
@@ -173,14 +220,21 @@ export function Barrier({ x, y, width, biome }) {
   const ropes = <path d={`M${x + 14} ${y - 30} V-500 M${right - 14} ${y - 30} V-500`} stroke="#4a3524" strokeWidth="4" />;
   const dots = (gap) => Array.from({ length: Math.floor((width - 12) / gap) + 1 }, (_, n) => x + 8 + n * gap);
 
-  if (kind === "icicles") {
-    const teeth = Math.round(width / 18);
-    const step = width / teeth;
-    const tips = Array.from({ length: teeth }, (_, n) => `L${right - (n + 0.5) * step} ${y} L${right - (n + 1) * step} ${y - 18}`).join(" ");
+  // A row of points hanging from a bar: spears, ninja blades or the teeth of a gate.
+  if (kind === "spears" || kind === "blades" || kind === "portcullis") {
+    const bar = { spears: "#7a4b2c", blades: "#3a2a20", portcullis: IRON }[kind];
+    const tip = kind === "spears" ? "#e0b45a" : "#cfd6de";
     return (
       <g>
         {ropes}
-        <path d={`M${x} ${y - 46} H${right} V${y - 18} ${tips} Z`} fill="#bfe6fb" stroke="#fff" strokeWidth="3" strokeLinejoin="round" />
+        <rect x={x} y={y - 46} width={width} height="14" fill={bar} stroke="#14100c" strokeWidth="2" />
+        {dots(19).map((at) => (
+          <g key={at}>
+            <path d={`M${at + 2} ${y - 32} V${y - 14}`} stroke={bar} strokeWidth="5" />
+            <path d={`M${at - 4} ${y - 15} L${at + 2} ${y} L${at + 8} ${y - 15} Z`} fill={tip} stroke="#14100c" />
+          </g>
+        ))}
+        {kind === "portcullis" && <path d={`M${x} ${y - 22} H${right}`} stroke={bar} strokeWidth="5" />}
       </g>
     );
   }
@@ -193,49 +247,48 @@ export function Barrier({ x, y, width, biome }) {
       </g>
     );
   }
+  if (kind === "awning") {
+    const stripe = width / Math.round(width / 23);
+    return (
+      <g>
+        {ropes}
+        {Array.from({ length: Math.round(width / 23) }, (_, n) => (
+          <path key={n} d={`M${x + n * stripe} ${y - 46} h${stripe} v34 q${-stripe / 2} 16 ${-stripe} 0 Z`} fill={n % 2 ? "#f0e2c0" : "#a8322c"} stroke="#4a1410" />
+        ))}
+      </g>
+    );
+  }
   if (kind === "net") {
     return (
       <g>
         {ropes}
         <rect x={x} y={y - 52} width={width} height="10" rx="4" fill="#8a5a34" />
         <g stroke="#e9ddb8" strokeWidth="2" fill="none">
-          {dots(18).map((at) => (
-            <path key={at} d={`M${at} ${y - 42} q8 20 0 34`} />
-          ))}
+          {dots(18).map((at) => <path key={at} d={`M${at} ${y - 42} q8 20 0 34`} />)}
           <path d={`M${x} ${y - 28} H${right} M${x} ${y - 14} H${right}`} />
         </g>
-        {dots(26).map((at) => (
-          <circle key={at} cx={at} cy={y - 6} r="6" fill="#e5744d" />
-        ))}
+        {dots(26).map((at) => <circle key={at} cx={at} cy={y - 6} r="6" fill="#2b2f36" />)}
       </g>
     );
   }
-  if (kind === "arch") {
+  if (kind === "prow") {
     return (
       <g>
         {ropes}
-        <rect x={x} y={y - 22} width={width} height="14" rx="7" fill="#4f7d45" />
-        {dots(15).map((at, n) => (
-          <circle key={at} cx={at} cy={y - 9 - (n % 3) * 7} r="8" fill={["#c89bf5", "#ff9fbd", "#fff0a8"][n % 3]} />
-        ))}
+        {lying(x, y - 32, width, 32, "#6b4630", PALE, DARK)}
+        <path d={`M${right - 6} ${y - 18} q30 -6 24 -40 q14 4 16 16 l-10 2 l6 8 q-10 22 -36 14 Z`} fill="#8a3f2c" stroke={DARK} strokeWidth="2" />
+        {dots(30).map((at) => <circle key={at} cx={at + 14} cy={y - 14} r="11" fill="#c94a3a" stroke={GOLD} strokeWidth="3" />)}
       </g>
     );
   }
-  if (kind === "lintel") {
-    return (
-      <g>
-        {ropes}
-        {bricks(x, y - 44, width, 44, "#d69a64", "#bf7f4e", "#7a4428")}
-      </g>
-    );
-  }
-  const leaf = biome.tree === "autumn" ? "#d9632b" : biome.edge;
   return (
     <g>
       {ropes}
-      {lying(x, y - 34, width, 34, WOOD, PALE, DARK)}
-      {dots(20).map((at, n) => (
-        <ellipse key={at} cx={at + 16} cy={y - 32 + (n % 2) * 4} rx="10" ry="6" fill={leaf} />
+      {lying(x, y - 34, width, 34, "#2d231c", "#5a4a3c", "#0d0a08")}
+      {dots(24).map((at, n) => (
+        <g key={at} stroke="#9aa096" strokeWidth="2.5" fill="none">
+          {[0, 1, 2].slice(0, 2 + (n % 2)).map((k) => <ellipse key={k} cx={at + 6} cy={y - 22 + k * 8} rx="3" ry="5" />)}
+        </g>
       ))}
     </g>
   );

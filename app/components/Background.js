@@ -3,7 +3,7 @@
 import { biomeOfSection, paletteAt, ZONE } from "./biomes";
 import { CLEARANCE, feature, land, mountain, mountainHeight, noise, SECTION, terrain } from "./level";
 import { Barrier, Block } from "./Obstacles";
-import { Landmark, Plant } from "./Scenery";
+import { Landmark, Plant, Soldier } from "./Scenery";
 
 export const GROUND = 500;
 const ZONE_WIDTH = ZONE * SECTION;
@@ -97,7 +97,7 @@ function Path({ width, camera, colours }) {
       {visible(camera, width, 14).map((i) => {
         const x = i * 14 + noise(i + 7) * 8;
         if (terrain(x) < 0) return null;
-        const size = ["pine", "sakura", "cypress", "autumn"].includes(biomeOfSection(Math.floor(x / SECTION)).tree) ? 1 : 0.45;
+        const size = ["pine", "sakura", "cypress", "bamboo", "dead"].includes(biomeOfSection(Math.floor(x / SECTION)).tree) ? 1 : 0.45;
         return (
           <path
             key={i}
@@ -209,7 +209,8 @@ export default function Background({ width, camera, lift, time }) {
         const biome = biomeOfSection(Math.floor((x - width / 2) / 0.4 / SECTION + width / 2 / SECTION));
         const base = biome.horizon === "sea" ? 430 + lift * 0.3 : GROUND - 12 + lift * 0.6;
         return (
-          <g key={i} transform={`translate(${x - camera * 0.4} ${base})`}>
+          // A neighbouring age's landmark fades away instead of lingering here.
+          <g key={i} transform={`translate(${x - camera * 0.4} ${base})`} style={{ opacity: biome === colours.biome ? 1 : 0, transition: "opacity 1.2s" }}>
             <Landmark kind={biome.landmark} time={time} />
           </g>
         );
@@ -227,6 +228,18 @@ export default function Background({ width, camera, lift, time }) {
           );
         })}
       </g>
+
+      {/* little bands of soldiers in the distance */}
+      {visible(camera * 0.75, width, 520).flatMap((i) => {
+        if (noise(i + 5000) >= 0.7) return [];
+        const start = i * 520 + noise(i + 5100) * 200;
+        const { army } = biomeOfSection(Math.floor(start / 0.75 / SECTION));
+        return Array.from({ length: 2 + Math.floor(noise(i + 5200) * 3) }, (_, n) => (
+          <g key={`${i}-${n}`} opacity="0.85" transform={`translate(${start + n * 38 - camera * 0.75} ${GROUND + 4 + lift * 0.85}) scale(0.8)`}>
+            <Soldier kind={army} time={time} phase={n * 1.7 + i} />
+          </g>
+        ));
+      })}
 
       <g transform={`translate(0 ${lift})`}>
         <Path width={width} camera={camera} colours={colours} />

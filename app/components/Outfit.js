@@ -1,9 +1,9 @@
-// What he wears in each environment. Everything is attached to a joint, so it moves with him.
+// What he wears and carries in each age. Everything hangs from a joint, so it moves with him.
 //
-// Head and neck pieces are drawn around (0, 0) with x pointing forwards and y down.
-// The head is a circle of radius 23.
+// Head, neck and back pieces are drawn around (0, 0) with x pointing forwards and y down.
+// The head is a circle of radius 23. Hand pieces are drawn upright, around the fist.
 
-const INK = "#24160f";
+const INK = "#1c120c", STEEL = "#d8dfe8", GOLD = "#e8b84a", BRONZE = "#c89a4a", WOOD = "#7a4b2c";
 
 // A scarf or cloth that streams out behind him, more the faster he walks.
 function Tail({ color, stripe, x, y, time, wind, length = 62, width = 11 }) {
@@ -19,160 +19,201 @@ function Tail({ color, stripe, x, y, time, wind, length = 62, width = 11 }) {
   );
 }
 
-const Scarf = ({ color, stripe, time, wind }) => (
+// A cloak that billows behind him as he walks.
+function Cape({ color, trim, time, wind }) {
+  const flare = 14 + wind * 44 + Math.sin(time * 4) * (2 + wind * 6);
+  const ripple = Math.sin(time * 5 - 1.5) * (2 + wind * 5);
+  const d = `M4 -8 Q-22 -4 ${-16 - flare * 0.6} 34 T${-14 - flare} ${84 - wind * 16} Q${-8 - flare * 0.5} ${76 + ripple} -10 ${80 - wind * 10} Q-2 40 4 -8 Z`;
+  return <path d={d} fill={color} stroke={trim ?? INK} strokeWidth="3" strokeLinejoin="round" />;
+}
+
+const Sword = ({ curve = 0, long = 58, guard = GOLD }) => (
   <g>
-    <Tail color={color} stripe={stripe} x={-8} y={-5} time={time} wind={wind} />
-    <rect x="-15" y="-13" width="30" height="16" rx="8" fill={color} stroke={INK} strokeWidth="1.5" />
+    <path d={`M-3 -6 Q${curve - 4} ${-long * 0.6} ${curve} ${-long} Q${curve + 9} ${-long * 0.55} 5 -6 Z`} fill={STEEL} stroke={INK} strokeWidth="2" strokeLinejoin="round" />
+    <path d="M-11 -5 H13" stroke={guard} strokeWidth="6" strokeLinecap="round" />
+    <path d="M1 -3 V16" stroke={WOOD} strokeWidth="7" strokeLinecap="round" />
   </g>
 );
 
-const Glasses = () => (
-  <g stroke={INK} strokeWidth="3" fill="#1d2b3a">
-    <path d="M-20 -6 L4 -5" fill="none" />
-    <rect x="3" y="-10" width="16" height="11" rx="5" />
-    <path d="M7 -7 l4 0" stroke="#bfe6fb" strokeWidth="2" />
+const RoundShield = ({ face, rim, mark }) => (
+  <g>
+    <circle r="31" fill={face} stroke={INK} strokeWidth="2" />
+    <circle r="25" fill="none" stroke={rim} strokeWidth="6" />
+    {mark}
+    <circle r="7" fill={rim} stroke={INK} strokeWidth="1.5" />
   </g>
 );
 
-const Flowers = ({ at, colors }) =>
-  at.map(([x, y], n) => (
-    <g key={n} transform={`translate(${x} ${y})`}>
-      {[0, 72, 144, 216, 288].map((a) => (
-        <ellipse key={a} cx="0" cy="-5" rx="4" ry="5.5" transform={`rotate(${a})`} fill={colors[n % colors.length]} stroke={INK} strokeWidth="0.8" />
-      ))}
-      <circle r="3" fill="#ffd34d" />
-    </g>
-  ));
+// A hand piece tipped by some degrees. Long weapons dip forward when he crouches.
+const held = (angle, Part) => ({ time, crouch }) => (
+  <g transform={`rotate(${angle + Math.sin(time * 2.5) * 3 + crouch * 55})`}>{Part}</g>
+);
 
-// Each outfit may have pieces for the head, the neck, the back and the front hand.
 export const OUTFITS = {
-  FOREST: {
+  SPARTA: {
     head: () => (
+      <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+        <path d="M-26 -16 Q-30 -56 4 -54 Q28 -52 34 -34 Q10 -46 -14 -34 L-30 -2 Q-36 -10 -26 -16 Z" fill="#c92f2a" />
+        <path d="M-25 8 Q-32 -32 2 -34 Q30 -32 27 -6 L20 -6 L20 -12 L4 -10 L8 14 L-4 14 L-8 2 Z" fill={BRONZE} />
+        <path d="M-25 -14 Q0 -24 27 -14" fill="none" stroke="#7a5a24" />
+      </g>
+    ),
+    back: (p) => <Cape color="#b52a26" {...p} />,
+    hand: held(8, (
+      <g>
+        <path d="M0 54 V-96" stroke={WOOD} strokeWidth="6" strokeLinecap="round" />
+        <path d="M0 -122 L9 -98 L0 -90 L-9 -98 Z" fill={STEEL} stroke={INK} strokeWidth="2" />
+      </g>
+    )),
+    shield: () => <RoundShield face={BRONZE} rim="#8a6a2a" mark={<path d="M-11 13 L0 -15 L11 13" fill="none" stroke="#a82a22" strokeWidth="6" />} />,
+  },
+  NINJA: {
+    head: ({ time, wind }) => (
       <g stroke={INK} strokeWidth="2">
-        <path d="M-20 -13 Q-19 -44 0 -42 Q19 -44 20 -13 Z" fill="#8a6a3c" />
-        <path d="M-20 -20 H20 V-13 H-20 Z" fill="#3f5a34" />
-        <ellipse cx="2" cy="-13" rx="36" ry="6" fill="#a37f48" />
-        <path d="M-14 -20 q-12 -14 -6 -28 q11 8 6 28" fill="#d9573f" />
+        <Tail color="#c92f2a" x={-22} y={-10} time={time} wind={wind} length={56} width={8} />
+        <path d="M-24 2 Q-30 -30 0 -27 Q28 -28 25 -8 L-2 -6 L22 3 Q22 25 0 25 Q-20 24 -24 2 Z" fill="#141a26" />
+        <path d="M-22 -14 Q0 -20 25 -13" fill="none" stroke="#c92f2a" strokeWidth="7" />
+        <rect x="6" y="-19" width="13" height="9" rx="2" fill={STEEL} />
       </g>
     ),
     back: () => (
-      <g stroke={INK} strokeWidth="2">
-        <rect x="-34" y="0" width="28" height="44" rx="9" fill="#7a5a34" />
-        <rect x="-36" y="-10" width="30" height="14" rx="7" fill="#c0453f" />
-        <rect x="-30" y="20" width="18" height="15" rx="4" fill="#9a764a" />
+      <g transform="translate(-14 14) rotate(-38)">
+        <rect x="-5" y="-12" width="10" height="66" rx="4" fill="#141a26" stroke="#c92f2a" strokeWidth="2" />
+        <path d="M0 -14 V-38" stroke="#c92f2a" strokeWidth="8" strokeLinecap="round" />
+        <path d="M-9 -13 H9" stroke={GOLD} strokeWidth="5" />
       </g>
     ),
     hand: ({ time }) => (
-      <g transform={`rotate(${Math.sin(time * 3) * 7})`}>
-        <circle cy="20" r="34" fill="#ffd978" opacity="0.18" />
-        <circle cy="20" r="21" fill="#ffd978" opacity="0.28" />
-        <path d="M-7 10 Q0 -6 7 10" fill="none" stroke={INK} strokeWidth="3" />
-        <rect x="-10" y="10" width="20" height="24" rx="5" fill="#ffe59a" stroke={INK} strokeWidth="2.5" />
-        <path d="M-12 10 H12 M-12 34 H12 M0 14 V30" stroke={INK} strokeWidth="3" />
+      <g transform={`rotate(${time * 140})`}>
+        <path d="M0 -19 L5 -5 L19 0 L5 5 L0 19 L-5 5 L-19 0 L-5 -5 Z" fill={STEEL} stroke={INK} strokeWidth="2" />
+        <circle r="3.5" fill={INK} />
       </g>
     ),
   },
-  BLOSSOM: {
-    head: () => (
-      <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
-        <path d="M-42 -9 L0 -46 L42 -9 Q0 -20 -42 -9 Z" fill="#e8c88a" />
-        <path d="M0 -46 L-20 -14 M0 -46 V-17 M0 -46 L20 -14" fill="none" strokeWidth="1" />
-        <Flowers at={[[20, -24]]} colors={["#ff9fbd"]} />
-      </g>
-    ),
-    neck: (p) => <Scarf color="#f48fb1" stripe="#fff" {...p} />,
-  },
-  BEACH: {
-    head: () => (
-      <g stroke={INK} strokeWidth="2">
-        <Glasses />
-        <path d="M-19 -14 Q-18 -40 0 -40 Q18 -40 19 -14 Z" fill="#f3d27e" />
-        <ellipse cx="1" cy="-14" rx="39" ry="7" fill="#f7dc92" />
-        <path d="M-19 -21 H19 V-15 H-19 Z" fill="#e5484d" />
-      </g>
-    ),
-    neck: () => <path d="M-13 -6 Q2 20 15 -6" fill="none" stroke="#ff8a3c" strokeWidth="6" strokeDasharray="1 8" strokeLinecap="round" />,
-    hand: ({ time }) => (
-      <g transform={`rotate(${Math.sin(time * 2.4) * 5})`} stroke={INK} strokeWidth="2">
-        <path d="M-12 10 H12 L8 36 H-8 Z" fill="#3fb6d6" />
-        <path d="M-12 10 Q0 -8 12 10" fill="none" strokeWidth="3" />
-        <path d="M5 10 l10 -18" stroke="#e5484d" strokeWidth="4" />
-      </g>
-    ),
-  },
-  SNOW: {
-    head: ({ time }) => (
-      <g stroke={INK} strokeWidth="2">
-        <path d="M-25 -7 Q-26 -44 0 -43 Q26 -44 25 -7 Z" fill="#d93f45" />
-        <rect x="-27" y="-16" width="54" height="13" rx="6" fill="#fff" />
-        <path d="M-12 -40 V-17 M0 -43 V-17 M12 -40 V-17" fill="none" stroke="#a82c33" />
-        <circle cx={-6 + Math.sin(time * 4) * 2} cy="-49" r="10" fill="#fff" />
-      </g>
-    ),
-    neck: (p) => <Scarf color="#2f9e6e" stripe="#fff" {...p} />,
-  },
-  AUTUMN: {
-    head: () => (
-      <g stroke={INK} strokeWidth="2">
-        <path d="M-27 -11 Q-34 -40 -2 -38 Q30 -40 27 -18 L38 -11 Q10 -20 -27 -11 Z" fill="#8a4b2a" />
-        <path d="M-2 -38 l3 -9" fill="none" strokeWidth="3" />
-        <path d="M-16 -30 q-18 -6 -16 -22 q18 2 16 22" fill="#f0a030" />
-      </g>
-    ),
-    neck: (p) => <Scarf color="#e8862e" stripe="#7a3416" {...p} />,
-  },
-  MEADOW: {
-    head: () => (
-      <g>
-        <path d="M-24 -10 Q0 -34 24 -10" fill="none" stroke="#4f7d45" strokeWidth="6" strokeLinecap="round" />
-        <Flowers at={[[-23, -11], [-13, -22], [1, -26], [15, -21], [24, -10]]} colors={["#c89bf5", "#ff9fbd", "#ffffff"]} />
-      </g>
-    ),
-    back: ({ time }) => (
-      <g stroke={INK} strokeWidth="1.5" transform={`translate(-14 16) scale(${0.55 + Math.abs(Math.sin(time * 7)) * 0.45} 1)`}>
-        <ellipse cx="-26" cy="-4" rx="24" ry="17" fill="#9fd8ff" transform="rotate(25 -26 -4)" />
-        <ellipse cx="-20" cy="22" rx="15" ry="11" fill="#c89bf5" transform="rotate(-20 -20 22)" />
-      </g>
-    ),
-  },
-  DESERT: {
+  ARABIA: {
     head: ({ time, wind }) => (
       <g stroke={INK} strokeWidth="2">
-        <Tail color="#f4ead6" x={-20} y={-8} time={time} wind={wind} length={52} width={17} />
-        <path d="M-27 -4 Q-31 -43 0 -42 Q28 -42 26 -14 Q0 -20 -16 -10 L-18 12 Z" fill="#f4ead6" />
-        <path d="M-25 -20 Q0 -30 26 -18" fill="none" stroke="#c0453f" strokeWidth="6" />
-        <Glasses />
+        <Tail color="#f4ead6" x={-20} y={-8} time={time} wind={wind} length={52} width={18} />
+        <path d="M-27 -4 Q-31 -43 0 -42 Q28 -42 26 -14 Q0 -20 -16 -10 L-18 14 Z" fill="#f4ead6" />
+        <path d="M-26 -18 Q0 -29 26 -18 M-26 -25 Q0 -36 24 -26" fill="none" stroke="#1c120c" strokeWidth="4" />
       </g>
     ),
-    neck: (p) => <Scarf color="#c9724a" {...p} />,
+    back: (p) => <Cape color="#2f5a74" trim={GOLD} {...p} />,
+    hand: held(32, <Sword curve={22} long={66} />),
+    shield: () => <RoundShield face="#8a3a2a" rim={GOLD} mark={<path d="M5 -14 A15 15 0 1 0 5 14 A19 19 0 0 1 5 -14 Z" fill={GOLD} />} />,
   },
-  AURORA: {
+  ZOMBIES: {
     head: () => (
       <g stroke={INK} strokeWidth="2">
-        <path d="M-20 4 Q-38 -46 2 -40 Q38 -36 22 6" fill="none" stroke="#e9f4fb" strokeWidth="14" strokeLinecap="round" strokeDasharray="1 9" />
-        <path d="M-19 -13 Q-18 -38 2 -35 Q22 -34 20 -15" fill="#3d6fb6" />
-        <circle cx="-5" cy="1" r="11" fill="#7fe0d0" />
-        <circle cx="-5" cy="1" r="4" fill="#fff" />
+        <path d="M-23 -10 Q-24 -40 0 -40 Q24 -40 23 -12 Q0 -20 -23 -10 Z" fill="#5a6b3a" />
+        <path d="M-25 -12 Q0 -22 25 -13" fill="none" stroke="#2c2f22" strokeWidth="7" />
+        <path d="M24 -18 L70 -30 L70 6 Z" fill="#f4ffc0" opacity="0.22" stroke="none" />
+        <circle cx="22" cy="-16" r="8" fill="#fff6a8" />
       </g>
     ),
-    neck: (p) => <Scarf color="#7a5ad6" stripe="#7fe0d0" {...p} />,
+    neck: () => <path d="M-13 -9 L15 -8 L-2 14 Z" fill="#a8322c" stroke={INK} strokeWidth="2" />,
+    back: () => (
+      <g stroke={INK} strokeWidth="2">
+        <rect x="-34" y="0" width="28" height="44" rx="8" fill="#4d5a38" />
+        <path d="M-32 -12 h24 v12 h-24 Z" fill="#7a6a48" />
+        <path d="M-27 14 h14 M-20 7 v14" stroke="#d9433a" strokeWidth="5" />
+      </g>
+    ),
+    hand: held(30, (
+      <g>
+        <path d="M-4 14 L-7 -50 Q0 -62 7 -50 L4 14 Z" fill="#a8713f" stroke={INK} strokeWidth="2" />
+        <path d="M-7 -44 l-9 -6 M-6 -34 l-9 3 M7 -40 l9 -5 M6 -52 l8 -8" stroke={STEEL} strokeWidth="3" />
+      </g>
+    )),
+  },
+  VIKINGS: {
+    head: () => (
+      <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+        <path d="M-20 -22 Q-46 -24 -40 -54 Q-32 -36 -14 -34 Z M18 -24 Q46 -24 42 -54 Q34 -36 14 -34 Z" fill="#f0e6d0" />
+        <path d="M-25 -8 Q-27 -42 0 -42 Q27 -42 25 -8 Z" fill="#9aa4b2" />
+        <path d="M-25 -13 H25 M0 -42 V-13 M13 -13 V2" fill="none" stroke="#5a626e" strokeWidth="5" />
+        <path d="M-4 6 Q22 6 22 2 Q28 34 8 42 Q-4 30 -4 6 Z" fill="#d98a3a" />
+      </g>
+    ),
+    back: (p) => <Cape color="#6b4a34" trim="#e9ddc4" {...p} />,
+    hand: held(22, (
+      <g>
+        <path d="M0 24 V-52" stroke={WOOD} strokeWidth="7" strokeLinecap="round" />
+        <path d="M2 -56 Q30 -64 28 -30 Q18 -42 2 -38 Z M-2 -52 L-13 -50 L-12 -42 L-2 -42 Z" fill={STEEL} stroke={INK} strokeWidth="2" />
+      </g>
+    )),
+    shield: () => <RoundShield face="#a8352c" rim="#c9d0d8" mark={<path d="M-22 0 H22 M0 -22 V22" stroke="#f0e6d0" strokeWidth="7" />} />,
+  },
+  KNIGHTS: {
+    head: ({ time }) => (
+      <g stroke={INK} strokeWidth="2">
+        <path d={`M-4 -38 Q-18 -66 ${-40 + Math.sin(time * 4) * 3} -52 Q-22 -50 -12 -34 Z`} fill="#c92f2a" />
+        <path d="M-25 17 V-16 Q-24 -40 2 -40 Q27 -38 27 -14 V17 Q2 26 -25 17 Z" fill="#c3ccd6" />
+        <path d="M-2 -8 H27 M-2 -1 H27" fill="none" strokeWidth="4" />
+        <path d="M12 6 v10 M19 6 v9" fill="none" />
+        <path d="M2 -40 V22" fill="none" stroke={GOLD} strokeWidth="4" />
+      </g>
+    ),
+    back: (p) => <Cape color="#2f4f9a" trim={GOLD} {...p} />,
+    hand: held(30, <Sword long={72} />),
+    shield: () => (
+      <g stroke={INK} strokeWidth="2">
+        <path d="M-25 -30 H25 V2 Q22 24 0 36 Q-22 24 -25 2 Z" fill="#f0ece0" />
+        <path d="M0 -24 V26 M-18 -8 H18" stroke="#b52a26" strokeWidth="9" />
+      </g>
+    ),
+  },
+  SAMURAI: {
+    head: () => (
+      <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+        <path d="M8 -36 Q-4 -62 -26 -64 Q-12 -52 -8 -36 Z M14 -36 Q22 -62 42 -64 Q34 -52 28 -34 Z" fill={GOLD} />
+        <path d="M-24 -10 Q-26 -40 2 -40 Q28 -38 26 -12 Z" fill="#9c2420" />
+        <path d="M-24 -14 Q-42 -4 -40 16 L-14 8 L-12 -10 Z" fill="#7a1a18" />
+        <path d="M-37 4 L-14 -2 M-25 -14 L27 -14" fill="none" stroke={GOLD} />
+        <path d="M2 8 Q16 14 24 6 L20 22 Q10 27 2 20 Z" fill="#3a1512" />
+      </g>
+    ),
+    back: () => (
+      <g>
+        <path d="M-18 40 V-66" stroke={WOOD} strokeWidth="4" />
+        <rect x="-46" y="-66" width="28" height="52" fill="#f4ead6" stroke={INK} strokeWidth="2" />
+        <circle cx="-32" cy="-40" r="9" fill="#c92f2a" />
+      </g>
+    ),
+    hand: held(42, <Sword curve={13} long={76} guard="#2a1a10" />),
+  },
+  PIRATES: {
+    head: () => (
+      <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+        <path d="M-23 -10 Q-22 -26 0 -26 Q24 -26 23 -12 Z" fill="#b52a26" />
+        <path d="M-40 -16 Q-30 -30 -20 -30 Q-14 -54 4 -52 Q22 -50 24 -30 Q36 -28 40 -16 Q0 -32 -40 -16 Z" fill="#171310" />
+        <circle cx="4" cy="-39" r="6" fill="#f4f0e4" />
+        <path d="M-6 -30 l20 -6 M-6 -36 l20 6" stroke="#f4f0e4" />
+        <path d="M-22 -14 L4 -6" fill="none" strokeWidth="3" />
+        <ellipse cx="11" cy="-4" rx="8" ry="7" fill="#171310" />
+      </g>
+    ),
+    back: (p) => <Cape color="#8a2430" trim={GOLD} {...p} />,
+    hand: held(36, <Sword curve={15} long={56} />),
   },
 };
 
 // The pieces for one outfit, keyed by the joint they hang from.
 // pop: 0..1 as a new outfit appears. wind: 0..1 from how fast he is moving.
-export function dress(name, { pose, time, wind, pop }) {
+export function dress(name, { pose, time, wind, pop, crouch }) {
   const outfit = OUTFITS[name];
-  const p = { time, wind };
+  const p = { time, wind, crouch };
   const c = pop - 1;
   const size = 1 + 2.7 * c * c * c + 1.7 * c * c; // a soft bounce as it arrives
-  const piece = (Part, place) => Part && <g transform={`${place} scale(${size})`}>{Part(p)}</g>;
-  const armAngle = pose.spine + pose.rightShoulder + pose.rightElbow;
+  const piece = (Part, place) => Part && <g transform={`${place} scale(${size})`} strokeLinecap="round">{Part(p)}</g>;
+  // Cancel the arm's rotation so that things in the hand stay upright.
+  const upright = (side) => -(pose.spine + pose[`${side}Shoulder`] + pose[`${side}Elbow`]);
 
   return {
     head: piece(outfit.head, "translate(0 22) rotate(180)"),
     neck: piece(outfit.neck, "translate(0 64) rotate(180)"),
     back: piece(outfit.back, "translate(0 64) rotate(180)"),
-    hand: piece(outfit.hand, `translate(0 6) rotate(${-armAngle})`),
+    hand: piece(outfit.hand, `translate(0 6) rotate(${upright("right")})`),
+    shield: piece(outfit.shield, `translate(0 4) rotate(${upright("left")})`),
   };
 }

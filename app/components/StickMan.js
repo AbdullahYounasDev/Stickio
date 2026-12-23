@@ -27,13 +27,14 @@ function Joint({ joint, pose, worn }) {
       {name === "spine" && worn.neck}
       {place(children.filter((child) => !child.behind))}
       {name === "rightWrist" && worn.hand}
+      {name === "leftWrist" && worn.shield}
     </g>
   );
 }
 
 // Drawn around the pelvis at (0, 0), so it can be placed anywhere inside an SVG.
 // pose: angles that override the defaults, e.g. { leftElbow: -90 }
-// worn: clothing for the head, neck, back and hand
+// worn: gear for the head, neck, back, front hand and far arm
 export default function StickMan({ pose = {}, worn = {} }) {
   return (
     <g color="#fff" strokeLinecap="round">
