@@ -1,15 +1,19 @@
+import { gainFor, NORMAL } from "./volume";
+
 // Sound effects, made by the browser as they are needed, so there are no recordings
 // and no one else's copyright. It has its own audio engine, apart from the music.
 let ctx = null;
 let out = null;
 let grain = null; // one second of noise, the raw material of swishes and thuds
+let volume = NORMAL;
+const level = () => 0.8 * gainFor(volume);
 
 function engine() {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   if (!ctx && Context) {
     ctx = new Context();
     out = ctx.createGain();
-    out.gain.value = 0.8;
+    out.gain.value = level();
     out.connect(ctx.destination);
     grain = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = grain.getChannelData(0);
@@ -88,6 +92,10 @@ export const SOUNDS = {
 
 export const sfx = {
   on: true,
+  setVolume(slider) {
+    volume = slider;
+    if (out) out.gain.value = level();
+  },
   // Call from a tap or key press: browsers allow sound only after one.
   unlock() {
     if (engine()?.state === "suspended" && !document.hidden) ctx.resume();

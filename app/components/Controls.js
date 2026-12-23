@@ -2,8 +2,9 @@
 
 // The settings menu, full screen, music and the on-screen action buttons.
 import { useEffect, useRef, useState } from "react";
-import { music } from "./music";
+import { music, setMusicVolume } from "./music";
 import { sfx } from "./sfx";
+import { NORMAL } from "./volume";
 
 const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
 
@@ -22,7 +23,7 @@ export async function enterFullscreen() {
 
 const exitFullscreen = () => (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
 
-export function Settings({ actions, onActions, music: musicOn, onMusic, sound, onSound, open, onOpen, onMenu }) {
+export function Settings({ actions, onActions, music: musicOn, onMusic, musicLevel, onMusicLevel, sound, onSound, soundLevel, onSoundLevel, open, onOpen, onMenu }) {
   const [full, setFull] = useState(false);
   const [canFull, setCanFull] = useState(true);
 
@@ -61,15 +62,10 @@ export function Settings({ actions, onActions, music: musicOn, onMusic, sound, o
             <input type="checkbox" checked={actions} onChange={(e) => { onActions(e.target.checked); e.target.blur(); }} />
             Show action buttons
           </label>
-          <label>
-            <input type="checkbox" checked={musicOn} onChange={(e) => { onMusic(e.target.checked); e.target.blur(); }} />
-            Music
-          </label>
+          <Sound name="Music" on={musicOn} onSwitch={onMusic} level={musicLevel} onLevel={onMusicLevel} />
           {onSound && (
-            <label>
-              <input type="checkbox" checked={sound} onChange={(e) => { onSound(e.target.checked); e.target.blur(); }} />
-              Sound effects
-            </label>
+            // letting go of the slider plays a sword swing, so you can hear the level
+            <Sound name="Sound effects" on={sound} onSwitch={onSound} level={soundLevel} onLevel={onSoundLevel} onDone={() => sfx.play("swing")} />
           )}
           <label>
             <input type="checkbox" checked={full} disabled={!canFull} onChange={(e) => { full ? exitFullscreen() : enterFullscreen(); e.target.blur(); }} />
@@ -112,6 +108,51 @@ export function useSound(on) {
     events.forEach((name) => window.addEventListener(name, unlock));
     return () => events.forEach((name) => window.removeEventListener(name, unlock));
   }, []);
+}
+
+// A level from 0 to 100 that is remembered, and passed on to whatever plays it.
+function useLevel(key, apply) {
+  const [value, setValue] = useState(NORMAL);
+  useEffect(() => {
+    let saved = null;
+    try { saved = localStorage.getItem(key); } catch {}
+    const level = saved === null ? NORMAL : Number(saved);
+    setValue(level);
+    apply(level);
+  }, []);
+  const choose = (level) => {
+    setValue(level);
+    apply(level);
+    try { localStorage.setItem(key, level); } catch {}
+  };
+  return [value, choose];
+}
+
+export const useMusicVolume = () => useLevel("stickio-music-volume", setMusicVolume);
+export const useSoundVolume = () => useLevel("stickio-sound-volume", (level) => sfx.setVolume(level));
+
+// A tick box to switch a sound on or off, with its own low-to-high slider under it.
+function Sound({ name, on, onSwitch, level, onLevel, onDone }) {
+  return (
+    <div>
+      <label>
+        <input type="checkbox" checked={on} onChange={(e) => { onSwitch(e.target.checked); e.target.blur(); }} />
+        {name}
+      </label>
+      <div className="volume">
+        <span>Low</span>
+        <input
+          type="range" min="0" max="100" step="5" value={level} disabled={!on}
+          aria-label={`${name} volume`}
+          onChange={(e) => onLevel(Number(e.target.value))}
+          onPointerUp={(e) => { e.target.blur(); onDone?.(); }}
+          onKeyUp={onDone}
+        />
+        <span>High</span>
+        <output>{level}</output>
+      </div>
+    </div>
+  );
 }
 
 // Plays `song` while `playing`. `age` tells the Overall piece which key to use.

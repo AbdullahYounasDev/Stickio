@@ -5,7 +5,7 @@ import Background, { biomeAt, GROUND } from "./Background";
 import { Weather } from "./Scenery";
 import StickMan from "./StickMan";
 import { dress } from "./Outfit";
-import { Pad, Settings, useActions, useMusic, useMusicSetting, useSound, useSoundSetting } from "./Controls";
+import { Pad, Settings, useActions, useMusic, useMusicSetting, useSound, useSoundSetting, useMusicVolume, useSoundVolume } from "./Controls";
 import { sfx } from "./sfx";
 import { spartanSounds } from "./spartan/sounds";
 import { world } from "./random";
@@ -82,6 +82,8 @@ export default function Game({ mod, onMenu }) {
   const [upright, setUpright] = useState(false);
   const [sound, setSound] = useSoundSetting();
   useSound(sound);
+  const [musicLevel, setMusicLevel] = useMusicVolume();
+  const [soundLevel, setSoundLevel] = useSoundVolume();
 
   const togglePause = () => {
     pausedRef.current = !pausedRef.current;
@@ -99,6 +101,7 @@ export default function Game({ mod, onMenu }) {
       setWidth(sceneWidth);
     };
     const down = (e) => {
+      if (e.target.type === "range" && e.key.startsWith("Arrow")) return; // the arrows are moving a slider
       if (e.key === "Escape" && menuRef.current) return setMenu(false);
       if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
       const code = nameOf(e);
@@ -297,7 +300,7 @@ export default function Game({ mod, onMenu }) {
     <div className="hud right">
       <span>{Math.floor(man.time)} s</span>
       <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
-      <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} sound={sound} onSound={spartan ? setSound : undefined} open={menu} onOpen={setMenu} onMenu={onMenu} />
+      <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} sound={sound} onSound={spartan ? setSound : undefined} musicLevel={musicLevel} onMusicLevel={setMusicLevel} soundLevel={soundLevel} onSoundLevel={setSoundLevel} open={menu} onOpen={setMenu} onMenu={onMenu} />
     </div>
     {spartan && <PowerGauge warrior={man.warrior} />}
     {actions && <Pad keys={keys} warrior={spartan} />}

@@ -1,6 +1,7 @@
 // The background music, made live by the browser. Each age has its own song (songs.js).
 // The Overall journey has its own war march with a horn, which changes key with the age. It is composed here, so there is no recording and nobody else's copyright.
 import { PLAYLISTS, SONGS } from "./songs";
+import { gainFor, NORMAL } from "./volume";
 
 const BEAT = 60 / 84;
 
@@ -207,12 +208,22 @@ const FADE = 5; // and how long one takes to give way to the next
 
 // The player: keeps a second of music written ahead of what is being heard.
 let player = null;
+let volume = NORMAL;
+let knob = null; // the player's volume control, after everything else
+
+export function setMusicVolume(slider) {
+  volume = slider;
+  knob?.gain.setTargetAtTime(gainFor(slider), knob.context.currentTime, 0.03); // no clicks
+}
 
 function createPlayer() {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   if (!Context) return null;
   const ctx = new Context();
-  const master = soften(ctx, ctx.destination);
+  knob = ctx.createGain();
+  knob.gain.value = gainFor(volume);
+  knob.connect(ctx.destination);
+  const master = soften(ctx, knob);
   let tracks = [], name, age = "SPARTA";
 
   // Each song has its own volume control, so two can overlap as one fades into the next.
