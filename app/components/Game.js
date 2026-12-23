@@ -5,7 +5,9 @@ import Background, { biomeAt, GROUND } from "./Background";
 import { Weather } from "./Scenery";
 import StickMan from "./StickMan";
 import { dress } from "./Outfit";
-import { Pad, Settings, useActions, useMusic, useMusicSetting } from "./Controls";
+import { Pad, Settings, useActions, useMusic, useMusicSetting, useSound, useSoundSetting } from "./Controls";
+import { sfx } from "./sfx";
+import { spartanSounds } from "./spartan/sounds";
 import { world } from "./random";
 import { HERO, modOf, OVERALL } from "./characters";
 import { RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
@@ -77,6 +79,8 @@ export default function Game({ mod, onMenu }) {
   menuRef.current = menu;
   const [music, setMusic] = useMusicSetting();
   const [upright, setUpright] = useState(false);
+  const [sound, setSound] = useSoundSetting();
+  useSound(sound);
 
   const togglePause = () => {
     pausedRef.current = !pausedRef.current;
@@ -219,7 +223,9 @@ export default function Game({ mod, onMenu }) {
       const target = x - viewWidth * (0.5 - 0.08 * facing);
       camera = camera === null ? x - viewWidth / 2 : ease(camera, target, 4, dt);
 
+      const before = state;
       state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom };
+      if (spartan) spartanSounds(before, state).forEach((name) => sfx.play(name));
       setMan(state);
       frame = requestAnimationFrame(tick);
     };
@@ -287,7 +293,7 @@ export default function Game({ mod, onMenu }) {
     <div className="hud right">
       <span>{Math.floor(man.time)} s</span>
       <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
-      <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} open={menu} onOpen={setMenu} onMenu={onMenu} />
+      <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} sound={sound} onSound={spartan ? setSound : undefined} open={menu} onOpen={setMenu} onMenu={onMenu} />
     </div>
     {spartan && <PowerGauge warrior={man.warrior} />}
     {actions && <Pad keys={keys} warrior={spartan} />}

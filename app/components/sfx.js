@@ -1,0 +1,90 @@
+// Sound effects, made by the browser as they are needed, so there are no recordings
+// and no one else's copyright. It has its own audio engine, apart from the music.
+let ctx = null;
+let out = null;
+let grain = null; // one second of noise, the raw material of swishes and thuds
+
+function engine() {
+  const Context = window.AudioContext ?? window.webkitAudioContext;
+  if (!ctx && Context) {
+    ctx = new Context();
+    out = ctx.createGain();
+    out.gain.value = 0.8;
+    out.connect(ctx.destination);
+    grain = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = grain.getChannelData(0);
+    for (let i = 0, n = 7; i < data.length; i++) {
+      n = (n * 16807) % 2147483647;
+      data[i] = (n / 2147483647) * 2 - 1;
+    }
+  }
+  return ctx;
+}
+
+// A burst of filtered noise whose pitch slides from `from` to `to`.
+function air({ at = 0, length, from, to = from, level, q = 1, attack = 0.005, type = "bandpass" }) {
+  const t = ctx.currentTime + at;
+  const source = ctx.createBufferSource();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  source.buffer = grain;
+  filter.type = type;
+  filter.Q.value = q;
+  filter.frequency.setValueAtTime(from, t);
+  filter.frequency.exponentialRampToValueAtTime(to, t + length);
+  gain.gain.setValueAtTime(0.001, t);
+  gain.gain.linearRampToValueAtTime(level, t + attack);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  source.connect(filter).connect(gain).connect(out);
+  source.start(t, 0.37 * (length % 1)); // start somewhere different in the noise
+  source.stop(t + length);
+}
+
+// A struck or voiced tone that dies away.
+function tone({ at = 0, length, from, to = from, level, type = "sine" }) {
+  const t = ctx.currentTime + at;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + length);
+  gain.gain.setValueAtTime(level, t);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  osc.connect(gain).connect(out);
+  osc.start(t);
+  osc.stop(t + length);
+}
+
+// The ring of struck bronze or steel: tones that do not agree with each other.
+const ring = (base, level, length, at = 0) =>
+  [1, 1.51, 2.27, 3.4].forEach((times, n) => tone({ at, length: length / (1 + n * 0.3), from: base * times, level: level / (1 + n), type: "triangle" }));
+
+// A short shout of effort from deep in the chest.
+const grunt = (pitch, level, at = 0) => {
+  tone({ at, length: 0.16, from: pitch, to: pitch * 0.7, level, type: "sawtooth" });
+  air({ at, length: 0.14, from: 700, to: 500, level: level * 0.9, q: 4 });
+};
+
+export const SOUNDS = {
+  step: () => { tone({ length: 0.09, from: 105, to: 55, level: 0.16 }); air({ length: 0.07, from: 1400, to: 700, level: 0.07 }); },
+  runStep: () => { tone({ length: 0.11, from: 130, to: 50, level: 0.3 }); air({ length: 0.1, from: 2000, to: 800, level: 0.13 }); ring(1900, 0.012, 0.08); },
+  swing: () => { air({ length: 0.26, from: 500, to: 3800, level: 0.55, q: 2.5, attack: 0.09 }); ring(2600, 0.025, 0.3, 0.05); grunt(150, 0.07); },
+  thrust: () => { air({ length: 0.17, from: 1200, to: 4200, level: 0.5, q: 3, attack: 0.05 }); ring(3100, 0.02, 0.2); grunt(170, 0.06); },
+  draw: () => { air({ length: 0.22, from: 3000, to: 6500, level: 0.16, q: 6, attack: 0.08 }); ring(3400, 0.018, 0.25, 0.08); },
+  throw: () => { grunt(135, 0.13); air({ length: 0.45, from: 2600, to: 450, level: 0.5, q: 1.8, attack: 0.04 }); },
+  hit: () => { tone({ length: 0.16, from: 210, to: 70, level: 0.35 }); air({ length: 0.08, from: 2500, to: 600, level: 0.3 }); tone({ at: 0.04, length: 0.3, from: 320, to: 260, level: 0.07, type: "triangle" }); },
+  jump: () => { grunt(165, 0.09); air({ length: 0.2, from: 400, to: 1500, level: 0.2, attack: 0.06 }); ring(1500, 0.02, 0.15); },
+  land: () => { tone({ length: 0.2, from: 120, to: 40, level: 0.45 }); air({ length: 0.16, from: 1200, to: 300, level: 0.25, type: "lowpass" }); ring(1250, 0.035, 0.22, 0.02); },
+  shield: () => { ring(520, 0.13, 0.5); air({ length: 0.07, from: 3000, to: 1200, level: 0.18 }); tone({ length: 0.12, from: 140, to: 80, level: 0.2 }); },
+};
+
+export const sfx = {
+  on: true,
+  // Call from a tap or key press: browsers allow sound only after one.
+  unlock() {
+    if (engine()?.state === "suspended" && !document.hidden) ctx.resume();
+  },
+  play(name) {
+    if (this.on && ctx?.state === "running") SOUNDS[name]();
+  },
+};

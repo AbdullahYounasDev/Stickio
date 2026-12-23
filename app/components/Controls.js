@@ -3,6 +3,7 @@
 // The settings menu, full screen, music and the on-screen action buttons.
 import { useEffect, useRef, useState } from "react";
 import { music } from "./music";
+import { sfx } from "./sfx";
 
 const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
 
@@ -21,7 +22,7 @@ export async function enterFullscreen() {
 
 const exitFullscreen = () => (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
 
-export function Settings({ actions, onActions, music: musicOn, onMusic, open, onOpen, onMenu }) {
+export function Settings({ actions, onActions, music: musicOn, onMusic, sound, onSound, open, onOpen, onMenu }) {
   const [full, setFull] = useState(false);
   const [canFull, setCanFull] = useState(true);
 
@@ -64,6 +65,12 @@ export function Settings({ actions, onActions, music: musicOn, onMusic, open, on
             <input type="checkbox" checked={musicOn} onChange={(e) => { onMusic(e.target.checked); e.target.blur(); }} />
             Music
           </label>
+          {onSound && (
+            <label>
+              <input type="checkbox" checked={sound} onChange={(e) => { onSound(e.target.checked); e.target.blur(); }} />
+              Sound effects
+            </label>
+          )}
           <label>
             <input type="checkbox" checked={full} disabled={!canFull} onChange={(e) => { full ? exitFullscreen() : enterFullscreen(); e.target.blur(); }} />
             Full screen
@@ -94,6 +101,18 @@ function useSaved(key, fallback) {
 // Buttons start on for phones and tablets, off for computers. Music starts on.
 export const useActions = () => useSaved("stickio-actions", () => matchMedia("(pointer: coarse)").matches);
 export const useMusicSetting = () => useSaved("stickio-music", () => true);
+export const useSoundSetting = () => useSaved("stickio-sound", () => true);
+
+// Keeps the sound effects switched as chosen, and wakes them on the first input.
+export function useSound(on) {
+  sfx.on = on;
+  useEffect(() => {
+    const unlock = () => sfx.unlock();
+    const events = ["pointerdown", "pointerup", "touchend", "keydown"];
+    events.forEach((name) => window.addEventListener(name, unlock));
+    return () => events.forEach((name) => window.removeEventListener(name, unlock));
+  }, []);
+}
 
 // Plays `song` while `playing`. `age` tells the Overall piece which key to use.
 export function useMusic(playing, song, age) {

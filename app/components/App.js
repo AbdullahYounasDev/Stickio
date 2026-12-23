@@ -7,6 +7,7 @@ import { MODS, OVERALL } from "./characters";
 import { enterFullscreen } from "./Controls";
 import Game from "./Game";
 import { music } from "./music";
+import { sfx } from "./sfx";
 import { dress } from "./Outfit";
 import { makePose } from "./pose";
 import { world } from "./random";
@@ -44,6 +45,7 @@ export default function App() {
     world.mod = id;
     world.seed = 1 + Math.floor(Math.random() * 9973); // a new world every journey
     music()?.play(); // this tap is what lets the browser play sound
+    sfx.unlock();
     setMod(id);
   };
 

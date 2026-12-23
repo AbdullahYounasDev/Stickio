@@ -5,11 +5,6 @@
 // drums: one bar each. B big drum, T tom, S snare, K wooden click, H shaker.
 
 export const SONGS = {
-  SPARTA: { // a proud march with horns
-    bpm: 96, root: 50, scale: [0, 2, 3, 5, 7, 9, 10], voice: "horn", bass: [0, 0, -2, 0],
-    drums: ["B..SB.SSB.B.S.SS", "B..SB.SSB.B.SSSS"],
-    lead: ["0 . 0 . 4 . . . 3 . 4 . 7 . . . 6 . . . 4 . 3 . 4 . . . . . - -", "7 . 7 . 8 . 7 . 6 . . . 4 . . . 3 . 4 . 3 . 1 . 0 . . . . . - -"],
-  },
   NINJA: { // quick and quiet: plucked strings over wood clicks
     bpm: 104, root: 52, scale: [0, 1, 5, 7, 10], voice: "pluck", bass: [0, -1, 0, 1],
     drums: ["B..K..B.B.KK..K.", "B..K..B.B.KKTTTT"],
@@ -63,4 +58,4 @@ export const SONGS = {
 };
 
 // Ages with more than one song play them in turn, each fading into the next.
-export const PLAYLISTS = { SPARTA: ["SPARTA", "PHALANX", "LAST_STAND", "VICTORY"] };
+export const PLAYLISTS = { SPARTA: ["PHALANX", "LAST_STAND", "VICTORY"] };
