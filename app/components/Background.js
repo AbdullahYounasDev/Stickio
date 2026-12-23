@@ -155,7 +155,8 @@ function Horizon({ width, camera, lift, colours, time }) {
 }
 
 // camera: how far the view has travelled. lift: how far it has risen to follow a climb.
-export default function Background({ width, camera, lift, time }) {
+// top: the highest point in view (0, or above it when the camera stands back).
+export default function Background({ width, camera, lift, time, top = 0 }) {
   const sky = width + 100;
   const colours = paletteAt(camera + width / 2, ZONE_WIDTH);
 
@@ -177,20 +178,20 @@ export default function Background({ width, camera, lift, time }) {
         </linearGradient>
       </defs>
 
-      <rect width={width} height="600" fill="url(#sky)" />
+      <rect y={top} width={width} height={600 - top + 100} fill="url(#sky)" />
       {colours.stars > 0 &&
         Array.from({ length: 140 }, (_, i) => (
           <circle
             key={i}
             cx={((((noise(i + 1) * sky - camera * 0.02) % sky) + sky) % sky) - 50}
-            cy={noise(i + 500) * 330}
+            cy={top + noise(i + 500) * (330 - top)}
             r={0.5 + noise(i + 900) * 1.2}
             fill="#fff"
             opacity={(0.3 + noise(i + 1300) * 0.6) * colours.stars}
           />
         ))}
-      <circle cx={width * 0.78} cy={colours.orbY} r="120" fill="url(#glow)" />
-      <circle cx={width * 0.78} cy={colours.orbY} r="44" fill={colours.orb} />
+      <circle cx={width * 0.78} cy={colours.orbY + top * 0.6} r="120" fill="url(#glow)" />
+      <circle cx={width * 0.78} cy={colours.orbY + top * 0.6} r="44" fill={colours.orb} />
 
       {colours.aurora > 0 &&
         [["#5dffb0", 90], ["#6fd8ff", 135], ["#b48cff", 175]].map(([color, y], n) => (

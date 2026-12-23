@@ -56,12 +56,12 @@ const gaitFor = (crouch, run = 0) =>
 // walk, crouch, air: 0..1 blends. cycle: step position. time: seconds, for breathing.
 // ups: how far each foot's ground is above the level the body is standing at.
 // Where each foot is along the ground, measured forwards from the pelvis.
-export function footPositions({ walk, crouch, cycle, run = 0 }) {
+export function footPositions({ walk, crouch, cycle, run = 0, spread = 0 }) {
   const gait = gaitFor(crouch, run);
   return Object.fromEntries(
     SIDES.map(([side, offset, near]) => {
       const moving = step((cycle + offset) % 1, gait);
-      const rest = near > 0 ? mix(13, 30, crouch) : mix(-11, -20, crouch);
+      const rest = (near > 0 ? mix(13, 30, crouch) : mix(-11, -20, crouch)) + near * spread * (1 - crouch);
       const x = mix(rest, moving.x, walk) + 10 * crouch; // hips sit back when crouched
       return [side, x];
     })
@@ -69,7 +69,7 @@ export function footPositions({ walk, crouch, cycle, run = 0 }) {
 }
 
 // slope: rise per step forwards. He leans into a climb and sits back on the way down.
-export function makePose({ walk, crouch, air, cycle, time, slope = 0, run = 0 }, ups = { right: 0, left: 0 }) {
+export function makePose({ walk, crouch, air, cycle, time, slope = 0, run = 0, spread = 0 }, ups = { right: 0, left: 0 }) {
   const pose = {};
   const breath = Math.sin(time * 2.2) * (1 - walk);
 
@@ -78,14 +78,14 @@ export function makePose({ walk, crouch, air, cycle, time, slope = 0, run = 0 },
   // Pelvis height: breathes when idle and bobs twice per cycle when walking.
   const bob = Math.cos(cycle * Math.PI * 4) * mix(2.5, 1.5, crouch) * walk;
   const spring = -Math.cos((cycle - 0.19) * Math.PI * 4) * 6; // a runner is highest between steps
-  const height = mix(STAND_HEIGHT - 3 * walk, CROUCH_HEIGHT, crouch) + mix(bob, spring * walk, run) - 8 * run * walk + breath * 0.8;
+  const height = mix(STAND_HEIGHT - 3 * walk, CROUCH_HEIGHT, crouch) + mix(bob, spring * walk, run) - 8 * run * walk - spread * 0.3 * (1 - walk) * (1 - crouch) + breath * 0.8;
 
   const lean = mix(mix(2, 8, walk), mix(38, 44, walk), crouch) + air * 6 + breath * 0.8 + clamp(slope * 16, -9, 16) * (1 - air) + 12 * run * walk;
   pose.spine = 180 + lean;
   pose.neck = -lean * 0.45; // keep the eyes on the road
   pose.head = -lean * 0.3;
 
-  const footX = footPositions({ walk, crouch, cycle, run });
+  const footX = footPositions({ walk, crouch, cycle, run, spread });
 
   for (const [side, offset, near] of SIDES) {
     const moving = step((cycle + offset) % 1, gait);

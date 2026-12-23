@@ -6,17 +6,23 @@ import Helmet from "./armour/Helmet";
 import JavelinCase from "./equipment/JavelinCase";
 import { Scabbard } from "./equipment/Sword";
 import { Leg, ShieldArm, SwordArm } from "./Limbs";
+import { INK } from "./palette";
+import SwordTrail from "./SwordTrail";
 
-const NEAR = "#f2bd85", FAR = "#a9774f";
+const NEAR = "#f2bd85", FAR = "#cf955f";
 
-// gear: what is in the sword hand, where it points, javelins left, and the slash of a strike.
+// gear: what is in the sword hand, where it points, javelins left, the path of a
+// strike and how far the shield is raised.
 export default function Spartan({ pose, gear, time = 0, wind = 0, facingLeft = false }) {
-  const { weapon = "sword", angle = 55, javelins = 3, slash = 0 } = gear ?? {};
+  const { weapon = "sword", angle = 55, javelins = 3, trail = null, block = 0 } = gear ?? {};
   const skin = (near) => (near ? NEAR : FAR);
+  // A raised shield comes right round in front of him, face to the enemy.
+  const guarding = block > 0.5;
   const sword = <SwordArm pose={pose} color={skin(!facingLeft)} weapon={weapon} angle={angle} />;
-  const shield = <ShieldArm pose={pose} color={skin(facingLeft)} outside={facingLeft} />;
+  const shield = <ShieldArm pose={pose} color={skin(facingLeft || guarding)} outside={facingLeft || guarding} raised={block} />;
   const leg = (side, near) => <Leg side={side} pose={pose} color={skin(near)} />;
   const torso = "translate(0 64) rotate(180)"; // neck at (0, 0), y towards the hips
+  const arms = (part) => <g transform={`rotate(${pose.spine})`}><g transform="translate(0 64)">{part}</g></g>;
   const swing = Math.sin((pose.rightHip * Math.PI) / 180);
 
   return (
@@ -27,7 +33,9 @@ export default function Spartan({ pose, gear, time = 0, wind = 0, facingLeft = f
           <Cape time={time} wind={wind} />
           <JavelinCase count={javelins} />
         </g>
-        {facingLeft ? sword : shield}
+        {!guarding && <g transform="translate(0 64)">{facingLeft ? sword : shield}</g>}
+        {guarding && facingLeft && <g transform="translate(0 64)">{sword}</g>}
+        <line y2="64" stroke={INK} strokeWidth="30" />
         <line y2="64" stroke={NEAR} strokeWidth="25" />
         <g transform={torso}>
           <Cuirass />
@@ -36,7 +44,7 @@ export default function Spartan({ pose, gear, time = 0, wind = 0, facingLeft = f
         <g id="neck" color={NEAR} transform={`translate(0 64) rotate(${pose.neck})`}>
           <line y2="14" stroke="currentColor" strokeWidth="14" />
           <g id="head" transform={`translate(0 14) rotate(${pose.head})`}>
-            <circle cy="22" r="22" fill="currentColor" />
+            <circle cy="22" r="22" fill="currentColor" stroke={INK} strokeWidth="2.5" />
             <g transform="translate(0 22) rotate(180)"><Helmet time={time} wind={wind} /></g>
           </g>
         </g>
@@ -44,15 +52,10 @@ export default function Spartan({ pose, gear, time = 0, wind = 0, facingLeft = f
       {leg(facingLeft ? "left" : "right", true)}
       <g transform={`rotate(${pose.spine})`}>
         <g transform={torso}><Pteruges swing={swing} /></g>
-        <g transform="translate(0 64)">{facingLeft ? shield : sword}</g>
       </g>
-      {/* the shine that follows the blade through a strike */}
-      {slash > 0 && (
-        <g fill="none" stroke="#fff" opacity={slash}>
-          <path d="M30 -150 Q128 -120 104 -26" strokeWidth="9" opacity="0.5" />
-          <path d="M44 -146 Q120 -114 104 -44" strokeWidth="3" />
-        </g>
-      )}
+      {trail && <SwordTrail {...trail} />}
+      {(!facingLeft || !guarding) && arms(facingLeft ? shield : sword)}
+      {guarding && arms(shield)}
     </g>
   );
 }

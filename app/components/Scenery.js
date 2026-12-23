@@ -197,7 +197,7 @@ const WEATHER = {
   gulls: { n: 6, vx: 34, vy: 0, color: ["#fff"], r: 9 },
 };
 
-export function Weather({ kind, width, time, camera }) {
+export function Weather({ kind, width, time, camera, top = 0 }) {
   const style = WEATHER[kind];
 
   return (
@@ -223,7 +223,7 @@ export function Weather({ kind, width, time, camera }) {
           );
         }
 
-        const y = wrap(noise(i + 2) * 620 + time * style.vy * pace + sway, 620) - 10;
+        const y = wrap(noise(i + 2) * (620 - top) + time * style.vy * pace + sway, 620 - top) - 10 + top;
         const flat = kind === "leaves" || kind === "petals";
         const twinkle = ["fireflies", "sparkle", "spores", "embers"].includes(kind) ? 0.5 + 0.5 * Math.sin(time * 2.5 + i) : 0.85;
         return (

@@ -1,55 +1,82 @@
 // The Spartan's arms and legs: the stick man's bones, with armour and equipment on them.
+// Each limb is drawn twice: first as a dark outline, then filled, so that the near and
+// far limbs stay clearly apart.
 import { Bracer, Greave, Pauldron, Sandal } from "./armour/Guards";
 import Javelin from "./equipment/Javelin";
 import { ArmStrap, ShieldFace, ShieldInside } from "./equipment/Shield";
 import Sword from "./equipment/Sword";
 import { INK } from "./palette";
 
-const Bone = ({ length, width }) => <line y2={length} stroke="currentColor" strokeWidth={width} />;
+const EDGE = 2.5;
+
+const Bone = ({ ink, length, width, from = 0 }) => <line y1={from} y2={length} stroke={ink ? INK : "currentColor"} strokeWidth={ink ? width + EDGE * 2 : width} />;
 
 // A closed hand: what it holds is drawn first, so the fingers wrap over the grip.
-const Fist = () => (
-  <g>
-    <circle r="8.5" fill="currentColor" />
-    <path d="M-6 -3 H6 M-7 1.5 H7 M-5 6 H5" stroke={INK} strokeWidth="1.2" opacity="0.55" />
-  </g>
-);
+const Fist = ({ ink }) =>
+  ink ? (
+    <circle r={9 + EDGE} fill={INK} />
+  ) : (
+    <g>
+      <circle r="9" fill="currentColor" />
+      <path d="M-6 -3 H6 M-7 1.5 H7 M-5 6 H5" stroke={INK} strokeWidth="1.2" opacity="0.55" />
+    </g>
+  );
 
 // The angle that turns an arm's frame back upright, so equipment can be aimed in the world.
 const uprightAt = (pose, side) => -(pose.spine + pose[`${side}Shoulder`] + pose[`${side}Elbow`]);
 
-export function Leg({ side, pose, color }) {
+function LegShape({ side, pose, ink }) {
   return (
-    <g id={`${side}Hip`} color={color} transform={`rotate(${pose[`${side}Hip`]})`}>
-      <Bone length={56} width={18} />
+    <g transform={`rotate(${pose[`${side}Hip`]})`}>
+      <Bone ink={ink} length={56} width={18} />
       <g transform={`translate(0 56) rotate(${pose[`${side}Knee`]})`}>
-        <Bone length={54} width={14} />
-        <Greave />
+        <Bone ink={ink} length={54} width={14} />
+        {!ink && <Greave />}
         <g transform={`translate(0 54) rotate(${pose[`${side}Ankle`]})`}>
-          <Bone length={16} width={12} />
-          <g transform="rotate(90)"><Sandal /></g>
+          <Bone ink={ink} length={17} width={12} />
+          {!ink && <g transform="rotate(90)"><Sandal /></g>}
         </g>
       </g>
     </g>
   );
 }
 
-function Arm({ side, pose, color, behindForearm, onForearm, held, overHand }) {
+export function Leg({ side, pose, color }) {
   return (
-    <g id={`${side}Shoulder`} color={color} transform={`rotate(${pose[`${side}Shoulder`]})`}>
-      <Bone length={42} width={15} />
-      <Pauldron />
+    <g id={`${side}Hip`} color={color}>
+      <LegShape side={side} pose={pose} ink />
+      <LegShape side={side} pose={pose} />
+    </g>
+  );
+}
+
+function ArmShape({ side, pose, ink, behindForearm, onForearm, held, overHand }) {
+  return (
+    <g transform={`rotate(${pose[`${side}Shoulder`]})`}>
+      <Bone ink={ink} length={42} width={15} />
+      {!ink && <Pauldron />}
       <g transform={`translate(0 42) rotate(${pose[`${side}Elbow`]})`}>
-        {behindForearm}
-        <Bone length={40} width={12.5} />
-        <Bracer />
-        {onForearm}
+        {!ink && behindForearm}
+        {/* redraw the outline where the shield has covered it */}
+        {!ink && behindForearm && <Bone ink from={10} length={42} width={12.5} />}
+        <Bone ink={ink} length={42} width={12.5} />
+        {!ink && <Bracer />}
+        {!ink && onForearm}
         <g transform="translate(0 44)">
-          {held && <g transform={`rotate(${uprightAt(pose, side)})`}>{held}</g>}
-          <Fist />
+          {!ink && held && <g transform={`rotate(${uprightAt(pose, side)})`}>{held}</g>}
+          <Fist ink={ink} />
         </g>
-        {overHand}
+        {!ink && overHand}
       </g>
+    </g>
+  );
+}
+
+function Arm({ color, ...props }) {
+  return (
+    <g id={`${props.side}Shoulder`} color={color}>
+      <ArmShape {...props} ink />
+      <ArmShape {...props} />
     </g>
   );
 }
@@ -63,10 +90,14 @@ export function SwordArm({ pose, color, weapon, angle }) {
   return <Arm side="right" pose={pose} color={color} held={held} />;
 }
 
-// outside: the shield arm is nearest to us, so we see the painted face.
-export function ShieldArm({ pose, color, outside }) {
+// outside: we see the painted face. raised: 0..1 as the shield comes up to block.
+export function ShieldArm({ pose, color, outside, raised = 0 }) {
   const upright = uprightAt(pose, "left");
-  const place = (part) => <g transform={`translate(0 26) rotate(${upright})`}><g transform="translate(6 0)">{part}</g></g>;
+  const place = (part) => (
+    <g transform={`translate(0 26) rotate(${upright})`}>
+      <g transform={`translate(6 0) scale(${1 + raised * 0.28})`}>{part}</g>
+    </g>
+  );
   return (
     <Arm
       side="left" pose={pose} color={color}

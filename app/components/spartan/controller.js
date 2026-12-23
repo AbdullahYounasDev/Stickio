@@ -5,21 +5,24 @@ import { EQUIPMENT } from "./equipment";
 
 export const RUN_SPEED = 330;
 
-export const WARRIOR = { power: 0, run: 0, action: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [] };
+export const WARRIOR = { power: 0, run: 0, action: null, block: 0, combo: 0, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [] };
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
 // keys: what is held. Returns the warrior a moment later.
 export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch }) {
-  let { power, action, javelins, refill, flying } = warrior;
+  let { power, action, block, combo, javelins, refill, flying } = warrior;
   const spear = EQUIPMENT.javelin;
 
   // Power builds while held and drains when let go. Walking becomes running in between.
   power = Math.min(1, Math.max(0, power + dt * (keys.has("Power") ? 1.1 : -0.7)));
-  const run = smooth(Math.min(1, Math.max(0, (power - 0.3) / 0.45))) * (1 - crouch);
+  // The shield comes forward when D is held, whatever else he is doing, and on its own when he sits.
+  const guard = keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5;
+  block += ((guard ? 1 : 0) - block) * (1 - Math.exp(-18 * dt));
+  const run = smooth(Math.min(1, Math.max(0, (power - 0.3) / 0.45))) * (1 - crouch) * (1 - 0.85 * block);
 
   if (!action) {
-    if (keys.has("Strike")) action = { name: "sword", t: 0 };
+    if (keys.has("Strike")) [action, combo] = [{ name: "sword", t: 0, kind: combo % 2 }, combo + 1]; // cut, then thrust
     else if (keys.has("Throw") && javelins > 0) action = { name: "javelin", t: 0 };
   } else {
     const before = action.t / EQUIPMENT[action.name].time;
@@ -49,5 +52,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch }) {
     })
     .filter((j) => j.stuck < 6 && j.y > -150);
 
-  return { power, run, action, javelins, refill, flying };
+  return { power, run, action, block, combo, javelins, refill, flying };
 }
