@@ -94,20 +94,16 @@ function Path({ width, camera, colours }) {
 
       <path d={`M${top}`} fill="none" stroke={colours.edge} strokeWidth="5" strokeLinejoin="round" />
 
-      {visible(camera, width, 14).map((i) => {
-        const x = i * 14 + noise(i + 7) * 8;
-        if (terrain(x) < 0) return null;
-        const size = ["pine", "sakura", "cypress", "bamboo", "dead"].includes(biomeOfSection(Math.floor(x / SECTION)).tree) ? 1 : 0.45;
-        return (
-          <path
-            key={i}
-            d={`M${x - camera} ${y(x) + 1} l${noise(i + 70) * 8 - 4} ${(-6 - noise(i + 30) * 10) * size}`}
-            stroke={colours.edge}
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        );
-      })}
+      {/* tufts of grass, all in one shape to keep slow phones quick */}
+      <path
+        d={visible(camera, width, 14).map((i) => {
+          const x = i * 14 + noise(i + 7) * 8;
+          if (terrain(x) < 0) return "";
+          const size = ["pine", "sakura", "cypress", "bamboo", "dead"].includes(biomeOfSection(Math.floor(x / SECTION)).tree) ? 1 : 0.45;
+          return `M${x - camera} ${y(x) + 1} l${noise(i + 70) * 8 - 4} ${(-6 - noise(i + 30) * 10) * size}`;
+        }).join("")}
+        fill="none" stroke={colours.edge} strokeWidth="2" strokeLinecap="round"
+      />
 
       {sections.map((i) => {
         const f = feature(i);

@@ -197,12 +197,12 @@ const WEATHER = {
   gulls: { n: 6, vx: 34, vy: 0, color: ["#fff"], r: 9 },
 };
 
-export function Weather({ kind, width, time, camera, top = 0 }) {
+export function Weather({ kind, width, time, camera, top = 0, lite = false }) {
   const style = WEATHER[kind];
 
   return (
     <g pointerEvents="none">
-      {Array.from({ length: style.n }, (_, i) => {
+      {Array.from({ length: lite ? Math.ceil(style.n / 3) : style.n }, (_, i) => {
         const pace = 0.6 + noise(i + 40) * 0.8;
         const sway = Math.sin(time * 1.2 + i) * 12;
         const x = wrap(noise(i + 1) * (width + 60) + time * style.vx * pace - camera * 0.5 + sway, width + 60) - 30;

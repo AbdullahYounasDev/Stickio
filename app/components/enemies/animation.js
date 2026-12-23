@@ -67,7 +67,7 @@ export function swordsmanPose(foe, time) {
   const cut = [-46, -10, 138, 14, -50, 22, 14];
   let arms = ready;
   if (foe.state === "windup") arms = blend(ready, raised, foe.t / (windup * 0.6));
-  if (foe.state === "strike") arms = blend(raised, cut, foe.t / 0.11);
+  if (foe.state === "strike") arms = blend(raised, cut, foe.t / 0.08);
   if (foe.state === "recover") arms = blend(cut, ready, (foe.t - recover * 0.35) / (recover * 0.55));
   let [shoulder, elbow, blade, free, freeElbow, lean, sink] = arms;
 
@@ -78,7 +78,7 @@ export function swordsmanPose(foe, time) {
     const punch = [-96, -4];
     let fist = guard;
     if (foe.state === "windup") fist = blend(guard, back, foe.t / (windup * 0.6));
-    if (foe.state === "strike") fist = blend(back, punch, foe.t / 0.11);
+    if (foe.state === "strike") fist = blend(back, punch, foe.t / 0.08);
     if (foe.state === "recover") fist = blend(punch, guard, (foe.t - recover * 0.35) / (recover * 0.55));
     [free, freeElbow] = fist;
     [shoulder, elbow] = [-24 - 10 * swing, -30]; // the stump stays down

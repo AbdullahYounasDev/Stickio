@@ -1,27 +1,30 @@
-// The enemy swordsman: a plain stick man with working joints and a curved blade.
+// The enemy swordsman: a stick man dressed for war in a headscarf and veil, tunic, sash,
+// loose trousers, boots and bracers, with a curved sabre.
 // Each limb is drawn as a dark outline and then filled, so it bends as one piece.
 // An arm that has been cut off leaves only its stump.
 import Javelin from "../spartan/equipment/Javelin";
 import { swordsmanPose } from "./animation";
-import { Blade, BLOOD, BODY, FAR, Head, INK, JOINT, WOUND } from "./Looks";
+import { Blade, BLOOD, GOLD, Head, INK, LEATHER, outfitOf, SKIN, SKIN_FAR, WOUND } from "./Looks";
 
 const SCALE = 0.75;
 const EDGE = 2.5;
 export const UPPER_ARM = 42, FOREARM = 42;
 
-const Bone = ({ ink, color, length, width }) => <line y2={length} stroke={ink ? INK : color} strokeWidth={ink ? width + EDGE * 2 : width} />;
-const Pivot = () => <circle r="3.4" fill={JOINT} />;
+// A bone, or the cloth on it, as a rounded stroke; `ink` draws the outline underneath.
+const Limb = ({ ink, color, from = 0, to, width }) => <line y1={from} y2={to} stroke={ink ? INK : color} strokeWidth={ink ? width + EDGE * 2 : width} />;
 
-function Leg({ side, pose, color }) {
+function Leg({ side, pose, outfit, far }) {
+  const cloth = far ? outfit.far : outfit.tunic;
   const shape = (ink) => (
     <g transform={`rotate(${pose[`${side}Hip`]})`}>
-      <Bone ink={ink} color={color} length={56} width={14} />
+      {/* loose trousers, gathered into the boot */}
+      <Limb ink={ink} color={cloth} to={56} width={19} />
       <g transform={`translate(0 56) rotate(${pose[`${side}Knee`]})`}>
-        <Bone ink={ink} color={color} length={54} width={12} />
-        {!ink && <Pivot />}
+        <Limb ink={ink} color={cloth} to={30} width={16} />
+        <Limb ink={ink} color={LEATHER} from={28} to={54} width={14} />
+        {!ink && <path d="M-8 28 H8" stroke={GOLD} strokeWidth="4" />}
         <g transform={`translate(0 54) rotate(${pose[`${side}Ankle`]})`}>
-          <Bone ink={ink} color={color} length={17} width={10} />
-          {!ink && <Pivot />}
+          <Limb ink={ink} color={LEATHER} to={18} width={11} />
         </g>
       </g>
     </g>
@@ -37,22 +40,26 @@ const Stump = ({ at }) => (
 );
 
 // lost: undefined, "elbow" (the forearm is gone) or "shoulder" (the whole arm is gone).
-function Arm({ side, pose, color, held, lost }) {
+function Arm({ side, pose, outfit, far, held, lost }) {
+  const skin = far ? SKIN_FAR : SKIN;
+  const cloth = far ? outfit.far : outfit.tunic;
   if (lost === "shoulder") return <g transform={`rotate(${pose[`${side}Shoulder`]})`}><Stump at={6} /></g>;
   const upright = -(pose.spine + pose[`${side}Shoulder`] + pose[`${side}Elbow`]);
   const shape = (ink) => (
     <g transform={`rotate(${pose[`${side}Shoulder`]})`}>
-      <Bone ink={ink} color={color} length={UPPER_ARM} width={12} />
-      {!ink && <Pivot />}
+      <Limb ink={ink} color={skin} to={UPPER_ARM} width={11} />
+      <Limb ink={ink} color={cloth} to={22} width={15} />
+      {!ink && <path d="M-7.5 22 H7.5" stroke={GOLD} strokeWidth="3.5" />}
       {lost ? (
         !ink && <Stump at={UPPER_ARM} />
       ) : (
         <g transform={`translate(0 ${UPPER_ARM}) rotate(${pose[`${side}Elbow`]})`}>
-          <Bone ink={ink} color={color} length={FOREARM} width={10} />
-          {!ink && <Pivot />}
+          <Limb ink={ink} color={skin} to={FOREARM} width={10} />
+          <Limb ink={ink} color={LEATHER} from={15} to={36} width={12} />
+          {!ink && <path d="M-6 19 H6 M-6 31 H6" stroke={GOLD} strokeWidth="2.5" />}
           <g transform={`translate(0 ${FOREARM + 2})`}>
             {!ink && held && <g transform={`rotate(${upright})`}>{held}</g>}
-            <circle r={ink ? 7 + EDGE : 7} fill={ink ? INK : color} />
+            <circle r={ink ? 7 + EDGE : 7} fill={ink ? INK : skin} />
           </g>
         </g>
       )}
@@ -74,6 +81,7 @@ export function Stuck({ tilt }) {
 
 export default function Swordsman({ foe, time }) {
   const { pose, height, blade = 40 } = swordsmanPose(foe, time);
+  const outfit = outfitOf(foe.seed);
   const dead = foe.state === "dead";
   const armed = !dead && !foe.lost.right && <g transform={`rotate(${blade})`}><Blade /></g>;
   // the shoulders sit at the top of the back
@@ -82,32 +90,43 @@ export default function Swordsman({ foe, time }) {
   return (
     <g transform={`translate(0 ${-(height + 6) * SCALE}) scale(${SCALE * foe.dir} ${SCALE})`} opacity={dead ? Math.min(1, (5 - foe.t) * 1.5) : 1} strokeLinecap="round">
       <g transform={shoulders}>
-        <Arm side="left" pose={pose} color={FAR} lost={foe.lost.left} />
+        <Arm side="left" pose={pose} outfit={outfit} far lost={foe.lost.left} />
       </g>
-      <Leg side="left" pose={pose} color={FAR} />
-      <Leg side="right" pose={pose} color={BODY} />
+      <Leg side="left" pose={pose} outfit={outfit} far />
+      <Leg side="right" pose={pose} outfit={outfit} />
       <g transform={`rotate(${pose.spine})`}>
-        <line y2="64" stroke={INK} strokeWidth="20" />
-        <line y2="64" stroke={BODY} strokeWidth="15" />
-        <circle r="3.4" fill={JOINT} />
-        {foe.stuck.filter((s) => s.at === "body").map((s, n) => (
-          <g key={n} transform={`translate(0 64) rotate(180) translate(0 ${64 - s.depth})`}><Stuck tilt={s.tilt} /></g>
-        ))}
+        {/* tunic, drawn from the shoulders down to its hem */}
+        <g transform="translate(0 64) rotate(180)" strokeLinejoin="round" stroke={INK}>
+          <path d="M-15 -1 Q0 -8 15 -1 L12 36 L14 60 L-14 60 L-12 36 Z" fill={outfit.tunic} strokeWidth="2.5" />
+          <path d="M-5 -4 L8 30 L12 -3" fill={SKIN} strokeWidth="1.8" />
+          <path d="M-6 -4 L11 40 M14 -1 L6 24" fill="none" stroke={GOLD} strokeWidth="2.5" />
+          <path d="M-14 6 L13 46" fill="none" stroke={LEATHER} strokeWidth="6" />
+          <circle cx="1" cy="28" r="4" fill={GOLD} strokeWidth="1.5" />
+          {/* skirts of the tunic */}
+          <path d="M-14 58 L14 58 L20 92 L9 86 L2 96 L-4 86 L-19 92 Z" fill={outfit.tunic} strokeWidth="2.2" />
+          <path d="M-18 88 L-9 83 M19 88 L10 83" fill="none" stroke={GOLD} strokeWidth="2.5" />
+          {/* sash and its hanging end */}
+          <path d="M-14 50 Q0 55 14 50 L14 62 Q0 68 -14 62 Z" fill={outfit.sash} strokeWidth="2" />
+          <path d="M-10 62 L-17 86 L-9 89 L-4 66 Z" fill={outfit.sash} strokeWidth="1.8" />
+          {foe.stuck.filter((s) => s.at === "body").map((s, n) => (
+            <g key={n} transform={`translate(0 ${64 - s.depth})`}><Stuck tilt={s.tilt} /></g>
+          ))}
+        </g>
         <g transform={`translate(0 64) rotate(${pose.neck})`}>
-          <line y2="16" stroke={INK} strokeWidth="16" />
-          <line y2="16" stroke={BODY} strokeWidth="11" />
+          <line y2="16" stroke={INK} strokeWidth="15" />
+          <line y2="16" stroke={SKIN} strokeWidth="10" />
           {foe.beheaded ? (
             <Stump at={16} />
           ) : (
             <g transform={`translate(0 14) rotate(${pose.head}) translate(0 22) rotate(180)`}>
-              <Head dead={dead} />
+              <Head dead={dead} seed={foe.seed} time={time} />
               {foe.stuck.filter((s) => s.at === "head").map((s, n) => <Stuck key={n} tilt={s.tilt} />)}
             </g>
           )}
         </g>
       </g>
       <g transform={shoulders}>
-        <Arm side="right" pose={pose} color={BODY} held={armed} lost={foe.lost.right} />
+        <Arm side="right" pose={pose} outfit={outfit} held={armed} lost={foe.lost.right} />
       </g>
     </g>
   );

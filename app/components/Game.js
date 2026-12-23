@@ -10,7 +10,7 @@ import { sfx } from "./sfx";
 import { spartanSounds, warSounds } from "./spartan/sounds";
 import { world } from "./random";
 import { HERO, modOf, OVERALL } from "./characters";
-import { RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
+import { MARCH, RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
 import { PowerGauge, ThrownJavelins } from "./spartan/Effects";
 import { BATTLE, updateBattle } from "./enemies/battle";
 import { heatAfterFall } from "./enemies/difficulty";
@@ -20,7 +20,9 @@ import { viewOf, zoomFor } from "./camera/zoom";
 import Spartan from "./spartan/Spartan";
 import { DroppedItems, Stones } from "./spartan/Items";
 import { SWORD } from "./spartan/combos";
-import Impact from "./spartan/Impact";
+import { direct } from "./effects/director";
+import { drawFx } from "./effects/draw";
+import { busy, createFx, updateFx } from "./effects/particles";
 import { ceiling, feature, PIT, SECTION, surface, terrain } from "./level";
 import { footPositions, GAIT, makePose, mix } from "./pose";
 
@@ -89,6 +91,7 @@ export default function Game({ mod, onMenu }) {
   useSound(sound);
   const [musicLevel, setMusicLevel] = useMusicVolume();
   const [soundLevel, setSoundLevel] = useSoundVolume();
+  const canvasRef = useRef(null); // the effects are painted here, outside React
 
   const togglePause = () => {
     pausedRef.current = !pausedRef.current;
@@ -100,6 +103,23 @@ export default function Game({ mod, onMenu }) {
     let state = { ...START };
     let last = performance.now();
     let frame;
+    // A phone starts on the light setting; a slow machine drops to it by itself.
+    const fx = createFx(matchMedia("(pointer: coarse)").matches);
+    let spf = 1 / 60, painted = false, skip = false, halve = false, frames = 0;
+
+    const paint = () => {
+      const canvas = canvasRef.current;
+      const ctx = canvas?.getContext("2d");
+      if (!ctx || (!painted && !busy(fx))) return;
+      painted = busy(fx);
+      const ratio = fx.low ? 1 : Math.min(1.5, window.devicePixelRatio || 1);
+      const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
+      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+      const view = viewOf(state.zoom ?? 1, sceneWidth, GROUND);
+      const s = height / view.height;
+      const camera = state.camera ?? state.x - view.width / 2;
+      drawFx(ctx, fx, { s, width, height, at: (x, y) => [(x - camera) * s, (GROUND + state.lift - y - view.top) * s] });
+    };
 
     const resize = () => {
       sceneWidth = (600 * window.innerWidth) / window.innerHeight;
@@ -118,11 +138,23 @@ export default function Game({ mod, onMenu }) {
     const clear = () => keys.clear();
 
     const tick = (now) => {
-      const dt = Math.min((now - last) / 1000, 0.05);
+      // up to a fifteenth of a second, so that a slow phone does not play in slow motion
+      const dt = Math.min((now - last) / 1000, 1 / 15);
+      spf += (Math.min((now - last) / 1000, 0.2) - spf) * 0.03;
+      // once a device shows it cannot keep up, lighten the effects and redraw every other frame
+      if (++frames > 90 && spf > 1 / 40) fx.low = halve = true;
       last = now;
 
-      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom, war } = state;
+      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom, war, lite } = state;
       if (pausedRef.current || uprightRef.current) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      // A heavy blow holds the picture for an instant.
+      if (fx.freeze > 0) {
+        fx.freeze -= dt;
+        updateFx(fx, dt * 0.25);
+        paint();
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -146,7 +178,7 @@ export default function Game({ mod, onMenu }) {
       const stroke = spartan && warrior.action?.name === "sword" ? warrior.action.move : null;
       const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
       let boost = 0; // a speed that overrides his own
-      if (stroke === "lunge" && phase > 0.2 && phase < 0.6 && surface(x + dir * 40) >= y - STEP_UP) [move, boost] = [dir, 430];
+      if (stroke === "lunge" && phase > 0.2 && phase < 0.6 && surface(x + dir * 40) >= y - STEP_UP) [move, boost] = [dir, 600];
       if (stroke === "fury") [move, boost] = [grounded ? 0 : dir, 70];
       if (stroke === "dive" && phase > 0.3 && !grounded) vy = Math.min(vy, -640);
       if (spartan && warrior.leap && grounded && !barrierAt(x, y, 280)) [vy, grounded] = [warrior.leap, false];
@@ -176,7 +208,7 @@ export default function Game({ mod, onMenu }) {
       const viewWidth = sceneWidth / zoom;
 
       // Across: walls, ledges and wood stop him unless he is high enough.
-      const speed = mix(mix(GAIT.walk.speed, GAIT.crouch.speed, crouch), RUN_SPEED, run) * (spartan ? 1 - 0.35 * warrior.block * (1 - crouch) : 1); // slower walking behind a raised shield
+      const speed = mix(mix(GAIT.walk.speed, GAIT.crouch.speed, crouch) * (spartan ? MARCH : 1), RUN_SPEED, run) * (spartan ? 1 - 0.35 * warrior.block * (1 - crouch) : 1); // slower walking behind a raised shield
       const climb = grounded ? slopeAt(x) * move : 0; // slower uphill, quicker downhill
       const pace = speed * (1 - Math.max(-0.2, Math.min(0.35, climb * 0.4)));
       vx = ease(vx, move * (boost || pace), boost ? 18 : 11, dt); // speed up and slow down gently
@@ -254,7 +286,7 @@ export default function Game({ mod, onMenu }) {
       if (spartan) {
         // Fresh copies, which the war may change.
         warrior = { ...warrior };
-        war = { ...war, foes: war.foes.map((f) => ({ ...f })), marks: [...war.marks] };
+        war = { ...war, lite: fx.low, foes: war.foes.map((f) => ({ ...f })), marks: [...war.marks] };
         updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth });
       }
 
@@ -263,9 +295,19 @@ export default function Game({ mod, onMenu }) {
       camera = camera === null ? x - viewWidth / 2 : ease(camera, target, 4, dt);
 
       const before = state;
-      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom, war };
+      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom, war, lite };
       if (spartan) [...spartanSounds(before, state), ...warSounds(before.war, war)].forEach((name) => sfx.play(name));
-      setMan(state);
+      if (spartan) {
+        direct(fx, before, state, dt);
+        updateFx(fx, dt);
+      }
+      // A slow device redraws every other frame: a steady 30 beats a stuttering 60.
+      skip = halve && !skip;
+      if (!skip) {
+        state.lite = fx.low;
+        if (spartan) paint();
+        setMan(state);
+      }
       frame = requestAnimationFrame(tick);
     };
 
@@ -350,7 +392,7 @@ export default function Game({ mod, onMenu }) {
     )}
     {actions && <Pad keys={keys} warrior={spartan} />}
     {paused && <div className="paused">PAUSED</div>}
-    <svg className="scene" style={shake ? { transform: `translate(${Math.sin(impact.t * 95) * shake}px, ${Math.cos(impact.t * 80) * shake}px) scale(1.04)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
+    <svg className="scene" style={shake ? { transform: `translate3d(${Math.sin(impact.t * 95) * shake}px, ${Math.cos(impact.t * 80) * shake}px, 0)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
       <Background width={view.width} top={view.top} camera={camera} lift={man.lift} time={man.time} />
       {inTrench && (
         <clipPath id="trench">
@@ -370,10 +412,10 @@ export default function Game({ mod, onMenu }) {
       {spartan && <Stones camera={camera} width={view.width} ground={GROUND + man.lift} />}
       {spartan && <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={GROUND + man.lift} time={man.time} />}
       {spartan && <BattleScene war={man.war} camera={camera} ground={GROUND + man.lift} time={man.time} />}
-      {impact && <Impact impact={impact} camera={camera} ground={GROUND + man.lift} />}
       {spartan && <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={GROUND + man.lift} />}
-      <Weather kind={biome.weather} width={view.width} top={view.top} time={man.time} camera={camera} />
+      <Weather lite={man.lite} kind={biome.weather} width={view.width} top={view.top} time={man.time} camera={camera} />
     </svg>
+    {spartan && <canvas ref={canvasRef} className="fx" aria-hidden="true" />}
     </>
   );
 }

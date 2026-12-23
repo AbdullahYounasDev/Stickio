@@ -2,11 +2,11 @@
 // These are the level 1 values; difficulty.js raises them as the battle goes on.
 export const ENEMIES = {
   swordsman: {
-    name: "Swordsman", health: 100, speed: 95,
-    damage: 12, // to his health
-    shieldDamage: 14, // to his shield when he blocks
-    windup: 0.55, // the raised sword you can see coming
-    strike: 0.22, recover: 0.9,
+    name: "Swordsman", health: 100, speed: 150,
+    damage: 9, // to his health
+    shieldDamage: 11, // to his shield when he blocks
+    windup: 0.38, // the raised sword you can see coming
+    strike: 0.15, recover: 0.45,
   },
 };
 

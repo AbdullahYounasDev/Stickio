@@ -15,13 +15,13 @@ export function stats(level, base) {
   const n = level - 1;
   return {
     together: Math.min(3, 1 + Math.floor(level / 2)), // how many at once
-    wait: Math.max(1.2, 4.5 - n * 0.5), // seconds before the next arrives
+    wait: Math.max(0.8, 2.8 - n * 0.35), // seconds before the next arrives
     fromBehind: level >= 4 ? 0.3 : 0, // chance of one coming at his back
     health: base.health + n * 10,
     damage: Math.round(base.damage + n * 1.5),
     shieldDamage: Math.round(base.shieldDamage + n * 1.5),
-    speed: base.speed + n * 8,
-    windup: Math.max(0.36, base.windup - n * 0.028),
-    recover: Math.max(0.45, base.recover - n * 0.065),
+    speed: base.speed + n * 9,
+    windup: Math.max(0.27, base.windup - n * 0.018),
+    recover: Math.max(0.25, base.recover - n * 0.03),
   };
 }

@@ -8,8 +8,9 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { DAMAGE, ENEMIES, HEADSHOT, HEAL_ON_KILL, HEALTH, HEAVY } from "./types";
 
-export const BATTLE = { foes: [], wait: 2, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [] };
+export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [] };
 
+const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
 const HEAD_FROM = 157; // a javelin this far above an enemy's feet has found his head
 
@@ -80,7 +81,8 @@ function swordBlows(war, warrior, x, y, dir) {
     return f.state !== "dead" && !hits.includes(f.id) && ahead > low && ahead < high && Math.abs(f.y - y) < 110;
   });
   if (!reached.length) return;
-  reached.forEach((f) => wound(war, f, DAMAGE[move], x, move));
+  const power = move === "fury" ? 1 : BUILD_UP[warrior.fury] ?? 1;
+  reached.forEach((f) => wound(war, f, Math.round(DAMAGE[move] * power), x, move));
   warrior.action = { ...action, hits: [...hits, ...reached.map((f) => f.id)] };
 }
 
@@ -196,7 +198,7 @@ function moveFoe(war, warrior, foe, dt, { x, y, dir }, place) {
 function arrive(war, x, dir, viewWidth, level) {
   const power = stats(level, ENEMIES.swordsman);
   const side = Math.random() < power.fromBehind ? -dir : dir;
-  const at = footing(x + side * viewWidth * 0.55, side);
+  const at = footing(x + side * viewWidth * 0.5, side);
   war.foes.push({
     id: war.next++, kind: "swordsman", power, x: at, y: terrain(at), dir: -side, health: power.health, full: power.health,
     state: "walk", t: 0, push: 0, walk: 1, cycle: Math.random(), swings: 0, stuck: [], lost: {}, headHits: 0, snap: 0, seed: Math.floor(Math.random() * 1000),

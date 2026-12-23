@@ -20,7 +20,7 @@ export function behead(war, foe, away) {
   const spear = foe.stuck.find((s) => s.at === "head"); // a javelin goes with the head
   foe.beheaded = true;
   foe.stuck = foe.stuck.filter((s) => s.at !== "head");
-  fling(war, "head", foe.x, foe.y + 160, away * (spear ? 260 : 170), 330, away, { spear: spear?.tilt });
+  fling(war, "head", foe.x, foe.y + 160, away * (spear ? 260 : 170), 330, away, { spear: spear?.tilt, seed: foe.seed });
   spurt(war, foe.x, foe.y + 140, away, 34, 1.4);
 }
 
@@ -37,7 +37,7 @@ export function maybeSever(war, foe, { how, amount, away, head }) {
   const where = amount / foe.full >= HEAVY_CUT || Math.random() < 0.3 ? "shoulder" : "elbow";
   foe.lost = { ...foe.lost, [side]: where };
   const y = foe.y + (where === "shoulder" ? 132 : 104);
-  fling(war, "arm", foe.x, y, away * 130, 260, away, { whole: where === "shoulder", near: side === "right" });
+  fling(war, "arm", foe.x, y, away * 130, 260, away, { whole: where === "shoulder", near: side === "right", seed: foe.seed });
   if (side === "right") fling(war, "sword", foe.x + foe.dir * 24, foe.y + 96, away * 70, 180, away);
   spurt(war, foe.x, y, away, 22, 1.1);
 }

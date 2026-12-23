@@ -1,6 +1,6 @@
 // Draws the blood, and the heads and swords that have been knocked loose. Rules in gore.js.
 import { STAIN_LASTS } from "./gore";
-import { Blade, BODY, FAR, Head, INK, JOINT, WOUND } from "./Looks";
+import { Blade, Head, INK, LEATHER, outfitOf, SKIN, SKIN_FAR, WOUND } from "./Looks";
 import { FOREARM, Stuck, UPPER_ARM } from "./Swordsman";
 
 export function Stains({ stains, camera, ground }) {
@@ -10,16 +10,17 @@ export function Stains({ stains, camera, ground }) {
 }
 
 // A severed arm, or just the forearm, still crooked at the elbow.
-function Arm({ whole, near }) {
-  const color = near ? BODY : FAR;
+function Arm({ whole, near, seed }) {
+  const skin = near ? SKIN : SKIN_FAR;
+  const cloth = outfitOf(seed)[near ? "tunic" : "far"];
   const path = whole ? `M0 ${-UPPER_ARM} L0 0 L14 ${FOREARM - 4}` : `M0 ${-FOREARM / 2} L0 ${FOREARM / 2}`;
   const end = whole ? [14, FOREARM - 4] : [0, FOREARM / 2];
   return (
     <g fill="none" strokeLinecap="round" strokeLinejoin="round">
       <path d={path} stroke={INK} strokeWidth="16" />
-      <path d={path} stroke={color} strokeWidth="11" />
-      {whole && <circle r="3.4" fill={JOINT} />}
-      <circle cx={end[0]} cy={end[1]} r="8" fill={color} stroke={INK} strokeWidth="2.5" />
+      <path d={path} stroke={skin} strokeWidth="11" />
+      <path d={whole ? `M0 ${-UPPER_ARM} L0 ${-UPPER_ARM / 2}` : `M0 ${-4} L0 ${14}`} stroke={whole ? cloth : LEATHER} strokeWidth="13" />
+      <circle cx={end[0]} cy={end[1]} r="8" fill={skin} stroke={INK} strokeWidth="2.5" />
       <circle cy={whole ? -UPPER_ARM : -FOREARM / 2} r="6" fill={WOUND} />
     </g>
   );
@@ -33,11 +34,11 @@ export function Loose({ debris, blood, camera, ground }) {
           {d.kind === "head" && (
             <g transform={`scale(${-d.dir} 1)`}>
               <ellipse cy="20" rx="10" ry="5" fill={WOUND} stroke={INK} strokeWidth="1.5" />
-              <Head dead />
+              <Head dead seed={d.seed} />
               {d.spear !== undefined && <Stuck tilt={d.spear} />}
             </g>
           )}
-          {d.kind === "arm" && <Arm whole={d.whole} near={d.near} />}
+          {d.kind === "arm" && <Arm whole={d.whole} near={d.near} seed={d.seed} />}
           {d.kind === "sword" && <Blade />}
         </g>
       ))}
