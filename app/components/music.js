@@ -1,6 +1,6 @@
 // The background music, made live by the browser. Each age has its own song (songs.js).
 // The Overall journey has its own war march with a horn, which changes key with the age. It is composed here, so there is no recording and nobody else's copyright.
-import { SONGS } from "./songs";
+import { PLAYLISTS, SONGS } from "./songs";
 
 const BEAT = 60 / 84;
 
@@ -202,6 +202,9 @@ export function soften(ctx, to) {
   return top;
 }
 
+const TRACK = 50; // seconds each song of a playlist lasts
+const FADE = 5; // and how long one takes to give way to the next
+
 // The player: keeps a second of music written ahead of what is being heard.
 let player = null;
 
@@ -210,37 +213,56 @@ function createPlayer() {
   if (!Context) return null;
   const ctx = new Context();
   const master = soften(ctx, ctx.destination);
-  let out, song, age = "SPARTA", count = 0, next = 0;
+  let tracks = [], name, age = "SPARTA";
 
-  // A fresh volume control for each song, so the last one stops at once.
-  const change = (name) => {
-    out?.disconnect();
-    out = ctx.createGain();
-    out.gain.value = 0.7;
+  // Each song has its own volume control, so two can overlap as one fades into the next.
+  const track = (song, turn, at) => {
+    const out = ctx.createGain();
+    const list = PLAYLISTS[song];
     out.connect(master);
-    song = name;
-    count = next = 0;
+    out.gain.setValueAtTime(0, at);
+    out.gain.linearRampToValueAtTime(0.7, at + (list && turn ? FADE : 2));
+    if (list) {
+      out.gain.setValueAtTime(0.7, at + TRACK - FADE);
+      out.gain.linearRampToValueAtTime(0, at + TRACK);
+    }
+    return { out, turn, piece: list ? list[turn % list.length] : song, count: 0, next: at, end: list ? at + TRACK : Infinity, followed: false };
+  };
+
+  const change = (song) => {
+    tracks.forEach((t) => t.out.disconnect()); // the last one stops at once
+    name = song;
+    tracks = [track(song, 0, ctx.currentTime + 0.05)];
   };
   change("OVERALL");
 
   setInterval(() => {
     if (ctx.state !== "running") return;
-    next = Math.max(next, ctx.currentTime + 0.05);
-    while (next < ctx.currentTime + 1) {
-      if (SONGS[song]) {
-        playStep(ctx, out, count++, next, song);
-        next += 60 / SONGS[song].bpm / 4;
-      } else {
-        playBeat(ctx, out, count++, next, age);
-        next += BEAT;
+    const horizon = ctx.currentTime + 1;
+    for (const t of [...tracks]) {
+      t.next = Math.max(t.next, ctx.currentTime + 0.05);
+      while (t.next < horizon && t.next < t.end) {
+        if (SONGS[t.piece]) {
+          playStep(ctx, t.out, t.count++, t.next, t.piece);
+          t.next += 60 / SONGS[t.piece].bpm / 4;
+        } else {
+          playBeat(ctx, t.out, t.count++, t.next, age);
+          t.next += BEAT;
+        }
+      }
+      if (!t.followed && t.end - FADE < horizon) {
+        t.followed = true;
+        tracks.push(track(name, t.turn + 1, Math.max(t.end - FADE, ctx.currentTime + 0.05)));
       }
     }
+    // Drop a song once its last notes have faded.
+    tracks = tracks.filter((t) => ctx.currentTime < t.end + 2);
   }, 200);
 
   return {
-    set: (name, current) => {
+    set: (song, current) => {
       age = current;
-      if (name !== song) change(name);
+      if (song !== name) change(song);
     },
     play: () => ctx.resume(),
     hold: () => ctx.suspend(),

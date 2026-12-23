@@ -126,8 +126,15 @@ export function useMusic(playing, song, age) {
   });
 }
 
-const ARROWS = { ArrowLeft: -90, ArrowRight: 90, ArrowUp: 0, ArrowDown: 180 };
-const NAMES = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Jump", ArrowDown: "Sit" };
+// The picture on each button, pointing or drawn around (0, 0).
+const chevron = (turn) => <path d="M-8 4 L0 -6 L8 4" transform={`rotate(${turn})`} />;
+const ICONS = {
+  ArrowLeft: chevron(-90), ArrowRight: chevron(90), ArrowUp: chevron(0), ArrowDown: chevron(180),
+  Power: <path d="M2 -10 L-6 2 H0 L-2 10 L7 -2 H1 Z" />,
+  Strike: <path d="M-8 8 L7 -7 L9 -9 M-7 1 L-1 7" />,
+  Throw: <path d="M-9 9 L8 -8 M2 -9 H9 V-2" />,
+};
+const NAMES = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Jump", ArrowDown: "Sit", Power: "Power", Strike: "Sword", Throw: "Javelin" };
 
 // Holding a button is the same as holding that arrow key. Several can be held at once.
 function Key({ code, keys }) {
@@ -151,15 +158,22 @@ function Key({ code, keys }) {
       onContextMenu={(e) => e.preventDefault()}
     >
       <svg viewBox="-12 -12 24 24" aria-hidden="true">
-        <path d="M-8 4 L0 -6 L8 4" transform={`rotate(${ARROWS[code]})`} />
+        {ICONS[code]}
       </svg>
     </button>
   );
 }
 
 // Walking under the left thumb, jump and sit under the right.
-export const Pad = ({ keys }) => (
+export const Pad = ({ keys, warrior }) => (
   <>
+    {warrior && (
+      <div className="pad arms">
+        <Key code="Power" keys={keys} />
+        <Key code="Strike" keys={keys} />
+        <Key code="Throw" keys={keys} />
+      </div>
+    )}
     <div className="pad move">
       <Key code="ArrowLeft" keys={keys} />
       <Key code="ArrowRight" keys={keys} />

@@ -10,9 +10,13 @@ import { music } from "./music";
 import { dress } from "./Outfit";
 import { makePose } from "./pose";
 import { world } from "./random";
+import { spartanPose } from "./spartan/moves";
+import Spartan from "./spartan/Spartan";
+import { WARRIOR } from "./spartan/controller";
 import StickMan from "./StickMan";
 
 const { pose } = makePose({ walk: 0, crouch: 0, air: 0, cycle: 0, time: 0 });
+const guard = spartanPose(pose, { walk: 0, crouch: 0, air: 0, cycle: 0, time: 0, warrior: WARRIOR });
 
 // The hero of a mod, standing in its own sky. Overall tries on every age in turn.
 function Portrait({ mod }) {
@@ -28,7 +32,7 @@ function Portrait({ mod }) {
   return (
     <svg viewBox="-90 -168 180 290" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style={{ background: `linear-gradient(${age.sky.join(", ")})` }}>
       <rect x="-600" y="106" width="1200" height="40" fill={age.soil} />
-      <StickMan pose={pose} worn={worn} look={mod} />
+      {mod.id === "SPARTA" ? <Spartan {...guard} wind={0.25} /> : <StickMan pose={pose} worn={worn} look={mod} />}
     </svg>
   );
 }

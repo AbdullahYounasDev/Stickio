@@ -8,6 +8,10 @@ import { dress } from "./Outfit";
 import { Pad, Settings, useActions, useMusic, useMusicSetting } from "./Controls";
 import { world } from "./random";
 import { HERO, modOf, OVERALL } from "./characters";
+import { RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
+import { PowerGauge, ThrownJavelins } from "./spartan/Effects";
+import { spartanPose } from "./spartan/moves";
+import Spartan from "./spartan/Spartan";
 import { ceiling, feature, PIT, SECTION, surface, terrain } from "./level";
 import { footPositions, GAIT, makePose, mix } from "./pose";
 
@@ -31,8 +35,8 @@ function slopeAt(x) {
 }
 
 // The height each foot should rest at. A foot can be a step above or below the body.
-function footing({ x, y, dir, walk, crouch, cycle }) {
-  const feet = footPositions({ walk, crouch, cycle });
+function footing({ x, y, dir, walk, crouch, cycle, run }) {
+  const feet = footPositions({ walk, crouch, cycle, run });
   return Object.fromEntries(
     Object.entries(feet).map(([side, ahead]) => {
       const heel = x + dir * ahead * SCALE;
@@ -45,8 +49,12 @@ function footing({ x, y, dir, walk, crouch, cycle }) {
 const START = {
   x: 60, camera: null, y: 0, drawY: 0, vy: 0, vx: 0, grounded: true, windup: 0, land: 0,
   walk: 0, crouch: 0, air: 0, cycle: 0, time: 0, dir: 1, facing: 1,
-  safe: { x: 60, y: 0 }, blink: 0, feet: { right: 0, left: 0 }, slope: 0, lift: 0, outfit: null, changedAt: 0, pace: 0,
+  safe: { x: 60, y: 0 }, blink: 0, feet: { right: 0, left: 0 }, slope: 0, lift: 0, outfit: null, changedAt: 0, pace: 0, run: 0, warrior: WARRIOR,
 };
+
+// The game's name for a key: the arrows, and the Spartan's power, strike and throw.
+const ACTIONS = { ShiftLeft: "Power", ShiftRight: "Power", KeyZ: "Strike", KeyJ: "Strike", KeyX: "Throw", KeyK: "Throw" };
+const nameOf = (e) => (e.key.startsWith("Arrow") ? e.key : ACTIONS[e.code]);
 
 // Move `value` smoothly towards `target`. A higher rate is snappier.
 const ease = (value, target, rate, dt) => value + (target - value) * (1 - Math.exp(-rate * dt));
@@ -55,6 +63,7 @@ const ease = (value, target, rate, dt) => value + (target - value) * (1 - Math.e
 export default function Game({ mod, onMenu }) {
   const hero = modOf(mod);
   const look = mod === OVERALL ? HERO : hero;
+  const spartan = mod === "SPARTA"; // has his own moves and equipment (see spartan/)
   const [width, setWidth] = useState(1000);
   const [man, setMan] = useState(START);
   const [paused, setPaused] = useState(false);
@@ -86,18 +95,19 @@ export default function Game({ mod, onMenu }) {
     const down = (e) => {
       if (e.key === "Escape" && menuRef.current) return setMenu(false);
       if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
-      if (!e.key.startsWith("Arrow")) return;
+      const code = nameOf(e);
+      if (!code) return;
       e.preventDefault();
-      keys.add(e.key);
+      keys.add(code);
     };
-    const up = (e) => keys.delete(e.key);
+    const up = (e) => keys.delete(nameOf(e));
     const clear = () => keys.clear();
 
     const tick = (now) => {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
 
-      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind } = state;
+      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior } = state;
       if (pausedRef.current || uprightRef.current) {
         frame = requestAnimationFrame(tick);
         return;
@@ -121,8 +131,13 @@ export default function Game({ mod, onMenu }) {
         }
       }
 
+      if (spartan) {
+        warrior = updateWarrior(warrior, keys, dt, { x, y: drawY, facing, crouch });
+        run = warrior.run;
+      }
+
       // Across: walls, ledges and wood stop him unless he is high enough.
-      const speed = mix(GAIT.walk.speed, GAIT.crouch.speed, crouch);
+      const speed = mix(mix(GAIT.walk.speed, GAIT.crouch.speed, crouch), RUN_SPEED, run);
       const climb = grounded ? slopeAt(x) * move : 0; // slower uphill, quicker downhill
       const pace = speed * (1 - Math.max(-0.2, Math.min(0.35, climb * 0.4)));
       vx = ease(vx, move * pace, 11, dt); // speed up and slow down gently
@@ -161,8 +176,8 @@ export default function Game({ mod, onMenu }) {
       blink = Math.max(0, blink - dt);
 
       // Step exactly as far as the body travels, so the feet never skate.
-      const stride = mix(GAIT.walk.stride, GAIT.crouch.stride, crouch);
-      const stance = mix(GAIT.walk.stance, GAIT.crouch.stance, crouch);
+      const stride = mix(mix(GAIT.walk.stride, GAIT.crouch.stride, crouch), GAIT.run.stride, run);
+      const stance = mix(mix(GAIT.walk.stance, GAIT.crouch.stance, crouch), GAIT.run.stance, run);
       if (grounded) cycle = (cycle + (Math.abs(vx) * dt) / ((stride / stance) * SCALE)) % 1;
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
@@ -173,7 +188,7 @@ export default function Game({ mod, onMenu }) {
 
       // Feet and body glide between heights instead of snapping to them.
       if (grounded) {
-        const target = footing({ x, y, dir, walk, crouch, cycle });
+        const target = footing({ x, y, dir, walk, crouch, cycle, run });
         const follow = (from, to) => ease(from, to, to > from ? 24 : 14, dt); // lift fast, set down softly
         feet = { right: follow(feet.right, target.right), left: follow(feet.left, target.left) };
         // The body rests on the lower foot and rises a little towards the higher one.
@@ -198,7 +213,7 @@ export default function Game({ mod, onMenu }) {
       const target = x - sceneWidth * (0.5 - 0.08 * facing);
       camera = camera === null ? x - sceneWidth / 2 : ease(camera, target, 4, dt);
 
-      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind };
+      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior };
       setMan(state);
       frame = requestAnimationFrame(tick);
     };
@@ -231,10 +246,12 @@ export default function Game({ mod, onMenu }) {
 
   // Each foot rests on the ground beneath it.
   const forward = Math.sign(man.facing || 1);
-  const { pose, height } = makePose(man, {
+  const { pose: stance, height } = makePose(man, {
     right: (man.feet.right - man.drawY) / SCALE,
     left: (man.feet.left - man.drawY) / SCALE,
   });
+
+  const { pose, gear } = spartan ? spartanPose(stance, man) : { pose: stance };
 
   const camera = man.camera ?? man.x - width / 2;
   const x = man.x - camera; // where the man is on screen
@@ -265,7 +282,8 @@ export default function Game({ mod, onMenu }) {
       <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
       <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} open={menu} onOpen={setMenu} onMenu={onMenu} />
     </div>
-    {actions && <Pad keys={keys} />}
+    {spartan && <PowerGauge warrior={man.warrior} />}
+    {actions && <Pad keys={keys} warrior={spartan} />}
     {paused && <div className="paused">PAUSED</div>}
     <svg className="scene" viewBox={`0 0 ${width} 600`} preserveAspectRatio="xMidYMax slice">
       <Background width={width} camera={camera} lift={man.lift} time={man.time} />
@@ -277,9 +295,14 @@ export default function Game({ mod, onMenu }) {
       )}
       <g clipPath={inTrench ? "url(#trench)" : undefined}>
       <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE})`} opacity={visible ? 1 : 0.25}>
-        <StickMan pose={pose} worn={worn} look={look} />
+        {spartan ? (
+          <Spartan pose={pose} gear={gear} time={man.time} wind={man.pace * (0.45 + 0.55 * man.run)} facingLeft={man.facing < 0} />
+        ) : (
+          <StickMan pose={pose} worn={worn} look={look} />
+        )}
       </g>
       </g>
+      {spartan && <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={GROUND + man.lift} />}
       <Weather kind={biome.weather} width={width} time={man.time} camera={camera} />
     </svg>
     </>

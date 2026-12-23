@@ -1,0 +1,26 @@
+import { BRONZE, BRONZE_DARK, BRONZE_LIGHT, INK, LEATHER } from "../palette";
+
+// Limb armour, drawn along a bone: (0, 0) is its upper joint and y runs down it.
+
+// Greaves over the shins, with a knee cap.
+export const Greave = () => (
+  <g stroke={INK} strokeWidth="2" strokeLinejoin="round">
+    <path d="M-8 2 Q0 -9 10 0 Q13 20 6 48 H-5 Q-11 24 -8 2 Z" fill={BRONZE} />
+    <path d="M3 8 Q6 24 2 44" fill="none" stroke={BRONZE_LIGHT} />
+    <path d="M-7 8 Q1 14 10 7" fill="none" stroke={BRONZE_DARK} />
+  </g>
+);
+
+// The guard on the forearm.
+export const Bracer = () => (
+  <g stroke={INK} strokeWidth="2">
+    <path d="M-8 16 H8 L7 36 H-7 Z" fill={LEATHER} />
+    <path d="M-8 20 H8 M-7 32 H7" stroke={BRONZE} strokeWidth="3" />
+  </g>
+);
+
+// The shoulder piece.
+export const Pauldron = () => <path d="M-10 6 Q-12 -10 0 -10 Q12 -10 10 6 Q0 12 -10 6 Z" fill={BRONZE} stroke={INK} strokeWidth="2" />;
+
+// Sandal straps over the foot.
+export const Sandal = () => <path d="M-7 0 L7 6 M-7 9 L7 13 M7 -1 V16" fill="none" stroke={LEATHER} strokeWidth="2.5" />;
