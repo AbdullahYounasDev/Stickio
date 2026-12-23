@@ -56,6 +56,15 @@ function slam(fx, x, y) {
   burst(fx, x, y + 30, { count: 40, color: "#ff5a1f", speed: 200, size: 6, life: 1.2, gravity: -90, streak: false });
 }
 
+// Something very heavy hitting the ground.
+function smash(fx, x, y, power) {
+  fx.cracks.push({ x, y, size: power, t: 0, life: 1.6 });
+  ring(fx, x, y, { radius: 170 * power, color: "#ff8a3a", flat: 0.22, width: 13 * power });
+  burst(fx, x, y + 8, { count: 46 * power, color: "#ffb04a", speed: 440 * power, angle: Math.PI / 2, fan: 2.6 });
+  burst(fx, x, y + 14, { count: 24 * power, color: "#c9a271", speed: 160, size: 8, life: 0.8, gravity: -40, streak: false });
+  flash(fx, 0.2, "#ffb36a");
+}
+
 export function direct(fx, before, after, dt) {
   const was = before.warrior, is = after.warrior;
   const { x } = after;
@@ -127,17 +136,30 @@ export function direct(fx, before, after, dt) {
       fx.freeze = Math.max(fx.freeze, 0.14);
       burst(fx, foe.x, foe.y + 150, { count: 80, color: "#ffc94a", speed: 520, size: 5, life: 0.9 });
       ring(fx, foe.x, foe.y + 4, { radius: 240, color: "#ffc94a", flat: 0.22, width: 14, life: 0.6 });
+    } else if (old.state === "entrance" && foe.state !== "entrance") {
+      smash(fx, foe.x, foe.y, 1.3);
+    } else if (foe.parries > old.parries) {
+      const hx = foe.x + foe.dir * 45;
+      burst(fx, hx, foe.y + 150, { count: 30, color: "#dbe8ff", speed: 430, angle: foe.dir > 0 ? 0 : Math.PI, fan: 2.6 });
+      ring(fx, hx, foe.y + 150, { radius: 60, color: "#fff", width: 7, life: 0.22 });
+      if (foe.state === "stunned" && old.state !== "stunned") {
+        shout(fx, "GUARD BROKEN", "#ffd35a");
+        flash(fx, 0.35, "#ffe9b0");
+        fx.freeze = Math.max(fx.freeze, 0.1);
+      }
+    } else if (foe.slams > old.slams) {
+      smash(fx, foe.x + (foe.attack === "wave" ? foe.dir * 80 : 0), foe.y, 1);
     } else if (foe.enraged && !old.enraged) {
       shout(fx, "ENRAGED", "#ff3b2a");
       flash(fx, 0.3, "#ff3b2a");
       ring(fx, foe.x, foe.y + 130, { radius: 190, color: "#ff3b2a", width: 10, life: 0.5 });
-    } else if (foe.crush && foe.swings > old.swings) {
-      const hx = foe.x + foe.dir * 110;
-      fx.cracks.push({ x: hx, y: foe.y, size: 0.8, t: 0, life: 1.6 });
-      ring(fx, hx, foe.y, { radius: 150, color: "#ff6a3a", flat: 0.22, width: 12 });
-      burst(fx, hx, foe.y + 8, { count: 40, color: "#ff7a2a", speed: 420, angle: Math.PI / 2, fan: 2.6 });
-      flash(fx, 0.18, "#ff6a3a");
+    } else if (foe.crush && foe.hit && !old.hit) {
+      smash(fx, foe.x + foe.dir * 110, foe.y, 0.8);
     }
+  }
+
+  for (const w of after.war.waves) {
+    if (Math.random() < dt * (fx.low ? 14 : 40)) mote(fx, { x: w.x - w.dir * between(0, 50), y: w.y + between(4, 40), vy: between(40, 140), life: between(0.2, 0.45), size: between(3, 7), color: Math.random() < 0.5 ? "#ff7a2a" : "#c9a271" });
   }
 
   // An enraged man smoulders.

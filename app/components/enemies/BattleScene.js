@@ -11,6 +11,13 @@ export default function BattleScene({ war, camera, ground, time }) {
   return (
     <g>
       <Stains stains={war.stains} camera={camera} ground={ground} />
+      {/* the ground breaking as the Warlord's wave runs along it */}
+      {war.waves.map((w) => (
+        <g key={w.id} transform={`translate(${w.x - camera} ${ground - w.y}) scale(${w.dir} 1)`} opacity={Math.min(1, (1.5 - w.t) * 4)} strokeLinejoin="round">
+          <path d="M-70 0 L-46 -18 L-36 -6 L-18 -40 L-6 -16 L12 -58 L22 -20 L40 0 Z" fill="#6b4226" stroke="#1c0b06" strokeWidth="3" />
+          <path d="M-30 0 L-14 -22 L-4 -8 L12 -40 L20 -12 L28 0 Z" fill="#ff7a2a" />
+        </g>
+      ))}
       {foes.map((foe) => {
         const left = Math.max(0, foe.health) / foe.full;
         const { size, name } = ENEMIES[foe.kind];
@@ -26,6 +33,10 @@ export default function BattleScene({ war, camera, ground, time }) {
                 {boss && <text y="-7" textAnchor="middle" fontSize="17" fontWeight="bold" fontFamily="Georgia, serif" letterSpacing="3" fill="#ffd9a0" stroke="#1c0704" strokeWidth="4" paintOrder="stroke">{name.toUpperCase()}</text>}
               </g>
             )}
+            {/* how much more his guard will take */}
+            {boss && foe.state !== "dead" && [0, 1, 2].map((n) => (
+              <rect key={n} x={-18 + n * 13} y={-178 * size + 14} width="11" height="5" rx="2" fill={n < 3 - foe.guard && foe.state !== "stunned" ? "#cfd8e6" : "#3a3f4a"} />
+            ))}
             {/* what a boss has to say */}
             {foe.say && (
               <g transform={`translate(0 ${-188 * size - 56})`} opacity={Math.min(1, foe.say.t * 8, (2.4 - foe.say.t) * 3)}>
@@ -36,7 +47,7 @@ export default function BattleScene({ war, camera, ground, time }) {
             )}
             {/* the warning that a blow is coming; two marks for a crushing one */}
             {foe.state === "windup" && (
-              <text y={-188 * size - (boss ? 22 : 0)} textAnchor="middle" fontSize={foe.crush ? 40 : 28} fontWeight="bold" fontFamily="Georgia, serif" fill="#ff4a3a" stroke="#fff" strokeWidth="4" paintOrder="stroke">{foe.crush ? "!!" : "!"}</text>
+              <text y={-188 * size - (boss ? 22 : 0)} textAnchor="middle" fontSize={foe.crush || foe.attack === "leap" ? 40 : 28} fontWeight="bold" fontFamily="Georgia, serif" fill="#ff4a3a" stroke="#fff" strokeWidth="4" paintOrder="stroke">{foe.attack === "wave" ? "JUMP!" : foe.crush || foe.attack === "leap" ? "!!" : "!"}</text>
             )}
           </g>
         );

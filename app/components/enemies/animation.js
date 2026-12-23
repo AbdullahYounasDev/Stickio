@@ -2,6 +2,7 @@
 // marching, winding up, striking, reeling from a hit and going down.
 // Angles are those of the skeleton; "world" arm angles hang down at 0 and reach forward negative.
 import { makePose } from "../pose";
+import { IMPACT_AT } from "./warlord";
 
 const mix = (a, b, t) => a + (b - a) * t;
 const clamp = (t) => Math.min(1, Math.max(0, t));
@@ -57,20 +58,27 @@ export function swordsmanPose(foe, time) {
   }
 
   // knees a little bent: he comes on like a fighter, not a stroller
-  const { pose, height } = makePose({ walk: foe.walk, crouch: 0.14, air: 0, cycle: foe.cycle, time: time + foe.seed, spread: 10 });
+  const boss = foe.kind === "champion";
+  const flying = foe.state === "leap" || foe.state === "entrance";
+  const gather = boss && foe.state === "windup" && foe.attack === "leap" ? clamp(foe.t / 0.3) : 0; // crouching to spring
+  const { pose, height } = makePose({ walk: foe.walk, crouch: 0.14 + gather * 0.6, air: flying ? 1 : 0, cycle: foe.cycle, time: time + foe.seed, spread: 10 });
   const swing = Math.cos(foe.cycle * Math.PI * 2) * foe.walk;
   const { recover } = foe.power;
-  const windup = foe.power.windup * (foe.crush ? 1.7 : 1); // a crushing blow is raised longer
+  const windup = foe.attack === "wave" ? 0.75 : foe.power.windup * (foe.crush ? 1.7 : 1); // the big blows are raised longer
 
   // [sword arm, elbow, blade, free arm, free elbow, lean, drop of the pelvis]
-  const boss = foe.kind === "champion";
   // The Warlord walks tall with his axe laid back over his shoulder.
   const ready = boss ? [-32 + 3 * swing, -128, -48, 8 - 18 * swing, -26, -6, -2] : [-34 + 12 * swing, -62, 44, -52 - 14 * swing, -74, 0, 0];
   const raised = [-188, -58, -62, -84, -30, -10, -2];
   const cut = [-46, -10, 138, 14, -50, 22, 14];
   let arms = ready;
   if (foe.state === "windup") arms = blend(ready, raised, foe.t / (windup * 0.6));
-  if (foe.state === "strike") arms = blend(raised, cut, foe.t / 0.08);
+  if (foe.state === "strike") arms = blend(raised, cut, foe.t / (boss ? IMPACT_AT : 0.08)); // the blade arrives as the harm is done
+  if (flying) arms = raised;
+  // Axe across his body to turn a blow.
+  if (foe.state === "block") arms = [-84, -78, 4, -66, -66, -6, 4];
+  // Guard broken: slumped, axe head in the dirt, swaying.
+  if (foe.state === "stunned") arms = [-12, -14, 148, 6, -12, 24 + Math.sin(foe.t * 7) * 6, 16];
   if (foe.state === "recover") arms = blend(cut, ready, (foe.t - recover * 0.35) / (recover * 0.55));
   // A challenge: axe thrust to the sky, fist clenched, head thrown back.
   const proud = foe.state === "taunt" ? Math.min(1, foe.t / 0.25, Math.max(0, (foe.lasts - foe.t) / 0.25)) : 0;
@@ -95,7 +103,7 @@ export function swordsmanPose(foe, time) {
   const jolt = foe.state === "hurt" ? Math.sin(Math.PI * clamp(foe.t / 0.35)) : reel;
   const snap = foe.snap > 0 ? Math.sin(Math.PI * clamp((0.6 - foe.snap) / 0.6)) ** 0.6 : 0; // head thrown back
   const spine = pose.spine + lean - 22 * jolt - 14 * snap;
-  const step = foe.state === "strike" || foe.state === "recover" ? sink : 0;
+  const step = ["strike", "recover", "stunned", "block"].includes(foe.state) ? sink : 0;
 
   return {
     height: height - step * 0.5 - jolt * 8,

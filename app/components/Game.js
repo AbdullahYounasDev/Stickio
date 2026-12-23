@@ -288,7 +288,7 @@ export default function Game({ mod, onMenu }) {
       if (spartan) {
         // Fresh copies, which the war may change.
         warrior = { ...warrior };
-        war = { ...war, lite: fx.low, foes: war.foes.map((f) => ({ ...f })), marks: [...war.marks] };
+        war = { ...war, lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })), marks: [...war.marks] };
         updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth });
       }
 
@@ -367,7 +367,8 @@ export default function Game({ mod, onMenu }) {
   if (spin !== 1) turn *= (spin < 0 ? -1 : 1) * Math.max(0.55, Math.abs(spin));
   // The ground shakes under a slam.
   const impact = spartan ? man.warrior.impact : null;
-  const shake = impact?.big && impact.t < 0.45 ? (1 - impact.t / 0.45) * 9 : 0;
+  const slam = impact?.big && impact.t < 0.45 ? (1 - impact.t / 0.45) * 9 : 0;
+  const shake = Math.max(slam, spartan ? man.war.quake * 16 : 0); // the Warlord shakes it too
   const visible = Math.floor(man.blink * 10) % 2 === 0; // flashes after a fall
 
   // Inside a trench, its walls hide whatever would stick out past them.
@@ -394,7 +395,7 @@ export default function Game({ mod, onMenu }) {
     )}
     {actions && <Pad keys={keys} warrior={spartan && man.warrior} />}
     {paused && <div className="paused">PAUSED</div>}
-    <svg className="scene" style={shake ? { transform: `translate3d(${Math.sin(impact.t * 95) * shake}px, ${Math.cos(impact.t * 80) * shake}px, 0)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
+    <svg className="scene" style={shake ? { transform: `translate3d(${Math.sin(man.time * 95) * shake}px, ${Math.cos(man.time * 80) * shake}px, 0)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
       <Background width={view.width} top={view.top} camera={camera} lift={man.lift} time={man.time} />
       {inTrench && (
         <clipPath id="trench">

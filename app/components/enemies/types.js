@@ -13,8 +13,8 @@ export const ENEMIES = {
   // A boss. Light strokes do not move him, nothing comes off him while he lives, and every
   // third swing is a crushing blow that a shield only half stops.
   champion: {
-    name: "Warlord", health: 720, speed: 86,
-    damage: 16, shieldDamage: 18,
+    name: "Warlord", health: 700, speed: 86,
+    damage: 13, shieldDamage: 9,
     windup: 0.55, strike: 0.18, recover: 0.6,
     size: 1.38, heal: 3, furyKills: false, tough: true, crushEvery: 3,
     // who he is: what he says, and how long he stops to say it

@@ -61,9 +61,14 @@ export function warSounds(before, after) {
       if (boss) sounds.push("warHorn");
       continue;
     }
-    if (boss && foe.state === "windup" && was.state !== "windup" && foe.crush) sounds.push("roar");
-    if (boss && foe.crush && foe.swings > was.swings) sounds.push("slam");
-    if (boss && foe.state === "taunt" && was.state !== "taunt") sounds.push("roar");
+    if (boss) {
+      if (was.state === "entrance" && foe.state !== "entrance") sounds.push("slam");
+      if (foe.state === "windup" && was.state !== "windup" && foe.attack !== "cleave") sounds.push("roar");
+      if (foe.slams > was.slams || (foe.crush && foe.hit && !was.hit)) sounds.push("slam");
+      if (foe.parries > was.parries) sounds.push("clang");
+      if (foe.state === "stunned" && was.state !== "stunned") sounds.push("break");
+      if (foe.state === "taunt" && was.state !== "taunt") sounds.push("roar");
+    }
     if (boss && foe.state === "dead" && was.state !== "dead") sounds.push("slam");
     if (foe.swings > was.swings) sounds.push("enemySwing");
     if (foe.headHits > was.headHits) sounds.push("headshot");
