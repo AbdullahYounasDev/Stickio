@@ -1,0 +1,173 @@
+"use client";
+
+// The settings menu, full screen, music and the on-screen action buttons.
+import { useEffect, useRef, useState } from "react";
+import { createMusic } from "./music";
+
+const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
+
+// Fills the screen and, where the browser allows it (Android), holds it in landscape.
+export async function enterFullscreen() {
+  const page = document.documentElement;
+  const request = page.requestFullscreen ?? page.webkitRequestFullscreen;
+  if (!request) return;
+  try {
+    await request.call(page, { navigationUI: "hide" });
+    await screen.orientation?.lock?.("landscape");
+  } catch {
+    // Not allowed here; the "turn your phone" screen still covers portrait.
+  }
+}
+
+const exitFullscreen = () => (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
+
+export function Settings({ actions, onActions, music, onMusic, open, onOpen }) {
+  const [full, setFull] = useState(false);
+  const [canFull, setCanFull] = useState(true);
+
+  useEffect(() => {
+    const page = document.documentElement;
+    setCanFull(Boolean(page.requestFullscreen ?? page.webkitRequestFullscreen));
+    const update = () => setFull(Boolean(fullElement()));
+    update();
+    document.addEventListener("fullscreenchange", update);
+    document.addEventListener("webkitfullscreenchange", update);
+    return () => {
+      document.removeEventListener("fullscreenchange", update);
+      document.removeEventListener("webkitfullscreenchange", update);
+    };
+  }, []);
+
+  // A tap anywhere else closes the menu.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e) => !e.target.closest(".settings") && onOpen(false);
+    window.addEventListener("pointerdown", outside);
+    return () => window.removeEventListener("pointerdown", outside);
+  }, [open, onOpen]);
+
+  return (
+    <div className="settings">
+      <button className="gear" aria-label="Settings" aria-expanded={open} onClick={(e) => { onOpen(!open); e.currentTarget.blur(); }}>
+        <svg viewBox="-12 -12 24 24" aria-hidden="true">
+          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <rect key={a} x="-2" y="-11" width="4" height="6" rx="1" transform={`rotate(${a})`} />)}
+          <circle r="5.5" fill="none" stroke="currentColor" strokeWidth="4" />
+        </svg>
+      </button>
+      {open && (
+        <div className="menu">
+          <label>
+            <input type="checkbox" checked={actions} onChange={(e) => { onActions(e.target.checked); e.target.blur(); }} />
+            Show action buttons
+          </label>
+          <label>
+            <input type="checkbox" checked={music} onChange={(e) => { onMusic(e.target.checked); e.target.blur(); }} />
+            Music
+          </label>
+          <label>
+            <input type="checkbox" checked={full} disabled={!canFull} onChange={(e) => { full ? exitFullscreen() : enterFullscreen(); e.target.blur(); }} />
+            Full screen
+          </label>
+          {!canFull && <p>This browser has no full screen. Use Share → Add to Home Screen, then open Stickio from there.</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A switch that remembers the player's choice. `fallback` decides until they make one.
+function useSaved(key, fallback) {
+  const [value, setValue] = useState(false);
+  useEffect(() => {
+    let saved = null;
+    try { saved = localStorage.getItem(key); } catch {}
+    setValue(saved === null ? fallback() : saved === "on");
+  }, []);
+  const choose = (on) => {
+    setValue(on);
+    try { localStorage.setItem(key, on ? "on" : "off"); } catch {}
+  };
+  return [value, choose];
+}
+
+// Buttons start on for phones and tablets, off for computers. Music starts on.
+export const useActions = () => useSaved("stickio-actions", () => matchMedia("(pointer: coarse)").matches);
+export const useMusicSetting = () => useSaved("stickio-music", () => true);
+
+// Plays while `playing`. Browsers only allow sound after a first tap or key press.
+export function useMusic(playing, age) {
+  const music = useRef(null);
+  const wanted = useRef(playing);
+  wanted.current = playing;
+
+  const sync = () => {
+    if (!music.current) return;
+    if (wanted.current && !document.hidden) music.current.play();
+    else music.current.hold();
+  };
+
+  useEffect(() => {
+    const start = () => {
+      if (!wanted.current) return;
+      music.current ??= createMusic();
+      sync();
+    };
+    const events = ["pointerup", "touchend", "keydown", "click"];
+    events.forEach((name) => window.addEventListener(name, start));
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, start));
+      document.removeEventListener("visibilitychange", sync);
+      music.current?.close();
+      music.current = null;
+    };
+  }, []);
+
+  useEffect(sync, [playing]);
+  useEffect(() => { music.current?.setAge(age); });
+}
+
+const ARROWS = { ArrowLeft: -90, ArrowRight: 90, ArrowUp: 0, ArrowDown: 180 };
+const NAMES = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Jump", ArrowDown: "Sit" };
+
+// Holding a button is the same as holding that arrow key. Several can be held at once.
+function Key({ code, keys }) {
+  const [held, setHeld] = useState(false);
+  const press = (e) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    keys.add(code);
+    setHeld(true);
+  };
+  const release = () => {
+    keys.delete(code);
+    setHeld(false);
+  };
+  useEffect(() => () => { keys.delete(code); }, [code, keys]);
+
+  return (
+    <button
+      className={held ? "key held" : "key"} aria-label={NAMES[code]}
+      onPointerDown={press} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <svg viewBox="-12 -12 24 24" aria-hidden="true">
+        <path d="M-8 4 L0 -6 L8 4" transform={`rotate(${ARROWS[code]})`} />
+      </svg>
+    </button>
+  );
+}
+
+// Walking under the left thumb, jump and sit under the right.
+export const Pad = ({ keys }) => (
+  <>
+    <div className="pad move">
+      <Key code="ArrowLeft" keys={keys} />
+      <Key code="ArrowRight" keys={keys} />
+    </div>
+    <div className="pad act">
+      <Key code="ArrowUp" keys={keys} />
+      <Key code="ArrowDown" keys={keys} />
+    </div>
+  </>
+);

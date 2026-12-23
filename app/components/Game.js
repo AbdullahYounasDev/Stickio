@@ -5,6 +5,7 @@ import Background, { biomeAt, GROUND } from "./Background";
 import { Weather } from "./Scenery";
 import StickMan from "./StickMan";
 import { dress } from "./Outfit";
+import { enterFullscreen, Pad, Settings, useActions, useMusic, useMusicSetting } from "./Controls";
 import { world } from "./random";
 import { ceiling, feature, PIT, SECTION, surface, terrain } from "./level";
 import { footPositions, GAIT, makePose, mix } from "./pose";
@@ -54,6 +55,14 @@ export default function Game() {
   const [man, setMan] = useState(START);
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
+  const uprightRef = useRef(false); // a phone held in portrait: the game waits
+  const [keys] = useState(() => new Set()); // held arrows, from the keyboard or the buttons
+  const [actions, setActions] = useActions();
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef(false);
+  menuRef.current = menu;
+  const [music, setMusic] = useMusicSetting();
+  const [upright, setUpright] = useState(false);
 
   const togglePause = () => {
     pausedRef.current = !pausedRef.current;
@@ -61,7 +70,6 @@ export default function Game() {
   };
 
   useEffect(() => {
-    const keys = new Set();
     let sceneWidth = 1000;
     let state = { ...START };
     let last = performance.now();
@@ -72,6 +80,7 @@ export default function Game() {
       setWidth(sceneWidth);
     };
     const down = (e) => {
+      if (e.key === "Escape" && menuRef.current) return setMenu(false);
       if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
       if (!e.key.startsWith("Arrow")) return;
       e.preventDefault();
@@ -85,7 +94,7 @@ export default function Game() {
       last = now;
 
       let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind } = state;
-      if (pausedRef.current) {
+      if (pausedRef.current || uprightRef.current) {
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -190,6 +199,15 @@ export default function Game() {
       frame = requestAnimationFrame(tick);
     };
 
+    const portrait = matchMedia("(orientation: portrait) and (pointer: coarse)");
+    const turned = () => {
+      uprightRef.current = portrait.matches;
+      setUpright(portrait.matches);
+      clear();
+    };
+    turned();
+    portrait.addEventListener("change", turned);
+
     world.seed = 1 + Math.floor(Math.random() * 9973); // a new world on every visit
     resize();
     window.addEventListener("resize", resize);
@@ -200,12 +218,13 @@ export default function Game() {
 
     return () => {
       cancelAnimationFrame(frame);
+      portrait.removeEventListener("change", turned);
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
     };
-  }, []);
+  }, [keys]);
 
   // Each foot rests on the ground beneath it.
   const forward = Math.sign(man.facing || 1);
@@ -218,6 +237,7 @@ export default function Game() {
   const x = man.x - camera; // where the man is on screen
   const pelvisY = GROUND + man.lift - man.drawY - (height + 6) * SCALE;
   const biome = biomeAt(man.x);
+  useMusic(music && !paused && !upright, biome.name);
   const worn = dress(man.outfit ?? biome.name, {
     pose,
     time: man.time,
@@ -240,9 +260,16 @@ export default function Game() {
     <div className="hud right">
       <span>{Math.floor(man.time)} s</span>
       <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
+      <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} open={menu} onOpen={setMenu} />
+    </div>
+    {actions && <Pad keys={keys} />}
+    <div className="rotate">
+      <div className="phone" />
+      <p>Turn your phone sideways to play</p>
+      <button onClick={enterFullscreen}>Play in full screen</button>
     </div>
     {paused && <div className="paused">PAUSED</div>}
-    <svg viewBox={`0 0 ${width} 600`} preserveAspectRatio="xMidYMax slice">
+    <svg className="scene" viewBox={`0 0 ${width} 600`} preserveAspectRatio="xMidYMax slice">
       <Background width={width} camera={camera} lift={man.lift} time={man.time} />
       {inTrench && (
         <clipPath id="trench">
