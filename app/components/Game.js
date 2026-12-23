@@ -390,7 +390,7 @@ export default function Game({ mod, onMenu }) {
         <button autoFocus onClick={() => keys.add("Revive")}>Rise again</button>
       </div>
     )}
-    {actions && <Pad keys={keys} warrior={spartan} />}
+    {actions && <Pad keys={keys} warrior={spartan && man.warrior} />}
     {paused && <div className="paused">PAUSED</div>}
     <svg className="scene" style={shake ? { transform: `translate3d(${Math.sin(impact.t * 95) * shake}px, ${Math.cos(impact.t * 80) * shake}px, 0)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
       <Background width={view.width} top={view.top} camera={camera} lift={man.lift} time={man.time} />

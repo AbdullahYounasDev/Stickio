@@ -3,7 +3,10 @@
 // The settings menu, full screen, music and the on-screen action buttons.
 import { useEffect, useRef, useState } from "react";
 import { music, setMusicVolume } from "./music";
+import { FURY_NEEDS } from "./spartan/combos";
+import Joystick from "./Joystick";
 import { sfx } from "./sfx";
+import { useClaimTouch } from "./useClaimTouch";
 import { NORMAL } from "./volume";
 
 const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
@@ -198,17 +201,11 @@ const ICONS = {
 const NAMES = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Jump", ArrowDown: "Sit", Power: "Power", Strike: "Sword", Throw: "Javelin", Block: "Shield" };
 
 // Holding a button is the same as holding that arrow key. Several can be held at once.
-function Key({ code, keys }) {
+// badge: a small count on the button. state: "ready" makes it glow, "broken" dims it.
+function Key({ code, keys, badge, state }) {
   const [held, setHeld] = useState(false);
   const button = useRef(null);
-  // Holding a finger down makes many phones buzz (their long-press). Claiming the touch
-  // stops that. It has to be added by hand: React's touch listeners cannot cancel.
-  useEffect(() => {
-    const element = button.current;
-    const claim = (e) => e.preventDefault();
-    element.addEventListener("touchstart", claim, { passive: false });
-    return () => element.removeEventListener("touchstart", claim);
-  }, []);
+  useClaimTouch(button);
   const press = (e) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -223,35 +220,39 @@ function Key({ code, keys }) {
 
   return (
     <button
-      ref={button} className={held ? "key held" : "key"} aria-label={NAMES[code]}
+      ref={button} className={["key", code.toLowerCase(), held && "held", state].filter(Boolean).join(" ")} aria-label={NAMES[code]}
       onPointerDown={press} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
     >
       <svg viewBox="-12 -12 24 24" aria-hidden="true">
         {ICONS[code]}
       </svg>
+      {badge !== undefined && <b>{badge}</b>}
     </button>
   );
 }
 
-// Walking under the left thumb, jump and sit under the right.
-export const Pad = ({ keys, warrior }) => (
-  <>
-    {warrior && (
+// A warrior gets a movement wheel under the left thumb and his equipment under the right.
+// The other heroes have walk buttons on the left, jump and sit on the right.
+export const Pad = ({ keys, warrior }) =>
+  warrior ? (
+    <>
+      <Joystick keys={keys} />
       <div className="pad arms">
-        <Key code="Power" keys={keys} />
-        <Key code="Strike" keys={keys} />
-        <Key code="Throw" keys={keys} />
-        <Key code="Block" keys={keys} />
+        <Key code="Strike" keys={keys} state={warrior.fury >= FURY_NEEDS ? "ready" : undefined} />
+        <Key code="Throw" keys={keys} badge={warrior.javelins} state={warrior.javelins ? undefined : "broken"} />
+        <Key code="Block" keys={keys} state={warrior.dropped.some((d) => d.kind === "shield") ? "broken" : undefined} />
       </div>
-    )}
-    <div className="pad move">
-      <Key code="ArrowLeft" keys={keys} />
-      <Key code="ArrowRight" keys={keys} />
-    </div>
-    <div className="pad act">
-      <Key code="ArrowUp" keys={keys} />
-      <Key code="ArrowDown" keys={keys} />
-    </div>
-  </>
-);
+    </>
+  ) : (
+    <>
+      <div className="pad move">
+        <Key code="ArrowLeft" keys={keys} />
+        <Key code="ArrowRight" keys={keys} />
+      </div>
+      <div className="pad act">
+        <Key code="ArrowUp" keys={keys} />
+        <Key code="ArrowDown" keys={keys} />
+      </div>
+    </>
+  );
