@@ -15,12 +15,24 @@ export function ThrownJavelins({ flying, camera, ground }) {
   ));
 }
 
-export function PowerGauge({ warrior }) {
+function Bar({ name, value, kind }) {
+  return (
+    <span className="meter">
+      <small>{name}</small>
+      <span className={`bar ${kind}`} role="meter" aria-label={name} aria-valuenow={Math.round(value)}>
+        <i style={{ width: `${value}%` }} />
+      </span>
+    </span>
+  );
+}
+
+export function PowerGauge({ warrior, kills }) {
+  const broken = warrior.dropped.some((d) => d.broken);
   return (
     <div className="gauge">
-      <div className="bar" role="meter" aria-label="Power" aria-valuenow={Math.round(warrior.power * 100)}>
-        <i style={{ width: `${warrior.power * 100}%` }} />
-      </div>
+      <Bar name="Health" kind="health" value={warrior.health} />
+      <Bar name="Shield" kind="guard" value={broken ? 0 : warrior.shield} />
+      <Bar name="Stamina" kind="stamina" value={warrior.power * 100} />
       <span>{warrior.run > 0.5 ? "RUN" : "WALK"}</span>
       <span aria-label={`${warrior.javelins} javelins`}>
         {Array.from({ length: EQUIPMENT.javelin.carry }, (_, n) => <b key={n} className={n < warrior.javelins ? "full" : ""} />)}
@@ -29,7 +41,8 @@ export function PowerGauge({ warrior }) {
         {Array.from({ length: FURY_NEEDS }, (_, n) => <s key={n} className={n < warrior.fury ? "full" : ""} />)}
         {warrior.fury >= FURY_NEEDS && " FURY!"}
       </span>
-      {warrior.dropped.length > 0 && <em>Lost: {warrior.dropped.map((d) => LOOSE[d.kind].name).join(", ")}</em>}
+      <span>Defeated {kills}</span>
+      {warrior.dropped.length > 0 && <em>{warrior.dropped.map((d) => (d.broken ? "shield broken" : `lost ${LOOSE[d.kind].name}`)).join(", ")}</em>}
     </div>
   );
 }

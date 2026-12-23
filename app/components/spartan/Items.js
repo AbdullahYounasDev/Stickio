@@ -2,7 +2,7 @@
 import { CaseBody } from "./equipment/JavelinCase";
 import Helmet from "./equipment/Helmet";
 import { RETURN_AFTER } from "./equipment";
-import { ShieldFront } from "./equipment/Shield";
+import { BrokenShield, ShieldFront } from "./equipment/Shield";
 import Sword from "./equipment/Sword";
 import { INK } from "./palette";
 import { stonesBetween } from "./stones";
@@ -17,7 +17,7 @@ const LOOK = {
 // ground: screen height of world level 0. A ring round each thing drains until it returns.
 export function DroppedItems({ dropped, javelins, camera, ground, time }) {
   return dropped.map((item) => {
-    const Look = LOOK[item.kind];
+    const Look = item.broken ? BrokenShield : LOOK[item.kind];
     const x = item.x - camera;
     const y = ground - item.y;
     const left = 1 - item.age / RETURN_AFTER;
@@ -27,7 +27,7 @@ export function DroppedItems({ dropped, javelins, camera, ground, time }) {
         <g transform={`translate(${x} ${y}) scale(0.75) rotate(${item.angle})`} strokeLinecap="round">
           <Look javelins={javelins} />
         </g>
-        {item.age > 0.8 && (
+        {item.age > 0.8 && !item.broken && (
           <g transform={`translate(${x} ${y - 66 + bob})`} fill="none" strokeLinecap="round">
             <circle r="11" stroke="#000" strokeOpacity="0.35" strokeWidth="5" />
             <circle r="11" stroke="#ffd978" strokeWidth="3" pathLength="1" strokeDasharray={`${left} 1`} transform="rotate(-90)" />

@@ -102,6 +102,13 @@ export const SOUNDS = {
     ring(700, 0.08, 0.6);
     [0.12, 0.2, 0.31, 0.45].forEach((at) => air({ at, length: 0.1, from: 2200, to: 500, level: 0.16 })); // falling grit
   },
+  clang: () => { ring(610, 0.2, 0.5); ring(1800, 0.06, 0.25); air({ length: 0.08, from: 3500, to: 1200, level: 0.3 }); tone({ length: 0.14, from: 150, to: 70, level: 0.3 }); },
+  ouch: () => { grunt(130, 0.17); tone({ length: 0.14, from: 190, to: 60, level: 0.35 }); },
+  death: () => { grunt(115, 0.18); grunt(88, 0.16, 0.2); tone({ at: 0.35, length: 0.5, from: 100, to: 30, level: 0.5 }); },
+  break: () => { ring(420, 0.2, 0.7); ring(1150, 0.1, 0.45, 0.04); air({ length: 0.3, from: 4000, to: 500, level: 0.45 }); [0.1, 0.17, 0.27].forEach((at) => ring(1600 + at * 3000, 0.05, 0.15, at)); },
+  strikeHit: () => { tone({ length: 0.12, from: 240, to: 80, level: 0.35 }); air({ length: 0.09, from: 1800, to: 500, level: 0.3 }); grunt(210, 0.07, 0.03); },
+  enemySwing: () => { air({ length: 0.22, from: 400, to: 2400, level: 0.35, q: 2.5, attack: 0.07 }); grunt(108, 0.07); },
+  enemyFall: () => { tone({ length: 0.12, from: 240, to: 80, level: 0.35 }); grunt(175, 0.12, 0.04); tone({ at: 0.35, length: 0.25, from: 110, to: 40, level: 0.4 }); air({ at: 0.35, length: 0.2, from: 900, to: 250, level: 0.22, type: "lowpass" }); },
   shield: () => { ring(520, 0.13, 0.5); air({ length: 0.07, from: 3000, to: 1200, level: 0.18 }); tone({ length: 0.12, from: 140, to: 80, level: 0.2 }); },
 };
 

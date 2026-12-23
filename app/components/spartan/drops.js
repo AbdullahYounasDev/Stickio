@@ -1,5 +1,6 @@
 // Things that have come off him: how they fly, bounce, roll, lie, and get picked up.
 import { PIT, surface } from "../level";
+import { NEW_SHIELD_AFTER } from "../enemies/types";
 import { LOOSE, RETURN_AFTER } from "./equipment";
 
 const GRAVITY = 1100;
@@ -44,9 +45,10 @@ export function updateDrops(dropped, dt, { x, y, grounded, busy }) {
   const regained = [];
   for (const before of dropped) {
     const item = move(before, dt);
-    const near = grounded && !busy && item.age > 0.8 && Math.abs(item.x - x) < REACH && Math.abs(item.y - y) < 60;
+    // A broken shield cannot be picked up; a new one comes to him later.
+    const near = !item.broken && grounded && !busy && item.age > 0.8 && Math.abs(item.x - x) < REACH && Math.abs(item.y - y) < 60;
     if (near) regained.push({ kind: item.kind, how: "picked" });
-    else if (item.age >= RETURN_AFTER || item.y < -150) regained.push({ kind: item.kind, how: "returned" });
+    else if (item.age >= (item.broken ? NEW_SHIELD_AFTER : RETURN_AFTER) || (!item.broken && item.y < -150)) regained.push({ kind: item.kind, how: "returned", broken: item.broken });
     else left.push(item);
   }
   return { left, regained };

@@ -50,7 +50,7 @@ const LEAN = {
 // man: the game's state. Returns the finished pose and what his hands are doing.
 export function spartanPose(base, man) {
   const { walk, crouch, air, cycle, time } = man;
-  const { run, action, javelins, block, trip, glow, fury = 0 } = man.warrior;
+  const { run, action, javelins, block, trip, glow, fury = 0, hurt = 0, dead, shield: strength = 100 } = man.warrior;
   const has = (kind) => hasItem(man.warrior, kind);
   const breath = Math.sin(time * 2.2) * (1 - walk);
   const swing = Math.cos(cycle * Math.PI * 2);
@@ -141,6 +141,18 @@ export function spartanPose(base, man) {
     }
   }
 
+  if (hurt) {
+    // Rocked back by a blow.
+    spine -= 20 * Math.sin((Math.PI * hurt) / 0.35);
+  }
+  if (dead) {
+    // Down on hands and knees, beaten.
+    spine = 180 + 80;
+    sword = [-34, -46, 96];
+    shield = [-18, -52];
+    trail = null;
+  }
+
   const pose = {
     ...base,
     spine,
@@ -151,5 +163,5 @@ export function spartanPose(base, man) {
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.
-  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
+  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

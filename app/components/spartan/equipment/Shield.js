@@ -41,6 +41,28 @@ export function ShieldInside() {
   );
 }
 
+// Cracks that spread as it takes blows. wear: 0 sound, 1 cracked, 2 nearly gone.
+export function Cracks({ wear }) {
+  if (!wear) return null;
+  return (
+    <g fill="none" stroke={INK} strokeWidth="2.5" strokeLinejoin="round">
+      <path d="M2 -40 L8 -24 L1 -12 L10 0 L4 9" />
+      {wear > 1 && <path d="M10 0 L20 8 M1 -12 L-9 -8 M4 9 L9 24 L1 41 M8 -24 L19 -28" />}
+    </g>
+  );
+}
+
+// The two halves of a broken one, lying where they fell.
+export function BrokenShield() {
+  return (
+    <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round" fill={BRONZE}>
+      <path d="M-13 -46 C14 -40 16 -20 10 -6 L1 -13 L-8 -4 L-14 -10 Z" transform="translate(-7 -6) rotate(-14)" />
+      <path d="M-14 2 L-6 9 L3 0 L10 8 C14 26 6 42 -13 46 Z" transform="translate(6 8) rotate(18)" />
+      <path d="M-4 -30 l6 8 M-2 26 l5 -7" stroke={CRIMSON} strokeWidth="6" />
+    </g>
+  );
+}
+
 // The bronze band the forearm passes through. Drawn over the forearm, across the bone.
 export function ArmStrap() {
   return (

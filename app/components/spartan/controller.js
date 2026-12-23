@@ -1,5 +1,6 @@
 // The Spartan's own rules, run every frame: power and running, striking, throwing,
 // javelins in flight, tripping, and losing and regaining his equipment.
+import { HEALTH, NEW_SHIELD_AFTER, SHIELD } from "../enemies/types";
 import { ceiling, PIT, surface } from "../level";
 import { CHAIN_WINDOW, chooseStrike, IMPACT_LASTS, FURY_LEAP, FURY_NEEDS, SWORD, TAUNT } from "./combos";
 import { drop, updateDrops } from "./drops";
@@ -10,6 +11,7 @@ export const RUN_SPEED = 330;
 
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
+  health: HEALTH, shield: SHIELD, hurt: 0, blocked: 0, dead: false,
   trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null,
 };
 
@@ -50,15 +52,17 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   impact = impact && impact.t < IMPACT_LASTS ? { ...impact, t: impact.t + dt } : null;
 
   // Left alone for a while he beats his shield and roars. Any key ends it.
-  const still = !keys.size && grounded && !trip && (!action || action.name === "taunt");
+  const still = !keys.size && !warrior.dead && !warrior.foesNear && grounded && !trip && (!action || action.name === "taunt");
   idle = still ? idle + dt : 0;
   if (action?.name === "taunt" && !still) action = null;
   else if (!action && idle > TAUNT.after && has("sword")) [action, idle] = [{ name: "taunt", t: 0 }, -TAUNT.time];
 
   // Lost things fly, lie, and come back to him.
-  const found = updateDrops(dropped, dt, { x, y, grounded, busy: Boolean(trip) });
+  const found = updateDrops(dropped, dt, { x, y, grounded, busy: Boolean(trip) || warrior.dead });
   dropped = found.left;
-  for (const { how } of found.regained) {
+  let { shield } = warrior;
+  for (const { how, broken } of found.regained) {
+    if (broken) shield = SHIELD; // a new one in place of the broken
     if (how === "picked") pickup = 0.35;
     glow = 0.6;
   }
@@ -68,7 +72,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   // Power builds while held and drains when let go. Walking becomes running in between.
   power = Math.min(1, Math.max(0, power + dt * (keys.has("Power") && !trip ? 1.1 : trip ? -3 : -0.7)));
   // The shield comes forward when D is held, whatever else he is doing, and on its own when he sits.
-  const guard = has("shield") && trip?.kind !== "fall" && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
+  const guard = !warrior.dead && has("shield") && trip?.kind !== "fall" && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
   block += ((guard ? 1 : 0) - block) * (1 - Math.exp(-18 * dt));
   const run = smooth(Math.min(1, Math.max(0, (power - 0.3) / 0.45))) * (1 - crouch) * (1 - 0.85 * block);
 
@@ -129,5 +133,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX };
+  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX };
 }

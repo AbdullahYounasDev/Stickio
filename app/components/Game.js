@@ -7,11 +7,13 @@ import StickMan from "./StickMan";
 import { dress } from "./Outfit";
 import { Pad, Settings, useActions, useMusic, useMusicSetting, useSound, useSoundSetting, useMusicVolume, useSoundVolume } from "./Controls";
 import { sfx } from "./sfx";
-import { spartanSounds } from "./spartan/sounds";
+import { spartanSounds, warSounds } from "./spartan/sounds";
 import { world } from "./random";
 import { HERO, modOf, OVERALL } from "./characters";
 import { RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
 import { PowerGauge, ThrownJavelins } from "./spartan/Effects";
+import { BATTLE, updateBattle } from "./enemies/battle";
+import BattleScene from "./enemies/BattleScene";
 import { spartanPose, STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
 import Spartan from "./spartan/Spartan";
@@ -55,7 +57,7 @@ function footing({ x, y, dir, walk, crouch, cycle, run, spread }) {
 const START = {
   x: 60, camera: null, y: 0, drawY: 0, vy: 0, vx: 0, grounded: true, windup: 0, land: 0,
   walk: 0, crouch: 0, air: 0, cycle: 0, time: 0, dir: 1, facing: 1,
-  safe: { x: 60, y: 0 }, blink: 0, feet: { right: 0, left: 0 }, slope: 0, lift: 0, outfit: null, changedAt: 0, pace: 0, run: 0, warrior: WARRIOR, zoom: null,
+  safe: { x: 60, y: 0 }, blink: 0, feet: { right: 0, left: 0 }, slope: 0, lift: 0, outfit: null, changedAt: 0, pace: 0, run: 0, warrior: WARRIOR, zoom: null, war: BATTLE,
 };
 
 // The game's name for a key: the arrows, and the Spartan's power, sword, javelin and shield.
@@ -118,17 +120,25 @@ export default function Game({ mod, onMenu }) {
       const dt = Math.min((now - last) / 1000, 0.05);
       last = now;
 
-      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom } = state;
+      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom, war } = state;
       if (pausedRef.current || uprightRef.current) {
         frame = requestAnimationFrame(tick);
         return;
       }
+      // Rising again after a defeat.
+      if (spartan && warrior.dead && keys.delete("Revive")) {
+        warrior = { ...WARRIOR, spent: warrior.spent };
+        war = { ...BATTLE, wait: 3 };
+      }
+      const held = warrior.dead ? new Set() : keys; // the beaten give no orders
+      const near = war.foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 700);
+
       if (spartan) {
-        warrior = updateWarrior(warrior, keys, dt, { x, y: drawY, facing, crouch, grounded });
+        warrior = updateWarrior({ ...warrior, foesNear: near.length > 0 }, held, dt, { x, y: drawY, facing, crouch, grounded });
         run = warrior.run;
       }
       const trip = spartan ? warrior.trip : null;
-      let move = keys.has("ArrowRight") - keys.has("ArrowLeft");
+      let move = held.has("ArrowRight") - held.has("ArrowLeft");
       // Some sword moves carry his body with them.
       const stroke = spartan && warrior.action?.name === "sword" ? warrior.action.move : null;
       const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
@@ -142,12 +152,12 @@ export default function Game({ mod, onMenu }) {
       // He only sits when you sit him. If you let go while he is under a barrier, there is
       // no room to stand, so he stays as you left him until he is out.
       const noRoom = crouch > 0.5 && ceiling(x) < y + tall(0);
-      const crouching = grounded && (keys.has("ArrowDown") || noRoom);
+      const crouching = grounded && (held.has("ArrowDown") || noRoom);
 
       if (move && !trip && !stroke) dir = move;
       facing = ease(facing, dir, 30, dt); // a quick turn
 
-      if (grounded && !windup && !trip && stroke !== "fury" && keys.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (grounded && !windup && !trip && stroke !== "fury" && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
       if (windup) {
         windup -= dt;
         if (windup <= 0) {
@@ -158,7 +168,7 @@ export default function Game({ mod, onMenu }) {
       }
 
       // Sparta pulls the camera back; enemies will later move it further (camera/zoom.js).
-      const wanted = spartan ? zoomFor() : 1;
+      const wanted = spartan ? zoomFor({ troops: near.length }) : 1;
       zoom = zoom === null ? wanted : ease(zoom, wanted, 2, dt);
       const viewWidth = sceneWidth / zoom;
 
@@ -169,7 +179,9 @@ export default function Game({ mod, onMenu }) {
       vx = ease(vx, move * (boost || pace), boost ? 18 : 11, dt); // speed up and slow down gently
       const next = x + vx * dt;
       const front = next + Math.sign(vx) * 15;
-      if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
+      // He cannot walk through an enemy, only jump over.
+      if (vx && grounded && war.foes.some((f) => f.state !== "dead" && (f.x - x) * vx > 0 && Math.abs(f.x - next) < 52 && Math.abs(f.y - y) < 60)) vx = 0;
+      else if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
       else x = next;
 
       // Up and down.
@@ -207,7 +219,7 @@ export default function Game({ mod, onMenu }) {
       if (grounded) cycle = (cycle + (Math.abs(vx) * dt) / ((stride / stance) * SCALE)) % 1;
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
-      const down = trip?.kind === "fall" && trip.t < 1.15; // on the ground after a fall
+      const down = warrior.dead || (trip?.kind === "fall" && trip.t < 1.15); // on the ground after a fall
       const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, stroke === "fury" && warrior.action.struck && phase < 0.82 ? 0.9 : 0, windup ? 0.55 : 0, land * 0.6);
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
@@ -236,13 +248,20 @@ export default function Game({ mod, onMenu }) {
       if (here !== outfit) [outfit, changedAt] = [here, time];
       wind = ease(wind, Math.min(1, Math.abs(vx) / 130), 3, dt); // lifts his scarf
 
+      if (spartan) {
+        // Fresh copies, which the war may change.
+        warrior = { ...warrior };
+        war = { ...war, foes: war.foes.map((f) => ({ ...f })), marks: [...war.marks] };
+        updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth });
+      }
+
       // The camera follows, showing a little more of what lies ahead.
       const target = x - viewWidth * (0.5 - 0.08 * facing);
       camera = camera === null ? x - viewWidth / 2 : ease(camera, target, 4, dt);
 
       const before = state;
-      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom };
-      if (spartan) spartanSounds(before, state).forEach((name) => sfx.play(name));
+      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind, run, warrior, zoom, war };
+      if (spartan) [...spartanSounds(before, state), ...warSounds(before.war, war)].forEach((name) => sfx.play(name));
       setMan(state);
       frame = requestAnimationFrame(tick);
     };
@@ -318,7 +337,14 @@ export default function Game({ mod, onMenu }) {
       <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
       <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} sound={sound} onSound={spartan ? setSound : undefined} musicLevel={musicLevel} onMusicLevel={setMusicLevel} soundLevel={soundLevel} onSoundLevel={setSoundLevel} open={menu} onOpen={setMenu} onMenu={onMenu} />
     </div>
-    {spartan && <PowerGauge warrior={man.warrior} />}
+    {spartan && <PowerGauge warrior={man.warrior} kills={man.war.kills} />}
+    {spartan && man.warrior.dead && (
+      <div className="fallen">
+        <h2>You have fallen</h2>
+        <p>Enemies defeated: {man.war.kills}</p>
+        <button autoFocus onClick={() => keys.add("Revive")}>Rise again</button>
+      </div>
+    )}
     {actions && <Pad keys={keys} warrior={spartan} />}
     {paused && <div className="paused">PAUSED</div>}
     <svg className="scene" style={shake ? { transform: `translate(${Math.sin(impact.t * 95) * shake}px, ${Math.cos(impact.t * 80) * shake}px) scale(1.04)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
@@ -340,6 +366,7 @@ export default function Game({ mod, onMenu }) {
       </g>
       {spartan && <Stones camera={camera} width={view.width} ground={GROUND + man.lift} />}
       {spartan && <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={GROUND + man.lift} time={man.time} />}
+      {spartan && <BattleScene war={man.war} camera={camera} ground={GROUND + man.lift} time={man.time} />}
       {impact && <Impact impact={impact} camera={camera} ground={GROUND + man.lift} />}
       {spartan && <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={GROUND + man.lift} />}
       <Weather kind={biome.weather} width={view.width} top={view.top} time={man.time} camera={camera} />

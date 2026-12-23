@@ -36,6 +36,11 @@ export function spartanSounds(before, after) {
   if (is.flying.some((j) => j.stuck && was.flying.some((o) => o.id === j.id && !o.stuck))) sounds.push("hit");
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");
 
+  // The fight.
+  if (is.blocked > was.blocked) sounds.push("clang");
+  if (is.health < was.health) sounds.push(is.health === 0 ? "death" : "ouch");
+  if (is.dropped.some((d) => d.broken) && !was.dropped.some((d) => d.broken)) sounds.push("break");
+
   if (is.trip && !was.trip) sounds.push(is.trip.kind === "fall" ? "fall" : "trip");
   // Each thing has its own clatter as it strikes the ground.
   for (const d of is.dropped) {
@@ -43,5 +48,17 @@ export function spartanSounds(before, after) {
   }
   if (is.dropped.length < was.dropped.length) sounds.push("regain");
   else if (is.javelins > was.javelins && is.flying.length < was.flying.length) sounds.push("regain");
+  return sounds;
+}
+
+// The sounds his enemies make.
+export function warSounds(before, after) {
+  const sounds = [];
+  for (const foe of after.foes) {
+    const was = before.foes.find((f) => f.id === foe.id);
+    if (!was) continue;
+    if (foe.swings > was.swings) sounds.push("enemySwing");
+    if (foe.health < was.health) sounds.push(foe.health <= 0 ? "enemyFall" : "strikeHit");
+  }
   return sounds;
 }

@@ -3,7 +3,7 @@
 // far limbs stay clearly apart.
 import { Bracer, Greave, Pauldron, Sandal } from "./armour/Guards";
 import Javelin from "./equipment/Javelin";
-import { ArmStrap, ShieldFront, ShieldInside } from "./equipment/Shield";
+import { ArmStrap, Cracks, ShieldFront, ShieldInside } from "./equipment/Shield";
 import Sword from "./equipment/Sword";
 import { INK } from "./palette";
 
@@ -97,7 +97,7 @@ export function SwordArm({ pose, color, weapon, angle, ready, time = 0 }) {
 }
 
 // outside: the shield is on the near side of his arm. raised: 0..1 as it comes up to block.
-export function ShieldArm({ pose, color, outside, raised = 0, armed = true }) {
+export function ShieldArm({ pose, color, outside, raised = 0, armed = true, wear = 0 }) {
   if (!armed) return <Arm side="left" pose={pose} color={color} />;
   const upright = uprightAt(pose, "left");
   // along: how far down the forearm the middle of the shield sits.
@@ -109,10 +109,10 @@ export function ShieldArm({ pose, color, outside, raised = 0, armed = true }) {
   return (
     <Arm
       side="left" pose={pose} color={color}
-      behindForearm={!outside && place(<ShieldInside />, 26)}
+      behindForearm={!outside && place(<g><ShieldInside /><Cracks wear={wear} /></g>, 26)}
       onForearm={!outside && <g transform="translate(0 20)"><ArmStrap /></g>}
       // Held to the enemy it covers his hand. Turned a little more towards us when only carried.
-      overHand={outside && place(<ShieldFront turn={15 - 5 * raised} />, 26 + raised * 12)}
+      overHand={outside && place(<g><ShieldFront turn={15 - 5 * raised} /><Cracks wear={wear} /></g>, 26 + raised * 12)}
     />
   );
 }
