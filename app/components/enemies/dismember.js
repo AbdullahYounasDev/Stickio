@@ -17,13 +17,13 @@ export const headComesOff = ({ how, head, headHits, dies, overkill, tough }) => 
   return dies && !STABS.includes(how) && Math.random() < (BEHEADS[how] ?? 0) + Math.min(0.25, overkill);
 };
 
-export function behead(war, foe, away) {
+export function behead(war, foe, away, { height = 160, up = 330 } = {}) {
   const spear = foe.stuck.find((s) => s.at === "head"); // a javelin goes with the head
   foe.beheaded = true;
   foe.stuck = foe.stuck.filter((s) => s.at !== "head");
   const size = ENEMIES[foe.kind].size;
-  fling(war, "head", foe.x, foe.y + 160 * size, away * (spear ? 260 : 170), 330, away, { spear: spear?.tilt, seed: foe.seed, boss: size > 1 });
-  spurt(war, foe.x, foe.y + 140 * size, away, 34, 1.4);
+  fling(war, "head", foe.x, foe.y + height * size, away * (spear ? 260 : 170), up, away, { spear: spear?.tilt, seed: foe.seed, boss: size > 1 });
+  spurt(war, foe.x, foe.y + (height - 20) * size, away, 34, 1.4);
 }
 
 export function maybeSever(war, foe, { how, amount, away, head }) {

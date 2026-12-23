@@ -7,6 +7,7 @@ export const mark = (war, x, y, text, color) => war.marks.push({ id: war.next++,
 // An enemy's blow lands on him, or on his shield. from: where it comes from.
 // heavy: twice as hard, and half of it comes through the shield.
 export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = foe.x } = {}) {
+  if (warrior.action?.name === "execute") return; // nothing touches him as he finishes a boss
   const facing = Math.sign(from - x) === dir;
   // without his sword a man only has a fist to hit with
   const weight = (foe.lost.right ? 0.5 : 1) * (heavy ? 2 : 1);

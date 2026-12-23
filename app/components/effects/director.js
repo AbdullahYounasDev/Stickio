@@ -1,7 +1,7 @@
 // Watches the game from one frame to the next and sets off the effects. A run of sword
 // strokes builds up step by step: white, gold, fire, lightning, then crimson and gold,
 // and Spartan Fury at the end.
-import { FURY_NEEDS, SWORD } from "../spartan/combos";
+import { EXECUTE, FURY_NEEDS, SWORD } from "../spartan/combos";
 import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout } from "./particles";
 
 const between = (a, b) => a + Math.random() * (b - a);
@@ -56,6 +56,46 @@ function slam(fx, x, y) {
   burst(fx, x, y + 30, { count: 40, color: "#ff5a1f", speed: 200, size: 6, life: 1.2, gravity: -90, streak: false });
 }
 
+// The finishing of a boss, beat by beat: the power gathers as he takes up the axe, the sky
+// answers as he raises it, everything breaks as it falls, and lightning follows its flight.
+function execution(fx, state, was, dt) {
+  const act = state.warrior.action;
+  if (act?.name !== "execute") return;
+  const t = act.t;
+  const last = was.warrior.action?.name === "execute" ? was.warrior.action.t : -1;
+  const at = (moment) => last < moment && t >= moment;
+  const { x, y } = state;
+  const dir = act.dir;
+  if (at(0)) {
+    [fx.dark, fx.darkLasts] = [1.6, 1.6];
+    ring(fx, x, y, { radius: 150, color: "#ffc94a", flat: 0.25, width: 10, life: 0.5 });
+  }
+  if (at(EXECUTE.grab)) {
+    shout(fx, "SPARTAN WRATH", "#ffd35a");
+    flash(fx, 0.35, "#ffd35a");
+    burst(fx, x + dir * 30, y + 40, { count: 16, color: "#ffc94a", speed: 420, size: 3 });
+  }
+  if (t > EXECUTE.grab && t < EXECUTE.chop) {
+    // power runs into him and up the haft
+    // embers rise around him, clear of his hands and the axe
+    if (Math.random() < dt * (fx.low ? 14 : 40)) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      mote(fx, { x: x + side * between(55, 130), y: y + between(0, 40), vx: -side * 40, vy: between(160, 340), life: 0.4, size: between(2, 4), color: Math.random() < 0.5 ? "#ffc94a" : "#ff5a1f" });
+    }
+    if (Math.random() < dt * (fx.low ? 8 : 26)) bolt(fx, [x + between(-120, 120), y + 620], [x - dir * 10, y + 200], { color: "#bfe3ff", width: 4, life: 0.14 });
+  }
+  if (at(EXECUTE.chop - 0.2)) {
+    for (let n = 0; n < 3; n++) arc(fx, x + dir * 20, y + 130, { dir, radius: 125 + n * 22, color: ["#fff", "#ffc94a", "#ff3b2a"][n], from: -2.6, to: 0.9, width: 20 - n * 5, life: 0.3 + n * 0.06 });
+  }
+  if (at(EXECUTE.whirl)) {
+    flash(fx, 0.5, "#ffe9b0");
+    [0, 0.1, 0.2].forEach((delay, n) => ring(fx, x, y + 90, { radius: 260 + n * 130, color: n ? "#ff7a2a" : "#ffe08a", flat: 0.3, width: 14 - n * 3, life: 0.6, delay }));
+  }
+  const reaper = state.war.reaper;
+  if (reaper && Math.random() < dt * (fx.low ? 10 : 30)) bolt(fx, [reaper.x, reaper.y], [reaper.x + between(-90, 90), y], { color: "#9ad0ff", width: 3, life: 0.14 });
+  if (at(EXECUTE.lands)) smash(fx, x + dir * 60, y, 0.7);
+}
+
 // Something very heavy hitting the ground.
 function smash(fx, x, y, power) {
   fx.cracks.push({ x, y, size: power, t: 0, life: 1.6 });
@@ -71,6 +111,7 @@ export function direct(fx, before, after, dt) {
   const y = after.drawY;
   const dir = after.facing < 0 ? -1 : 1;
 
+  execution(fx, after, before, dt);
   if (is.action?.name === "sword") {
     const { move, t } = is.action;
     const same = was.action?.name === "sword" && was.action.t < t;
@@ -138,6 +179,16 @@ export function direct(fx, before, after, dt) {
       ring(fx, foe.x, foe.y + 4, { radius: 240, color: "#ffc94a", flat: 0.22, width: 14, life: 0.6 });
     } else if (old.state === "entrance" && foe.state !== "entrance") {
       smash(fx, foe.x, foe.y, 1.3);
+    } else if (foe.state === "yield" && old.state !== "yield") {
+      shout(fx, "FINISH HIM", "#ffd35a");
+      [fx.dark, fx.darkLasts] = [1, 1];
+      burst(fx, foe.x, foe.y + 150, { count: 40, color: "#ffc94a", speed: 420 });
+    } else if (old.state === "yield" && foe.state === "dead") {
+      flash(fx, 0.75, "#ffe9b0");
+      fx.freeze = Math.max(fx.freeze, 0.16);
+      shout(fx, "EXECUTED", "#ff4a3a");
+      smash(fx, foe.x, foe.y, 1.2);
+      burst(fx, foe.x, foe.y + 200, { count: 90, color: "#ff4a3a", speed: 520, life: 0.9 });
     } else if (foe.parries > old.parries) {
       const hx = foe.x + foe.dir * 45;
       burst(fx, hx, foe.y + 150, { count: 30, color: "#dbe8ff", speed: 430, angle: foe.dir > 0 ? 0 : Math.PI, fan: 2.6 });
@@ -165,6 +216,13 @@ export function direct(fx, before, after, dt) {
   // An enraged man smoulders.
   for (const foe of after.war.foes) {
     if (foe.enraged && foe.state !== "dead" && Math.random() < dt * (fx.low ? 9 : 28)) mote(fx, { x: foe.x + between(-36, 36), y: foe.y + between(20, 190), vy: between(60, 150), life: between(0.3, 0.6), size: between(3, 6), color: Math.random() < 0.6 ? "#ff3b2a" : "#ff8a2a" });
+  }
+
+  // The thrown axe leaves a ring of fire behind it.
+  const reaper = after.war.reaper;
+  if (reaper) {
+    burst(fx, reaper.x, reaper.y, { count: 7, color: "#ffc94a", speed: 150, size: 5, life: 0.35, gravity: 0 });
+    mote(fx, { x: reaper.x, y: reaper.y, life: 0.2, size: 24, color: "#ff8a2a" });
   }
 
   // His blows landing.

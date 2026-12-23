@@ -1,5 +1,5 @@
 // Which sounds the Spartan makes between one frame of the game and the next.
-import { SWORD, TAUNT } from "./combos";
+import { EXECUTE, SWORD, TAUNT } from "./combos";
 import { EQUIPMENT } from "./equipment";
 
 export function spartanSounds(before, after) {
@@ -13,7 +13,15 @@ export function spartanSounds(before, after) {
   if (before.grounded && !after.grounded && after.vy > 0) sounds.push("jump");
   if (!before.grounded && after.grounded && before.vy < -120) sounds.push("land");
 
-  if (is.action) {
+  if (is.action?.name === "execute") {
+    const last = was.action?.name === "execute" ? was.action.t : -1;
+    const passed = (moment) => last < moment && is.action.t >= moment;
+    if (passed(0)) sounds.push("warHorn");
+    if (passed(EXECUTE.grab)) sounds.push("draw", "warcry");
+    if (passed(EXECUTE.chop - 0.2)) sounds.push("spin");
+    if (passed(EXECUTE.chop)) sounds.push("behead", "slam");
+    if (passed(EXECUTE.lands)) sounds.push("slam");
+  } else if (is.action) {
     const { name, move } = is.action;
     const time = name === "sword" ? SWORD[move].time : name === "taunt" ? TAUNT.time : EQUIPMENT.javelin.time;
     const same = was.action?.name === name && was.action.t < is.action.t;
@@ -54,6 +62,7 @@ export function spartanSounds(before, after) {
 // The sounds his enemies make.
 export function warSounds(before, after) {
   const sounds = [];
+  if (after.reaper && !before.reaper) sounds.push("spin", "warcry");
   for (const foe of after.foes) {
     const was = before.foes.find((f) => f.id === foe.id);
     const boss = foe.kind === "champion";
@@ -68,6 +77,9 @@ export function warSounds(before, after) {
       if (foe.parries > was.parries) sounds.push("clang");
       if (foe.state === "stunned" && was.state !== "stunned") sounds.push("break");
       if (foe.state === "taunt" && was.state !== "taunt") sounds.push("roar");
+      if (foe.state === "yield" && was.state !== "yield") sounds.push("break");
+      // the clock ticking away
+      if (foe.state === "yield" && !foe.doomed && Math.floor(foe.t) !== Math.floor(was.t)) sounds.push("tap");
     }
     if (boss && foe.state === "dead" && was.state !== "dead") sounds.push("slam");
     if (foe.swings > was.swings) sounds.push("enemySwing");

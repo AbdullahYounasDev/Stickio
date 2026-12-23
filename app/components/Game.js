@@ -19,7 +19,7 @@ import { spartanPose, STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
 import Spartan from "./spartan/Spartan";
 import { DroppedItems, Stones } from "./spartan/Items";
-import { SWORD } from "./spartan/combos";
+import { EXECUTE, SWORD } from "./spartan/combos";
 import { direct } from "./effects/director";
 import { drawFx } from "./effects/draw";
 import { busy, createFx, updateFx } from "./effects/particles";
@@ -139,7 +139,7 @@ export default function Game({ mod, onMenu }) {
 
     const tick = (now) => {
       // up to a fifteenth of a second, so that a slow phone does not play in slow motion
-      const dt = Math.min((now - last) / 1000, 1 / 15);
+      let dt = Math.min((now - last) / 1000, 1 / 15);
       spf += (Math.min((now - last) / 1000, 0.2) - spf) * 0.03;
       // once a device shows it cannot keep up, lighten the effects and redraw every other frame
       if (++frames > 90 && spf > 1 / 40) fx.low = halve = true;
@@ -158,6 +158,9 @@ export default function Game({ mod, onMenu }) {
         frame = requestAnimationFrame(tick);
         return;
       }
+      // Time itself slows as the boss's axe comes down on him.
+      const doing = warrior.action?.name === "execute" ? warrior.action.t : null;
+      if (doing !== null && doing > EXECUTE.chop - 0.22 && doing < EXECUTE.chop + 0.16) dt *= 0.3;
       // Rising again after a defeat.
       if (spartan && warrior.dead && keys.delete("Revive")) {
         warrior = { ...WARRIOR, spent: warrior.spent };
@@ -189,10 +192,14 @@ export default function Game({ mod, onMenu }) {
       const noRoom = crouch > 0.5 && ceiling(x) < y + tall(0);
       const crouching = grounded && (held.has("ArrowDown") || noRoom);
 
+      // Finishing a boss, he faces him and does not wander.
+      const executing = spartan && warrior.action?.name === "execute";
+      if (executing) [move, dir] = [0, warrior.action.dir];
       if (move && !trip && !stroke) dir = move;
+      if (executing) x = ease(x, warrior.action.stand, 14, dt); // a step to the axe
       facing = ease(facing, dir, 30, dt); // a quick turn
 
-      if (grounded && !windup && !trip && stroke !== "fury" && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (grounded && !windup && !trip && stroke !== "fury" && !executing && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
       if (windup) {
         windup -= dt;
         if (windup <= 0) {
@@ -257,7 +264,7 @@ export default function Game({ mod, onMenu }) {
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
       const down = warrior.dead || (trip?.kind === "fall" && trip.t < 1.15); // on the ground after a fall
-      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, stroke === "fury" && warrior.action.struck && phase < 0.82 ? 0.9 : 0, windup ? 0.55 : 0, land * 0.6);
+      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, executing && warrior.action.t < 0.4 ? 0.9 : 0, stroke === "fury" && warrior.action.struck && phase < 0.82 ? 0.9 : 0, windup ? 0.55 : 0, land * 0.6);
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
       time += dt;

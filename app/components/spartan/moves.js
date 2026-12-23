@@ -1,7 +1,7 @@
 // How the Spartan carries himself. The legs come from the shared gait (pose.js);
 // here the arms take up sword and shield, strike, block, throw and boast.
 // Angles are in the world: 0 hangs down, negative reaches forwards, -180 is straight up.
-import { FURY_NEEDS, SWORD, TAUNT } from "./combos";
+import { EXECUTE, FURY_NEEDS, SWORD, TAUNT } from "./combos";
 import { hasItem } from "./controller";
 import { EQUIPMENT } from "./equipment";
 import { SWORD_LENGTH } from "./equipment/Sword";
@@ -103,6 +103,18 @@ export function spartanPose(base, man) {
         trail = { tips: band(16), middles: band(-6), strength: 0.9 };
       }
     }
+  } else if (action?.name === "execute") {
+    // Stoop for the axe, heave it high, bring it down, then whirl it away and catch his breath.
+    const { grab, chop, whirl, time: all } = EXECUTE;
+    const keys = [[0, -24, -50, 56], [grab, -34, -16, 150], [chop * 0.82, -200, -30, -48], [chop, -52, -8, 132], [whirl, -40, -12, 140], [whirl + 0.14, -96, -2, 96], [all - 0.3, -100, -4, 90], [all, -6, -58, 58]];
+    const i = Math.max(1, keys.findIndex(([at]) => at >= action.t));
+    const [a, b] = [keys[i - 1], keys[i]];
+    const u = smooth(Math.min(1, Math.max(0, (action.t - a[0]) / (b[0] - a[0]))));
+    sword = [1, 2, 3].map((n) => mix(a[n], b[n], u));
+    spine += -14 * ramp(action.t, grab, chop * 0.82) * (1 - ramp(action.t, chop * 0.82, chop)) + 34 * ramp(action.t, chop * 0.82, chop) * (1 - ramp(action.t, chop, whirl));
+    if (action.t > whirl && action.t < whirl + 0.45) spin = Math.cos(((action.t - whirl) / 0.45) * Math.PI * 2);
+    // the axe is in his hands from the stoop until he lets it fly
+    weapon = action.t < grab ? "sword" : action.t < whirl + 0.14 ? "axe" : "none";
   } else if (action?.name === "javelin") {
     // Sheathe, draw a javelin over the shoulder, throw, and take up the sword again.
     const t = Math.min(1, action.t / EQUIPMENT.javelin.time);

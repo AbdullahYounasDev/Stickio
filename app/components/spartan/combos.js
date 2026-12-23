@@ -25,3 +25,6 @@ export function chooseStrike({ fury, grounded, running, chain }) {
   return CHAIN[chain % CHAIN.length];
 }
 export const IMPACT_LASTS = 1.1; // seconds the broken ground stays
+
+// Finishing a beaten boss with his own axe. All in seconds from the press.
+export const EXECUTE = { time: 2.7, grab: 0.4, chop: 1.05, whirl: 1.4, lands: 2.4, reach: 150, stand: 110 };

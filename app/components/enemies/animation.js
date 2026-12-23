@@ -58,6 +58,21 @@ export function swordsmanPose(foe, time) {
   }
 
   // knees a little bent: he comes on like a fighter, not a stroller
+  // Beaten to his knees, weapon gone, head hanging, breathing hard.
+  if (foe.state === "yield") {
+    const heave = Math.sin(time * 5) * 3;
+    const spine = 202 + heave;
+    return {
+      height: 62,
+      pose: {
+        spine, neck: 14, head: 22 + heave,
+        rightHip: -74, rightKnee: 92, rightAnkle: -104,
+        leftHip: 6, leftKnee: 92, leftAnkle: -150,
+        rightShoulder: -26 - spine, rightElbow: -18, leftShoulder: -4 - spine, leftElbow: -24,
+      },
+    };
+  }
+
   const boss = foe.kind === "champion";
   const flying = foe.state === "leap" || foe.state === "entrance";
   const gather = boss && foe.state === "windup" && foe.attack === "leap" ? clamp(foe.t / 0.3) : 0; // crouching to spring

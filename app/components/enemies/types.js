@@ -17,8 +17,11 @@ export const ENEMIES = {
     damage: 13, shieldDamage: 9,
     windup: 0.55, strike: 0.18, recover: 0.6,
     size: 1.38, heal: 3, furyKills: false, tough: true, crushEvery: 3,
+    // Worn down to this share of his health he drops to his knees. Finish him within
+    // yieldFor seconds, or he gets up again with `rises` of his health.
+    finishAt: 0.15, yieldFor: 6, rises: 0.3,
     // who he is: what he says, and how long he stops to say it
-    says: { arrive: "Kneel, Spartan.", rage: "ENOUGH!", victory: "Sparta is weak.", death: "Well... fought." },
+    says: { arrive: "Kneel, Spartan.", rage: "ENOUGH!", victory: "Sparta is weak.", death: "Well... fought.", yield: "Do it...", risen: "Too slow!" },
   },
 };
 
@@ -36,4 +39,4 @@ export const DAMAGE = { cut: 20, thrust: 25, spin: 35, lunge: 40, dive: 40, jave
 export const HEAVY = 40; // a blow this strong stops an enemy mid-swing
 export const HEADSHOT = 1.6; // a javelin in the head does this much more
 // How often a killing sword stroke of each kind takes the head off (see dismember.js).
-export const BEHEADS = { cut: 0.35, spin: 0.7, dive: 0.35, fury: 0.8 };
+export const BEHEADS = { cut: 0.35, spin: 0.7, dive: 0.35, fury: 0.8, reap: 0.85 };

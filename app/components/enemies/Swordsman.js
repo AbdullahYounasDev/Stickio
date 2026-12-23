@@ -88,7 +88,7 @@ export default function Swordsman({ foe, time }) {
   const outfit = boss ? CHAMPION_OUTFIT : outfitOf(foe.seed);
   const size = SCALE * (ENEMIES[foe.kind]?.size ?? 1);
   const dead = foe.state === "dead";
-  const armed = !dead && !foe.lost.right && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : <Blade />}</g>;
+  const armed = !dead && foe.state !== "yield" && !foe.lost.right && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : <Blade />}</g>;
   // the shoulders sit at the top of the back
   const shoulders = `rotate(${pose.spine}) translate(0 64)`;
 

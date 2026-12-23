@@ -73,7 +73,7 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   foe.snap = Math.max(0, foe.snap - dt);
   foe.walk = 0;
   if (foe.say && (foe.say = { ...foe.say, t: foe.say.t + dt }).t > 2.4) foe.say = null;
-  if (foe.state !== "dead" && foe.state !== "leap" && foe.state !== "entrance") {
+  if (!["dead", "leap", "entrance", "yield"].includes(foe.state)) {
     foe.dir = Math.sign(dx) || foe.dir;
     temper(warrior, foe);
   }
@@ -99,6 +99,15 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
     if (foe.t >= foe.lasts) enter(foe, "stand");
   } else if (warrior.dead) {
     foe.state = "stand";
+  } else if (foe.state === "yield") {
+    // on his knees; the clock stops while the finishing blow is on its way
+    if (foe.doomed) foe.t = Math.min(foe.t, ENEMIES[foe.kind].yieldFor - 0.01);
+    if (foe.t >= ENEMIES[foe.kind].yieldFor) {
+      foe.health = foe.full * ENEMIES[foe.kind].rises;
+      foe.special = 3;
+      boast(foe, 1.2);
+      speak(foe, "risen");
+    }
   } else if (foe.state === "stunned") {
     if (foe.t >= STUNNED) enter(foe, "stand");
   } else if (foe.state === "block") {

@@ -1,7 +1,7 @@
 // The rules of battle: enemies arrive, close in and strike; his blows and javelins land;
 // health and shield wear down. No drawing here (see Swordsman.js and BattleScene.js).
 import { surface, terrain, PIT } from "../level";
-import { SWORD } from "../spartan/combos";
+import { EXECUTE, SWORD } from "../spartan/combos";
 import { blow, mark } from "./blows";
 import { parry, speak, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
@@ -9,7 +9,7 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0 };
+export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null };
 
 const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
@@ -26,11 +26,20 @@ function footing(x, dir) {
 
 // Takes health from an enemy. how: the stroke or "javelin"; from: where the blow came from.
 function wound(war, foe, amount, from, how, head = false) {
-  if (foe.state === "dead") return;
+  if (foe.state === "dead" || foe.state === "yield") return; // a kneeling boss is left for the finishing blow
   const away = Math.sign(foe.x - from) || 1;
   if (foe.state === "stunned") amount = Math.round(amount * 1.3); // his guard is down
   // Mid-swing the Warlord shrugs most of it off; hit him as he recovers.
   if (ENEMIES[foe.kind].tough && how !== "fury" && ["windup", "leap", "strike"].includes(foe.state)) amount = Math.round(amount * 0.35);
+  // A boss is not simply killed: he is brought to his knees first.
+  const { finishAt } = ENEMIES[foe.kind];
+  if (finishAt && foe.health - amount <= foe.full * finishAt) {
+    mark(war, foe.x, foe.y + 190 * ENEMIES[foe.kind].size, `-${Math.round(foe.health - foe.full * finishAt)}`, "#fff3c4");
+    spurt(war, foe.x, foe.y + 150, away, 22, 1.1);
+    Object.assign(foe, { health: foe.full * finishAt, state: "yield", t: 0, push: 0, guard: 0, picked: false, crush: false });
+    speak(foe, "yield");
+    return;
+  }
   const overkill = (amount - foe.health) / foe.full;
   foe.health -= amount;
   const dies = foe.health <= 0;
@@ -55,9 +64,9 @@ function wound(war, foe, amount, from, how, head = false) {
 function die(war, foe, away, how) {
   [foe.state, foe.t, foe.health] = ["dead", 0, Math.min(0, foe.health)];
   if (ENEMIES[foe.kind].says) speak(foe, "death");
-  if (!foe.lost.right) fling(war, "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
+  if (!foe.lost.right && how !== "execute") fling(war, "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
   // Struck from before he goes over backwards; headless or run through, down on his knees.
-  foe.fall = foe.beheaded || how === "thrust" || how === "lunge" ? "forward" : "back";
+  foe.fall = foe.beheaded || how === "execute" || how === "thrust" || how === "lunge" ? "forward" : "back";
 }
 
 // His sword: who does this stroke reach, at this moment? Each enemy is hit once per stroke.
@@ -96,7 +105,7 @@ function javelinBlows(war, warrior) {
   warrior.flying = warrior.flying.filter((j) => {
     if (j.stuck) return true;
     const tip = j.x + Math.sign(j.vx) * 40;
-    const foe = war.foes.find((f) => f.state !== "dead" && Math.abs(f.x - tip) < 34 * ENEMIES[f.kind].size && j.y > f.y && j.y < f.y + 190 * ENEMIES[f.kind].size);
+    const foe = war.foes.find((f) => f.state !== "dead" && f.state !== "yield" && Math.abs(f.x - tip) < 34 * ENEMIES[f.kind].size && j.y > f.y && j.y < f.y + 190 * ENEMIES[f.kind].size);
     if (!foe) return true;
     if (parry(war, warrior, foe, "javelin", j.x - j.vx)) {
       // knocked out of the air, to fall where you can gather it again
@@ -117,6 +126,47 @@ function javelinBlows(war, warrior) {
     wound(war, foe, amount, j.x - j.vx, "javelin", head);
     return false;
   });
+}
+
+// A sword stroke begun beside a kneeling boss becomes the finishing blow: he takes up the
+// boss's axe, takes his head, then whirls the axe out through everyone left.
+function finisher(war, warrior, dt, { x, y }) {
+  const action = warrior.action;
+  war.reaper = null;
+  // a sword press saved from the fight must not spend the finishing blow unseen
+  if (war.foes.some((f) => f.state === "yield" && f.t < 0.7)) warrior.queued = false;
+  if (action?.name === "sword" && action.t < 0.1) {
+    // not at once: he must first be seen on his knees, his axe in the earth
+    const boss = war.foes.find((f) => f.state === "yield" && f.t > 0.7 && Math.abs(f.x - x) < EXECUTE.reach && Math.abs(f.y - y) < 80);
+    if (boss) {
+      const toward = Math.sign(boss.x - x) || 1;
+      // stand: where he must step so his hands find the axe and its edge finds the neck
+      warrior.action = { name: "execute", t: 0, foe: boss.id, dir: toward, stand: boss.x - toward * EXECUTE.stand };
+      boss.doomed = true;
+    }
+    return;
+  }
+  if (action?.name !== "execute") return;
+  const boss = war.foes.find((f) => f.id === action.foe);
+  if (boss && boss.state === "yield") {
+    if (action.t >= EXECUTE.grab) boss.picked = true;
+    if (action.t >= EXECUTE.chop) {
+      behead(war, boss, action.dir, { height: 118, up: 520 }); // he is on his knees, and it goes high
+      die(war, boss, action.dir, "execute");
+      mark(war, boss.x, boss.y + 260, "EXECUTED", "#ffd35a");
+      war.quake = 0.5;
+    }
+  }
+  if (action.t >= EXECUTE.whirl && action.t < EXECUTE.lands) {
+    // round and round him in a widening circle
+    const u = (action.t - EXECUTE.whirl) / (EXECUTE.lands - EXECUTE.whirl);
+    const radius = 70 + 620 * u;
+    const angle = u * Math.PI * 7;
+    war.reaper = { x: x + Math.cos(angle) * radius, y: y + 95 + Math.sin(angle) * 34, turn: u * 2600, from: x };
+    for (const f of war.foes) {
+      if (f.state !== "dead" && !ENEMIES[f.kind].tough && Math.abs(f.x - x) <= radius) wound(war, f, f.health, x, "reap");
+    }
+  }
 }
 
 // Those on each side of him line up close behind one another, all near enough to strike.
@@ -208,6 +258,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
   war.marks = war.marks.map((m) => ({ ...m, t: m.t + dt })).filter((m) => m.t < 0.9);
 
   if (!warrior.dead) war.heat += heatFromTime(dt);
+  finisher(war, warrior, dt, { x, y });
   swordBlows(war, warrior, x, y, dir);
   javelinBlows(war, warrior);
   const spot = places(war, x);
@@ -242,6 +293,8 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
   // While the Warlord fights no one new arrives: those already here stay, and that is all.
   const room = !boss && living.length < now.together;
   if (!warrior.dead && !boss && war.kills >= war.nextBoss) {
+    // the field is his: anyone not yet in sight never arrives
+    war.foes = war.foes.filter((f) => f.state === "dead" || Math.abs(f.x - x) < viewWidth * 0.45);
     arrive(war, x, dir, viewWidth, level, "champion");
     war.nextBoss = war.kills + BOSS_EVERY;
     war.wait = 6;

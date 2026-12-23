@@ -2,7 +2,7 @@
 // javelins in flight, tripping, and losing and regaining his equipment.
 import { HEALTH, NEW_SHIELD_AFTER, SHIELD } from "../enemies/types";
 import { ceiling, PIT, surface } from "../level";
-import { CHAIN_WINDOW, chooseStrike, IMPACT_LASTS, FURY_LEAP, FURY_NEEDS, SWORD, TAUNT } from "./combos";
+import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_LEAP, FURY_NEEDS, SWORD, TAUNT } from "./combos";
 import { drop, updateDrops } from "./drops";
 import { EQUIPMENT } from "./equipment";
 import { stoneHit, tripOver, TRIPS } from "./trips";
@@ -92,7 +92,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       fury = move === "fury" ? 0 : Math.min(FURY_NEEDS, fury + 1);
     } else if (keys.has("Throw") && has("case") && javelins > 0) action = { name: "javelin", t: 0 };
   } else {
-    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : spear.time;
+    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : spear.time;
     const before = action.t / time;
     action = { ...action, t: action.t + dt };
     const after = action.t / time;
