@@ -1,9 +1,9 @@
-import Game from "./components/Game";
+import App from "./components/App";
 
 export default function Home() {
   return (
     <main>
-      <Game />
+      <App />
     </main>
   );
 }

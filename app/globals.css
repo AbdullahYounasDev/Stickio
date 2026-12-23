@@ -211,3 +211,80 @@ main {
   border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 24px;
 }
+
+.menu .change {
+  width: 100%;
+  margin: 6px 0 10px;
+}
+
+/* Choosing a mod */
+.select {
+  height: 100%;
+  overflow: auto;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+  gap: clamp(8px, 3vh, 28px);
+  padding: 14px max(14px, env(safe-area-inset-right)) 14px max(14px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  color: #fff;
+  font-family: Georgia, serif;
+  text-align: center;
+}
+
+.select h1 {
+  font-size: clamp(20px, 6vh, 40px);
+  font-weight: normal;
+  letter-spacing: 6px;
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  width: min(100%, 1100px);
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  font: inherit;
+  color: inherit;
+  background: #10162b;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 0.15s, border-color 0.15s;
+}
+
+.card:first-child {
+  grid-column: span 2;
+}
+
+.card:hover,
+.card:focus-visible {
+  border-color: #e8b84a;
+  transform: translateY(-3px);
+}
+
+.card svg {
+  display: block;
+  width: 100%;
+  height: clamp(84px, 27vh, 190px);
+}
+
+.card b {
+  padding-top: 6px;
+  font-size: clamp(13px, 3.6vh, 18px);
+  letter-spacing: 2px;
+}
+
+.card span {
+  padding: 0 6px 8px;
+  font-size: clamp(10px, 2.8vh, 13px);
+  opacity: 0.7;
+}

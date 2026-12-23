@@ -5,8 +5,9 @@ import Background, { biomeAt, GROUND } from "./Background";
 import { Weather } from "./Scenery";
 import StickMan from "./StickMan";
 import { dress } from "./Outfit";
-import { enterFullscreen, Pad, Settings, useActions, useMusic, useMusicSetting } from "./Controls";
+import { Pad, Settings, useActions, useMusic, useMusicSetting } from "./Controls";
 import { world } from "./random";
+import { HERO, modOf, OVERALL } from "./characters";
 import { ceiling, feature, PIT, SECTION, surface, terrain } from "./level";
 import { footPositions, GAIT, makePose, mix } from "./pose";
 
@@ -50,7 +51,10 @@ const START = {
 // Move `value` smoothly towards `target`. A higher rate is snappier.
 const ease = (value, target, rate, dt) => value + (target - value) * (1 - Math.exp(-rate * dt));
 
-export default function Game() {
+// mod: the chosen age, or OVERALL. The world is already set up for it (see App).
+export default function Game({ mod, onMenu }) {
+  const hero = modOf(mod);
+  const look = mod === OVERALL ? HERO : hero;
   const [width, setWidth] = useState(1000);
   const [man, setMan] = useState(START);
   const [paused, setPaused] = useState(false);
@@ -208,7 +212,6 @@ export default function Game() {
     turned();
     portrait.addEventListener("change", turned);
 
-    world.seed = 1 + Math.floor(Math.random() * 9973); // a new world on every visit
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("keydown", down);
@@ -237,7 +240,7 @@ export default function Game() {
   const x = man.x - camera; // where the man is on screen
   const pelvisY = GROUND + man.lift - man.drawY - (height + 6) * SCALE;
   const biome = biomeAt(man.x);
-  useMusic(music && !paused && !upright, biome.name);
+  useMusic(music && !paused && !upright, mod, biome.name);
   const worn = dress(man.outfit ?? biome.name, {
     pose,
     time: man.time,
@@ -256,18 +259,13 @@ export default function Game() {
 
   return (
     <>
-    <div className="hud left">{biome.name}</div>
+    <div className="hud left">{mod === OVERALL ? biome.name : `${hero.title} · ${hero.hero}`}</div>
     <div className="hud right">
       <span>{Math.floor(man.time)} s</span>
       <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
-      <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} open={menu} onOpen={setMenu} />
+      <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} open={menu} onOpen={setMenu} onMenu={onMenu} />
     </div>
     {actions && <Pad keys={keys} />}
-    <div className="rotate">
-      <div className="phone" />
-      <p>Turn your phone sideways to play</p>
-      <button onClick={enterFullscreen}>Play in full screen</button>
-    </div>
     {paused && <div className="paused">PAUSED</div>}
     <svg className="scene" viewBox={`0 0 ${width} 600`} preserveAspectRatio="xMidYMax slice">
       <Background width={width} camera={camera} lift={man.lift} time={man.time} />
@@ -279,7 +277,7 @@ export default function Game() {
       )}
       <g clipPath={inTrench ? "url(#trench)" : undefined}>
       <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE})`} opacity={visible ? 1 : 0.25}>
-        <StickMan pose={pose} worn={worn} />
+        <StickMan pose={pose} worn={worn} look={look} />
       </g>
       </g>
       <Weather kind={biome.weather} width={width} time={man.time} camera={camera} />

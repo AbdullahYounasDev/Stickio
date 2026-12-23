@@ -2,7 +2,7 @@
 
 // The settings menu, full screen, music and the on-screen action buttons.
 import { useEffect, useRef, useState } from "react";
-import { createMusic } from "./music";
+import { music } from "./music";
 
 const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
 
@@ -21,7 +21,7 @@ export async function enterFullscreen() {
 
 const exitFullscreen = () => (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
 
-export function Settings({ actions, onActions, music, onMusic, open, onOpen }) {
+export function Settings({ actions, onActions, music: musicOn, onMusic, open, onOpen, onMenu }) {
   const [full, setFull] = useState(false);
   const [canFull, setCanFull] = useState(true);
 
@@ -61,13 +61,14 @@ export function Settings({ actions, onActions, music, onMusic, open, onOpen }) {
             Show action buttons
           </label>
           <label>
-            <input type="checkbox" checked={music} onChange={(e) => { onMusic(e.target.checked); e.target.blur(); }} />
+            <input type="checkbox" checked={musicOn} onChange={(e) => { onMusic(e.target.checked); e.target.blur(); }} />
             Music
           </label>
           <label>
             <input type="checkbox" checked={full} disabled={!canFull} onChange={(e) => { full ? exitFullscreen() : enterFullscreen(); e.target.blur(); }} />
             Full screen
           </label>
+          <button className="change" onClick={onMenu}>Choose another mod</button>
           {!canFull && <p>This browser has no full screen. Use Share → Add to Home Screen, then open Stickio from there.</p>}
         </div>
       )}
@@ -94,37 +95,35 @@ function useSaved(key, fallback) {
 export const useActions = () => useSaved("stickio-actions", () => matchMedia("(pointer: coarse)").matches);
 export const useMusicSetting = () => useSaved("stickio-music", () => true);
 
-// Plays while `playing`. Browsers only allow sound after a first tap or key press.
-export function useMusic(playing, age) {
-  const music = useRef(null);
-  const wanted = useRef(playing);
-  wanted.current = playing;
+// Plays `song` while `playing`. `age` tells the Overall piece which key to use.
+export function useMusic(playing, song, age) {
+  const now = useRef({});
+  now.current = { playing, song, age };
 
   const sync = () => {
-    if (!music.current) return;
-    if (wanted.current && !document.hidden) music.current.play();
-    else music.current.hold();
+    const { playing, song, age } = now.current;
+    const player = playing ? music() : null;
+    if (!player) return;
+    player.set(song, age);
+    if (!document.hidden) player.play();
   };
 
   useEffect(() => {
-    const start = () => {
-      if (!wanted.current) return;
-      music.current ??= createMusic();
-      sync();
-    };
     const events = ["pointerup", "touchend", "keydown", "click"];
-    events.forEach((name) => window.addEventListener(name, start));
-    document.addEventListener("visibilitychange", sync);
+    const hidden = () => (document.hidden ? music()?.hold() : sync());
+    events.forEach((name) => window.addEventListener(name, sync));
+    document.addEventListener("visibilitychange", hidden);
     return () => {
-      events.forEach((name) => window.removeEventListener(name, start));
-      document.removeEventListener("visibilitychange", sync);
-      music.current?.close();
-      music.current = null;
+      events.forEach((name) => window.removeEventListener(name, sync));
+      document.removeEventListener("visibilitychange", hidden);
+      music()?.hold();
     };
   }, []);
 
-  useEffect(sync, [playing]);
-  useEffect(() => { music.current?.setAge(age); });
+  useEffect(() => {
+    if (playing) sync();
+    else music()?.hold();
+  });
 }
 
 const ARROWS = { ArrowLeft: -90, ArrowRight: 90, ArrowUp: 0, ArrowDown: 180 };

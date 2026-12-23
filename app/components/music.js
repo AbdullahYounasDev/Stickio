@@ -1,7 +1,8 @@
-// The background music, made live by the browser: slow war drums, a low drone and a
-// calm flute. It is composed here, so there is no recording and nobody else's copyright.
+// The background music, made live by the browser. Each age has its own song (songs.js).
+// The Overall journey has its own war march with a horn, which changes key with the age. It is composed here, so there is no recording and nobody else's copyright.
+import { SONGS } from "./songs";
 
-const BEAT = 60 / 66;
+const BEAT = 60 / 84;
 
 // Each age gets its own key: a root note (MIDI) and the steps of a scale.
 const MINOR = [0, 3, 5, 7, 10], HIJAZ = [0, 1, 4, 5, 7, 8, 10], JAPAN = [0, 1, 5, 7, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10];
@@ -59,6 +60,11 @@ function drum(ctx, out, at, level, low = 52) {
   osc.stop(at + 0.9);
 }
 
+// A short, low stroke of the strings: repeated, it drives the march.
+function march(ctx, out, at, note, level) {
+  voice(ctx, out, { type: "sawtooth", freq: hz(note), at, length: 0.2, level, attack: 0.01, cutoff: 420 });
+}
+
 // Writes one beat of the piece, starting at time `at`.
 export function playBeat(ctx, out, beat, at, age) {
   const [root, scale] = KEYS[age] ?? KEYS.SPARTA;
@@ -66,11 +72,12 @@ export function playBeat(ctx, out, beat, at, age) {
   const inBar = beat % 4;
   const bar = Math.floor(beat / 4);
 
-  // Drums: a heavy heartbeat, with a short roll to close every eight bars.
-  if (inBar === 0) drum(ctx, out, at, 0.5);
-  if (inBar === 2) drum(ctx, out, at, 0.22, 68);
-  if (inBar === 3 && bar % 2) drum(ctx, out, at + BEAT / 2, 0.16, 68);
-  if (inBar === 3 && bar % 8 === 7) for (let n = 0; n < 4; n++) drum(ctx, out, at + (n * BEAT) / 4, 0.1 + n * 0.05, 80);
+  // War drums: a marching beat, with a roll to close every four bars.
+  drum(ctx, out, at, inBar === 0 ? 0.5 : 0.24, inBar % 2 ? 72 : 52);
+  if (inBar % 2) noiseBurst(ctx, out, at, { level: 0.1, length: 0.14, freq: 1600 });
+  if (inBar === 3) drum(ctx, out, at + BEAT / 2, 0.18, 72);
+  if (inBar === 3 && bar % 4 === 3) for (let n = 0; n < 4; n++) drum(ctx, out, at + (n * BEAT) / 4, 0.14 + n * 0.05, 80);
+  for (const half of [0, 1]) march(ctx, out, at + (half * BEAT) / 2, root, half ? 0.07 : 0.1);
 
   // Drone: the root and its fifth, changing every two bars.
   if (beat % 8 === 0) {
@@ -80,13 +87,11 @@ export function playBeat(ctx, out, beat, at, age) {
     }
   }
 
-  // Flute: a gentle phrase, then room to breathe.
+  // Horn: a bold phrase, then a bar of drums alone.
   if (bar % 4 < 3 && inBar % 2 === 0 && chance(beat) > 0.2) {
-    const step = scale.length * 2 + Math.round(2 + 2 * Math.sin(beat * 0.37) + chance(beat + 7) * 2 - 1);
-    const freq = hz(note(step));
+    const step = scale.length + Math.round(2 + 2 * Math.sin(beat * 0.37) + chance(beat + 7) * 2 - 1);
     const length = BEAT * (chance(beat + 3) > 0.6 ? 3 : 1.9);
-    voice(ctx, out, { type: "sine", freq, at, length, level: 0.11, attack: 0.18, vibrato: 0.006 });
-    voice(ctx, out, { type: "triangle", freq: freq * 2, at, length, level: 0.012, attack: 0.25 });
+    VOICES.horn(ctx, out, { freq: hz(note(step)), at, length });
   }
 
   // Now and then a distant war horn.
@@ -97,29 +102,150 @@ export function playBeat(ctx, out, beat, at, age) {
   }
 }
 
+function noiseBurst(ctx, out, at, { level, length, freq }) {
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = (chance(i % 4999) * 2 - 1) * (1 - i / data.length) ** 2;
+  const source = ctx.createBufferSource();
+  const filter = ctx.createBiquadFilter();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  filter.type = "bandpass";
+  filter.frequency.value = freq;
+  gain.gain.value = level;
+  source.connect(filter).connect(gain).connect(out);
+  source.start(at);
+}
+
+const HITS = {
+  B: (ctx, out, at) => drum(ctx, out, at, 0.42),
+  T: (ctx, out, at) => drum(ctx, out, at, 0.2, 80),
+  S: (ctx, out, at) => noiseBurst(ctx, out, at, { level: 0.2, length: 0.16, freq: 1900 }),
+  K: (ctx, out, at) => voice(ctx, out, { type: "triangle", freq: 880, at, length: 0.07, level: 0.09, attack: 0.002 }),
+  H: (ctx, out, at) => noiseBurst(ctx, out, at, { level: 0.09, length: 0.07, freq: 6500 }),
+};
+
+// Plucked strings die away from the start; blown and sung notes are held.
+function pluck(ctx, out, { type, freq, at, length, level, cutoff }) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  osc.type = type;
+  osc.frequency.value = freq;
+  filter.frequency.value = cutoff;
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(level, at + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.001, at + length);
+  osc.connect(filter).connect(gain).connect(out);
+  osc.start(at);
+  osc.stop(at + length);
+}
+
+const VOICES = {
+  horn: (ctx, out, n) => {
+    [-5, 5].forEach((detune) => voice(ctx, out, { ...n, type: "sawtooth", detune, level: 0.05, attack: 0.05, cutoff: 1000 }));
+    voice(ctx, out, { ...n, type: "sawtooth", freq: n.freq / 2, level: 0.04, attack: 0.05, cutoff: 600 }); // an octave below, for weight
+  },
+  reed: (ctx, out, n) => voice(ctx, out, { ...n, type: "sawtooth", level: 0.075, attack: 0.04, cutoff: 1300, vibrato: 0.012 }),
+  choir: (ctx, out, n) => [-9, 0, 9].forEach((detune) => voice(ctx, out, { ...n, type: "sawtooth", detune, level: 0.04, attack: 0.25, cutoff: 750, vibrato: 0.006 })),
+  squeeze: (ctx, out, n) => [-7, 7].forEach((detune) => voice(ctx, out, { ...n, type: "square", detune, level: 0.032, attack: 0.03, cutoff: 1100 })),
+  pluck: (ctx, out, n) => pluck(ctx, out, { ...n, type: "triangle", level: 0.18, length: n.length + 0.5, cutoff: 2200 }),
+  koto: (ctx, out, n) => pluck(ctx, out, { ...n, type: "sawtooth", level: 0.11, length: n.length + 0.9, cutoff: 1500 }),
+  lute: (ctx, out, n) => {
+    pluck(ctx, out, { ...n, type: "triangle", level: 0.16, length: n.length + 0.4, cutoff: 2600 });
+    pluck(ctx, out, { ...n, type: "square", level: 0.025, length: n.length + 0.2, cutoff: 1500 });
+  },
+  bell: (ctx, out, n) => [[1, 0.12], [2.7, 0.015]].forEach(([times, level]) => pluck(ctx, out, { ...n, freq: n.freq * times, type: "sine", level, length: n.length + 1.2, cutoff: 8000 })),
+};
+
+const parsed = Object.fromEntries(Object.entries(SONGS).map(([name, song]) => [name, song.lead.join(" ").split(" ")]));
+const scaleNote = (song, step) => song.root + song.scale[step % song.scale.length] + 12 * Math.floor(step / song.scale.length);
+
+// Writes one short step (a quarter of a beat) of an age's song.
+export function playStep(ctx, out, step, at, age) {
+  const song = SONGS[age];
+  const size = 60 / song.bpm / 4;
+  const bar = song.drums[0].length;
+  const inBar = step % bar;
+  const barNo = Math.floor(step / bar);
+
+  HITS[song.drums[barNo % song.drums.length][inBar]]?.(ctx, out, at);
+
+  // A low drone under each pair of bars.
+  if (step % (bar * 2) === 0) {
+    const base = song.root - 12 + song.bass[(barNo / 2) % song.bass.length];
+    for (const [pitch, detune] of [[base, -6], [base + 7, 6]]) {
+      voice(ctx, out, { type: "sawtooth", freq: hz(pitch), detune, at, length: size * bar * 2 + 1, level: 0.03, attack: 1, cutoff: 430 });
+    }
+  }
+
+  if (inBar % 2 === 0) march(ctx, out, at, song.root - 12 + song.bass[(Math.floor(barNo / 2)) % song.bass.length], inBar % 8 === 0 ? 0.1 : 0.06);
+
+  // The tune, then two bars with only drums and drone, so it can breathe.
+  const tune = parsed[age];
+  const i = step % (tune.length + bar * 2);
+  if (i < tune.length && tune[i] !== "." && tune[i] !== "-") {
+    let held = 1;
+    while (tune[i + held] === ".") held++;
+    VOICES[song.voice](ctx, out, { freq: hz(scaleNote(song, Number(tune[i]))), at, length: size * held + 0.08 });
+  }
+}
+
+// Everything passes through here: loud peaks are evened out and the harsh top is trimmed.
+export function soften(ctx, to) {
+  const top = ctx.createBiquadFilter();
+  const squeeze = ctx.createDynamicsCompressor();
+  top.frequency.value = 3200;
+  squeeze.threshold.value = -16;
+  squeeze.ratio.value = 4;
+  top.connect(squeeze).connect(to);
+  return top;
+}
+
 // The player: keeps a second of music written ahead of what is being heard.
-export function createMusic() {
+let player = null;
+
+function createPlayer() {
   const Context = window.AudioContext ?? window.webkitAudioContext;
   if (!Context) return null;
   const ctx = new Context();
-  const out = ctx.createGain();
-  out.gain.value = 0.7;
-  out.connect(ctx.destination);
+  const master = soften(ctx, ctx.destination);
+  let out, song, age = "SPARTA", count = 0, next = 0;
 
-  let beat = 0, next = 0, age = "SPARTA";
-  const timer = setInterval(() => {
+  // A fresh volume control for each song, so the last one stops at once.
+  const change = (name) => {
+    out?.disconnect();
+    out = ctx.createGain();
+    out.gain.value = 0.7;
+    out.connect(master);
+    song = name;
+    count = next = 0;
+  };
+  change("OVERALL");
+
+  setInterval(() => {
     if (ctx.state !== "running") return;
     next = Math.max(next, ctx.currentTime + 0.05);
     while (next < ctx.currentTime + 1) {
-      playBeat(ctx, out, beat++, next, age);
-      next += BEAT;
+      if (SONGS[song]) {
+        playStep(ctx, out, count++, next, song);
+        next += 60 / SONGS[song].bpm / 4;
+      } else {
+        playBeat(ctx, out, count++, next, age);
+        next += BEAT;
+      }
     }
   }, 200);
 
   return {
-    setAge: (name) => { age = name; },
+    set: (name, current) => {
+      age = current;
+      if (name !== song) change(name);
+    },
     play: () => ctx.resume(),
     hold: () => ctx.suspend(),
-    close: () => { clearInterval(timer); ctx.close(); },
   };
 }
+
+// Call from a tap or key press: browsers allow sound only after one.
+export const music = () => (player ??= createPlayer());

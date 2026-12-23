@@ -1,5 +1,5 @@
 // The environments. They come in a random order, and each lasts ZONE sections.
-import { deal } from "./random";
+import { deal, world } from "./random";
 
 export const ZONE = 18; // about 45 seconds of walking
 
@@ -71,7 +71,8 @@ export const BIOMES = [
   },
 ];
 
-export const biomeOfZone = (zone) => deal(BIOMES, zone, 500);
+// Choosing an age keeps you in it; otherwise (Overall) they are dealt in a random order.
+export const biomeOfZone = (zone) => BIOMES.find((b) => b.name === world.mod) ?? deal(BIOMES, zone, 500);
 export const biomeOfSection = (i) => biomeOfZone(Math.floor(i / ZONE));
 
 const mixColor = (a, b, t) => {
