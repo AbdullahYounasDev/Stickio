@@ -3,9 +3,10 @@
 import { surface, terrain, PIT } from "../level";
 import { SWORD } from "../spartan/combos";
 import { drop } from "../spartan/drops";
+import { behead, headComesOff, maybeSever } from "./dismember";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
-import { BEHEADS, DAMAGE, ENEMIES, HEADSHOT, HEAL_ON_KILL, HEALTH, HEAVY } from "./types";
+import { DAMAGE, ENEMIES, HEADSHOT, HEAL_ON_KILL, HEALTH, HEAVY } from "./types";
 
 export const BATTLE = { foes: [], wait: 2, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [] };
 
@@ -27,6 +28,7 @@ const mark = (war, x, y, text, color) => war.marks.push({ id: war.next++, x, y, 
 function wound(war, foe, amount, from, how, head = false) {
   if (foe.state === "dead") return;
   const away = Math.sign(foe.x - from) || 1;
+  const overkill = (amount - foe.health) / foe.full;
   foe.health -= amount;
   const dies = foe.health <= 0;
   // A raised sword is not put off by a light stroke: block it, or hit him hard.
@@ -35,14 +37,20 @@ function wound(war, foe, amount, from, how, head = false) {
   if (!steady) [foe.state, foe.t] = [dies ? "dead" : "hurt", 0];
   mark(war, foe.x, foe.y + 190, head ? `HEADSHOT -${amount}` : `-${amount}`, head ? "#ff8a5c" : "#fff3c4");
   spurt(war, foe.x, foe.y + (head ? 160 : 112), away, dies ? 26 : 10, dies ? 1.2 : 0.8);
-  if (!dies) return;
 
-  fling(war, "sword", foe.x + foe.dir * 26, foe.y + 96, away * 90, 210, away);
-  if (Math.random() < (BEHEADS[how] ?? 0)) {
-    foe.beheaded = true;
-    fling(war, "head", foe.x, foe.y + 160, away * 170, 330, away);
-    spurt(war, foe.x, foe.y + 140, away, 30, 1.4);
+  if (headComesOff({ how, head, headHits: foe.headHits, dies, overkill })) behead(war, foe, away);
+  maybeSever(war, foe, { how, amount, away, head });
+  if (!dies) {
+    // with no arms left there is nothing to do but reel until he drops
+    if (foe.lost.left && foe.lost.right) [foe.state, foe.t] = ["maimed", 0];
+    return;
   }
+  die(war, foe, away, how);
+}
+
+function die(war, foe, away, how) {
+  [foe.state, foe.t, foe.health] = ["dead", 0, Math.min(0, foe.health)];
+  if (!foe.lost.right) fling(war, "sword", foe.x + foe.dir * 26, foe.y + 96, away * 90, 210, away);
   // Struck from before he goes over backwards; headless or run through, down on his knees.
   foe.fall = foe.beheaded || how === "thrust" || how === "lunge" ? "forward" : "back";
 }
@@ -87,8 +95,13 @@ function javelinBlows(war, warrior) {
     // tilt: how steeply it was falling as it went in
     const tilt = Math.max(-35, Math.min(35, (Math.atan2(j.vy, Math.abs(j.vx)) * 180) / Math.PI));
     foe.stuck = [...foe.stuck, { at: head ? "head" : "body", depth: Math.max(8, Math.min(52, (j.y - foe.y - 84) / 0.75)), tilt }];
-    if (head) foe.snap = 0.6;
-    wound(war, foe, Math.round(DAMAGE.javelin * (head ? HEADSHOT : 1)), j.x - j.vx, "javelin", head);
+    let amount = Math.round(DAMAGE.javelin * (head ? HEADSHOT : 1));
+    if (head) {
+      foe.snap = 0.6;
+      foe.headHits += 1;
+      if (foe.headHits >= 2) amount = Math.max(amount, foe.health); // no one takes two in the head
+    }
+    wound(war, foe, amount, j.x - j.vx, "javelin", head);
     return false;
   });
 }
@@ -97,7 +110,9 @@ function javelinBlows(war, warrior) {
 function blow(war, warrior, foe, x, y, dir) {
   const facing = Math.sign(foe.x - x) === dir;
   if (warrior.block > 0.6 && facing) {
-    warrior.shield = Math.max(0, warrior.shield - foe.power.shieldDamage);
+    // without his sword he only has a fist to hit with
+    const weight = foe.lost.right ? 0.5 : 1;
+    warrior.shield = Math.max(0, warrior.shield - Math.round(foe.power.shieldDamage * weight));
     warrior.blocked += 1;
     mark(war, x + dir * 50, y + 175, "BLOCK", "#ffd35a");
     foe.push = dir * 90; // he bounces off the bronze
@@ -108,9 +123,10 @@ function blow(war, warrior, foe, x, y, dir) {
     }
     return;
   }
-  warrior.health = Math.max(0, warrior.health - foe.power.damage);
+  const harm = Math.round(foe.power.damage * (foe.lost.right ? 0.5 : 1));
+  warrior.health = Math.max(0, warrior.health - harm);
   warrior.hurt = 0.35;
-  mark(war, x, y + 200, `-${foe.power.damage}`, "#ff6a5c");
+  mark(war, x, y + 200, `-${harm}`, "#ff6a5c");
   spurt(war, x, y + 115, -Math.sign(foe.x - x) || -dir, warrior.health ? 9 : 30);
   if (warrior.action?.move !== "fury") warrior.action = null; // a hit breaks his stroke
   if (warrior.health === 0) Object.assign(warrior, { dead: true, action: null, trip: null, block: 0 });
@@ -142,6 +158,9 @@ function moveFoe(war, warrior, foe, dt, { x, y, dir }, place) {
   if (foe.state === "dead") {
     // blood keeps coming from the neck for a moment
     if (foe.beheaded && foe.t < 1.1 && Math.random() < dt * 40) spurt(war, foe.x + foe.dir * foe.t * 30, foe.y + 140 - foe.t * 100, foe.dir, 2, 0.8);
+  } else if (foe.state === "maimed") {
+    step -= foe.dir * 30 * Math.max(0, 1 - foe.t); // stumbles back
+    if (foe.t >= 1.6) die(war, foe, -foe.dir, "cut");
   } else if (warrior.dead) {
     foe.state = "stand";
   } else if (foe.state === "walk" || foe.state === "stand") {
@@ -160,7 +179,9 @@ function moveFoe(war, warrior, foe, dt, { x, y, dir }, place) {
   else if (foe.state === "recover" && foe.t >= foe.power.recover) [foe.state, foe.t] = ["stand", 0];
   else if (foe.state === "hurt" && foe.t >= 0.35) [foe.state, foe.t] = ["stand", 0];
 
-  // Javelins left in a living man go on bleeding.
+  // Stumps and javelins in a living man go on bleeding.
+  const stumps = Object.keys(foe.lost);
+  if (foe.state !== "dead" && stumps.length && Math.random() < dt * 14 * stumps.length) spurt(war, foe.x, foe.y + 118, -foe.dir, 1, 0.5);
   if (foe.state !== "dead" && foe.stuck.length && Math.random() < dt * 7 * foe.stuck.length) {
     const wounded = foe.stuck[Math.floor(Math.random() * foe.stuck.length)];
     spurt(war, foe.x + foe.dir * 10, foe.y + (wounded.at === "head" ? 158 : 84 + wounded.depth * 0.75), foe.dir, 1, 0.2);
@@ -178,7 +199,7 @@ function arrive(war, x, dir, viewWidth, level) {
   const at = footing(x + side * viewWidth * 0.55, side);
   war.foes.push({
     id: war.next++, kind: "swordsman", power, x: at, y: terrain(at), dir: -side, health: power.health, full: power.health,
-    state: "walk", t: 0, push: 0, walk: 1, cycle: Math.random(), swings: 0, stuck: [], snap: 0, seed: Math.floor(Math.random() * 1000),
+    state: "walk", t: 0, push: 0, walk: 1, cycle: Math.random(), swings: 0, stuck: [], lost: {}, headHits: 0, snap: 0, seed: Math.floor(Math.random() * 1000),
   });
 }
 

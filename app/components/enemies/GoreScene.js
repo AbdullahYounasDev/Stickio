@@ -1,6 +1,7 @@
 // Draws the blood, and the heads and swords that have been knocked loose. Rules in gore.js.
 import { STAIN_LASTS } from "./gore";
-import { Blade, Head, INK } from "./Looks";
+import { Blade, BODY, FAR, Head, INK, JOINT, WOUND } from "./Looks";
+import { FOREARM, Stuck, UPPER_ARM } from "./Swordsman";
 
 export function Stains({ stains, camera, ground }) {
   return stains.map((s, i) => (
@@ -8,19 +9,36 @@ export function Stains({ stains, camera, ground }) {
   ));
 }
 
+// A severed arm, or just the forearm, still crooked at the elbow.
+function Arm({ whole, near }) {
+  const color = near ? BODY : FAR;
+  const path = whole ? `M0 ${-UPPER_ARM} L0 0 L14 ${FOREARM - 4}` : `M0 ${-FOREARM / 2} L0 ${FOREARM / 2}`;
+  const end = whole ? [14, FOREARM - 4] : [0, FOREARM / 2];
+  return (
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d={path} stroke={INK} strokeWidth="16" />
+      <path d={path} stroke={color} strokeWidth="11" />
+      {whole && <circle r="3.4" fill={JOINT} />}
+      <circle cx={end[0]} cy={end[1]} r="8" fill={color} stroke={INK} strokeWidth="2.5" />
+      <circle cy={whole ? -UPPER_ARM : -FOREARM / 2} r="6" fill={WOUND} />
+    </g>
+  );
+}
+
 export function Loose({ debris, blood, camera, ground }) {
   return (
     <g>
       {debris.map((d) => (
         <g key={d.id} transform={`translate(${d.x - camera} ${ground - d.y}) rotate(${d.turn}) scale(0.75)`} opacity={Math.min(1, 9 - d.t)}>
-          {d.kind === "head" ? (
+          {d.kind === "head" && (
             <g transform={`scale(${-d.dir} 1)`}>
-              <ellipse cy="19" rx="10" ry="5" fill="#7a0d10" stroke={INK} strokeWidth="1.5" />
+              <ellipse cy="20" rx="10" ry="5" fill={WOUND} stroke={INK} strokeWidth="1.5" />
               <Head dead />
+              {d.spear !== undefined && <Stuck tilt={d.spear} />}
             </g>
-          ) : (
-            <Blade />
           )}
+          {d.kind === "arm" && <Arm whole={d.whole} near={d.near} />}
+          {d.kind === "sword" && <Blade />}
         </g>
       ))}
       {blood.map((d, i) => (

@@ -18,8 +18,8 @@ export function spurt(war, x, y, dir, count, force = 1) {
 }
 
 // A head or a sword, sent spinning.
-export function fling(war, kind, x, y, vx, vy, dir) {
-  war.debris = [...war.debris, { id: war.next++, kind, x, y, vx, vy, dir, turn: 0, spin: between(200, 520) * dir, t: 0 }].slice(-12);
+export function fling(war, kind, x, y, vx, vy, dir, extra) {
+  war.debris = [...war.debris, { id: war.next++, kind, x, y, vx, vy, dir, turn: 0, spin: between(200, 520) * dir, t: 0, ...extra }].slice(-14);
 }
 
 export function updateGore(war, dt) {
@@ -43,14 +43,14 @@ export function updateGore(war, dt) {
       item.x += item.vx * dt;
       item.y += item.vy * dt;
       item.turn += item.spin * dt;
-      const floor = surface(item.x) + (item.kind === "head" ? 15 : 4);
+      const floor = surface(item.x) + (item.kind === "head" ? 16 : 5);
       if (floor > PIT + 20 && item.y <= floor && item.vy < 0) {
         item.y = floor;
         [item.vy, item.vx, item.spin] = [-item.vy * 0.35, item.vx * 0.55, item.spin * 0.5];
         if (item.kind === "head") spurt(war, item.x, item.y - 8, Math.sign(item.vx) || 1, 4, 0.4);
         if (item.vy < 60) {
           item.rest = true;
-          item.turn = item.kind === "sword" ? 90 * item.dir : item.turn;
+          item.turn = item.kind === "head" ? item.turn : 90 * item.dir; // swords and arms lie flat
         }
       }
       return item;

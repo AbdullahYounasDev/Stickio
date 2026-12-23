@@ -56,7 +56,8 @@ export function swordsmanPose(foe, time) {
     };
   }
 
-  const { pose, height } = makePose({ walk: foe.walk, crouch: 0, air: 0, cycle: foe.cycle, time: time + foe.seed, spread: 10 });
+  // knees a little bent: he comes on like a fighter, not a stroller
+  const { pose, height } = makePose({ walk: foe.walk, crouch: 0.14, air: 0, cycle: foe.cycle, time: time + foe.seed, spread: 10 });
   const swing = Math.cos(foe.cycle * Math.PI * 2) * foe.walk;
   const { windup, recover } = foe.power;
 
@@ -68,10 +69,24 @@ export function swordsmanPose(foe, time) {
   if (foe.state === "windup") arms = blend(ready, raised, foe.t / (windup * 0.6));
   if (foe.state === "strike") arms = blend(raised, cut, foe.t / 0.11);
   if (foe.state === "recover") arms = blend(cut, ready, (foe.t - recover * 0.35) / (recover * 0.55));
-  const [shoulder, elbow, blade, free, freeElbow, lean, sink] = arms;
+  let [shoulder, elbow, blade, free, freeElbow, lean, sink] = arms;
+
+  // His sword arm gone, he punches with the other.
+  if (foe.lost.right) {
+    const guard = [-50 - 14 * swing, -100];
+    const back = [26, -112];
+    const punch = [-96, -4];
+    let fist = guard;
+    if (foe.state === "windup") fist = blend(guard, back, foe.t / (windup * 0.6));
+    if (foe.state === "strike") fist = blend(back, punch, foe.t / 0.11);
+    if (foe.state === "recover") fist = blend(punch, guard, (foe.t - recover * 0.35) / (recover * 0.55));
+    [free, freeElbow] = fist;
+    [shoulder, elbow] = [-24 - 10 * swing, -30]; // the stump stays down
+  }
 
   // Reeling: chest thrown back, arms flung, one knee giving.
-  const jolt = foe.state === "hurt" ? Math.sin(Math.PI * clamp(foe.t / 0.35)) : 0;
+  const reel = foe.state === "maimed" ? 0.7 + 0.3 * Math.sin(foe.t * 11) : 0;
+  const jolt = foe.state === "hurt" ? Math.sin(Math.PI * clamp(foe.t / 0.35)) : reel;
   const snap = foe.snap > 0 ? Math.sin(Math.PI * clamp((0.6 - foe.snap) / 0.6)) ** 0.6 : 0; // head thrown back
   const spine = pose.spine + lean - 22 * jolt - 14 * snap;
   const step = foe.state === "strike" || foe.state === "recover" ? sink : 0;

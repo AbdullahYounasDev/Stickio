@@ -19,5 +19,5 @@ export const NEW_SHIELD_AFTER = 20; // seconds after it breaks
 export const DAMAGE = { cut: 20, thrust: 25, spin: 35, lunge: 40, dive: 40, javelin: 50, fury: 90 };
 export const HEAVY = 40; // a blow this strong stops an enemy mid-swing
 export const HEADSHOT = 1.6; // a javelin in the head does this much more
-// How often a killing stroke of each kind takes the head off.
+// How often a killing sword stroke of each kind takes the head off (see dismember.js).
 export const BEHEADS = { cut: 0.35, spin: 0.7, dive: 0.35, fury: 0.8 };
