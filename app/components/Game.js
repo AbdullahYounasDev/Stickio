@@ -178,7 +178,7 @@ export default function Game({ mod, onMenu }) {
       const stroke = spartan && warrior.action?.name === "sword" ? warrior.action.move : null;
       const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
       let boost = 0; // a speed that overrides his own
-      if (stroke === "lunge" && phase > 0.2 && phase < 0.6 && surface(x + dir * 40) >= y - STEP_UP) [move, boost] = [dir, 600];
+      if (stroke === "lunge" && phase > 0.2 && phase < 0.6 && surface(x + dir * 40) >= y - STEP_UP) [move, boost] = [dir, 520];
       if (stroke === "fury") [move, boost] = [grounded ? 0 : dir, 70];
       if (stroke === "dive" && phase > 0.3 && !grounded) vy = Math.min(vy, -640);
       if (spartan && warrior.leap && grounded && !barrierAt(x, y, 280)) [vy, grounded] = [warrior.leap, false];
@@ -203,7 +203,9 @@ export default function Game({ mod, onMenu }) {
       }
 
       // Sparta pulls the camera back; enemies will later move it further (camera/zoom.js).
-      const wanted = spartan ? zoomFor({ troops: near.length }) : 1;
+      // moving in close when the Warlord is upon him
+      const giant = near.some((f) => f.kind === "champion" && Math.abs(f.x - x) < 430);
+      const wanted = spartan ? zoomFor({ troops: near.length, giant }) : 1;
       zoom = zoom === null ? wanted : ease(zoom, wanted, 2, dt);
       const viewWidth = sceneWidth / zoom;
 
@@ -215,7 +217,7 @@ export default function Game({ mod, onMenu }) {
       const next = x + vx * dt;
       const front = next + Math.sign(vx) * 15;
       // He cannot walk through an enemy, only jump over.
-      if (vx && grounded && war.foes.some((f) => f.state !== "dead" && (f.x - x) * vx > 0 && Math.abs(f.x - next) < 52 && Math.abs(f.y - y) < 60)) vx = 0;
+      if (vx && grounded && war.foes.some((f) => f.state !== "dead" && (f.x - x) * vx > 0 && Math.abs(f.x - next) < (f.kind === "champion" ? 70 : 52) && Math.abs(f.y - y) < 60)) vx = 0;
       else if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
       else x = next;
 

@@ -3,13 +3,27 @@
 export const ENEMIES = {
   swordsman: {
     furyKills: true, // Spartan Fury finishes him outright; stronger kinds to come only take its damage
-    name: "Swordsman", health: 100, speed: 150,
+    name: "Swordsman", health: 100, speed: 122,
     damage: 9, // to his health
     shieldDamage: 11, // to his shield when he blocks
     windup: 0.38, // the raised sword you can see coming
     strike: 0.15, recover: 0.45,
+    size: 1, heal: 1, // heal: how many ordinary kills' worth of health he gives back
+  },
+  // A boss. Light strokes do not move him, nothing comes off him while he lives, and every
+  // third swing is a crushing blow that a shield only half stops.
+  champion: {
+    name: "Warlord", health: 720, speed: 86,
+    damage: 16, shieldDamage: 18,
+    windup: 0.55, strike: 0.18, recover: 0.6,
+    size: 1.38, heal: 3, furyKills: false, tough: true, crushEvery: 3,
+    // who he is: what he says, and how long he stops to say it
+    says: { arrive: "Kneel, Spartan.", rage: "ENOUGH!", victory: "Sparta is weak.", death: "Well... fought." },
   },
 };
+
+export const BOSS_AT = 6; // beaten enemies before the first boss
+export const BOSS_EVERY = 12; // and between one boss and the next
 
 export const HEALTH = 100;
 export const SHIELD = 100;

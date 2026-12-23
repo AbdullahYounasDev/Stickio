@@ -59,16 +59,22 @@ export function swordsmanPose(foe, time) {
   // knees a little bent: he comes on like a fighter, not a stroller
   const { pose, height } = makePose({ walk: foe.walk, crouch: 0.14, air: 0, cycle: foe.cycle, time: time + foe.seed, spread: 10 });
   const swing = Math.cos(foe.cycle * Math.PI * 2) * foe.walk;
-  const { windup, recover } = foe.power;
+  const { recover } = foe.power;
+  const windup = foe.power.windup * (foe.crush ? 1.7 : 1); // a crushing blow is raised longer
 
   // [sword arm, elbow, blade, free arm, free elbow, lean, drop of the pelvis]
-  const ready = [-34 + 12 * swing, -62, 44, -52 - 14 * swing, -74, 0, 0];
+  const boss = foe.kind === "champion";
+  // The Warlord walks tall with his axe laid back over his shoulder.
+  const ready = boss ? [-32 + 3 * swing, -128, -48, 8 - 18 * swing, -26, -6, -2] : [-34 + 12 * swing, -62, 44, -52 - 14 * swing, -74, 0, 0];
   const raised = [-188, -58, -62, -84, -30, -10, -2];
   const cut = [-46, -10, 138, 14, -50, 22, 14];
   let arms = ready;
   if (foe.state === "windup") arms = blend(ready, raised, foe.t / (windup * 0.6));
   if (foe.state === "strike") arms = blend(raised, cut, foe.t / 0.08);
   if (foe.state === "recover") arms = blend(cut, ready, (foe.t - recover * 0.35) / (recover * 0.55));
+  // A challenge: axe thrust to the sky, fist clenched, head thrown back.
+  const proud = foe.state === "taunt" ? Math.min(1, foe.t / 0.25, Math.max(0, (foe.lasts - foe.t) / 0.25)) : 0;
+  if (proud) arms = blend(arms, [-172, -14, -6, -40, -112, -10, -3], proud);
   let [shoulder, elbow, blade, free, freeElbow, lean, sink] = arms;
 
   // His sword arm gone, he punches with the other.
@@ -98,7 +104,7 @@ export function swordsmanPose(foe, time) {
       ...pose,
       spine,
       neck: pose.neck - 30 * snap,
-      head: pose.head - 8 * jolt - 34 * snap,
+      head: pose.head - 8 * jolt - 34 * snap - 24 * proud,
       rightHip: pose.rightHip - step - 12 * jolt, rightKnee: pose.rightKnee + step * 1.5 + 26 * jolt,
       leftHip: pose.leftHip + 16 * jolt, leftKnee: pose.leftKnee + 14 * jolt,
       rightShoulder: mix(shoulder, -96, jolt) - spine, rightElbow: mix(elbow, -28, jolt),

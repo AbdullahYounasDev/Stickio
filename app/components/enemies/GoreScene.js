@@ -1,5 +1,6 @@
 // Draws the blood, and the heads and swords that have been knocked loose. Rules in gore.js.
 import { STAIN_LASTS } from "./gore";
+import { Axe, ChampionHead } from "./ChampionLooks";
 import { Blade, Head, INK, LEATHER, outfitOf, SKIN, SKIN_FAR, WOUND } from "./Looks";
 import { FOREARM, Stuck, UPPER_ARM } from "./Swordsman";
 
@@ -30,16 +31,16 @@ export function Loose({ debris, blood, camera, ground }) {
   return (
     <g>
       {debris.map((d) => (
-        <g key={d.id} transform={`translate(${d.x - camera} ${ground - d.y}) rotate(${d.turn}) scale(0.75)`} opacity={Math.min(1, 9 - d.t)}>
+        <g key={d.id} transform={`translate(${d.x - camera} ${ground - d.y}) rotate(${d.turn}) scale(${d.boss ? 1.03 : 0.75})`} opacity={Math.min(1, 9 - d.t)}>
           {d.kind === "head" && (
             <g transform={`scale(${-d.dir} 1)`}>
               <ellipse cy="20" rx="10" ry="5" fill={WOUND} stroke={INK} strokeWidth="1.5" />
-              <Head dead seed={d.seed} />
+              {d.boss ? <ChampionHead dead /> : <Head dead seed={d.seed} />}
               {d.spear !== undefined && <Stuck tilt={d.spear} />}
             </g>
           )}
           {d.kind === "arm" && <Arm whole={d.whole} near={d.near} seed={d.seed} />}
-          {d.kind === "sword" && <Blade />}
+          {d.kind === "sword" && (d.boss ? <Axe /> : <Blade />)}
         </g>
       ))}
       {blood.map((d, i) => (

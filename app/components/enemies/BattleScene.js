@@ -2,6 +2,7 @@
 // and the numbers that fly up.
 import { Loose, Stains } from "./GoreScene";
 import Swordsman from "./Swordsman";
+import { ENEMIES } from "./types";
 
 // ground: screen height of world level 0.
 export default function BattleScene({ war, camera, ground, time }) {
@@ -12,18 +13,30 @@ export default function BattleScene({ war, camera, ground, time }) {
       <Stains stains={war.stains} camera={camera} ground={ground} />
       {foes.map((foe) => {
         const left = Math.max(0, foe.health) / foe.full;
+        const { size, name } = ENEMIES[foe.kind];
+        const boss = size > 1;
+        const wide = boss ? 104 : 52;
         return (
           <g key={foe.id} transform={`translate(${foe.x - camera} ${ground - foe.y})`}>
             <Swordsman foe={foe} time={time} />
             {foe.state !== "dead" && (
-              <g transform="translate(0 -178)">
-                <rect x="-27" width="54" height="7" rx="3" fill="#000" opacity="0.5" />
-                <rect x="-26" y="1" width={52 * left} height="5" rx="2" fill={left > 0.5 ? "#8fd35a" : left > 0.25 ? "#ffb84a" : "#ff5a4a"} />
+              <g transform={`translate(0 ${-178 * size})`}>
+                <rect x={-wide / 2 - 1} width={wide + 2} height={boss ? 11 : 7} rx="3" fill="#000" opacity="0.5" />
+                <rect x={-wide / 2} y="1" width={wide * left} height={boss ? 9 : 5} rx="2" fill={boss ? "#e0342c" : left > 0.5 ? "#8fd35a" : left > 0.25 ? "#ffb84a" : "#ff5a4a"} />
+                {boss && <text y="-7" textAnchor="middle" fontSize="17" fontWeight="bold" fontFamily="Georgia, serif" letterSpacing="3" fill="#ffd9a0" stroke="#1c0704" strokeWidth="4" paintOrder="stroke">{name.toUpperCase()}</text>}
               </g>
             )}
-            {/* the warning that a blow is coming */}
+            {/* what a boss has to say */}
+            {foe.say && (
+              <g transform={`translate(0 ${-188 * size - 56})`} opacity={Math.min(1, foe.say.t * 8, (2.4 - foe.say.t) * 3)}>
+                <rect x={-foe.say.text.length * 4.9 - 14} y="-21" width={foe.say.text.length * 9.8 + 28} height="32" rx="12" fill="#1c0b0a" opacity="0.85" stroke="#d9a441" strokeWidth="1.5" />
+                <path d="M-7 10 L0 22 L7 10 Z" fill="#1c0b0a" opacity="0.85" />
+                <text textAnchor="middle" y="1" fontSize="18" fontStyle="italic" fontFamily="Georgia, serif" fill="#ffe7bf">{foe.say.text}</text>
+              </g>
+            )}
+            {/* the warning that a blow is coming; two marks for a crushing one */}
             {foe.state === "windup" && (
-              <text y="-188" textAnchor="middle" fontSize="28" fontWeight="bold" fontFamily="Georgia, serif" fill="#ff4a3a" stroke="#fff" strokeWidth="4" paintOrder="stroke">!</text>
+              <text y={-188 * size - (boss ? 22 : 0)} textAnchor="middle" fontSize={foe.crush ? 40 : 28} fontWeight="bold" fontFamily="Georgia, serif" fill="#ff4a3a" stroke="#fff" strokeWidth="4" paintOrder="stroke">{foe.crush ? "!!" : "!"}</text>
             )}
           </g>
         );

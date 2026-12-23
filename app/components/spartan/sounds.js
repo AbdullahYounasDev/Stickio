@@ -56,7 +56,15 @@ export function warSounds(before, after) {
   const sounds = [];
   for (const foe of after.foes) {
     const was = before.foes.find((f) => f.id === foe.id);
-    if (!was) continue;
+    const boss = foe.kind === "champion";
+    if (!was) {
+      if (boss) sounds.push("warHorn");
+      continue;
+    }
+    if (boss && foe.state === "windup" && was.state !== "windup" && foe.crush) sounds.push("roar");
+    if (boss && foe.crush && foe.swings > was.swings) sounds.push("slam");
+    if (boss && foe.state === "taunt" && was.state !== "taunt") sounds.push("roar");
+    if (boss && foe.state === "dead" && was.state !== "dead") sounds.push("slam");
     if (foe.swings > was.swings) sounds.push("enemySwing");
     if (foe.headHits > was.headHits) sounds.push("headshot");
     else if (foe.stuck.length > was.stuck.length) sounds.push("hit");

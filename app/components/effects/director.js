@@ -114,13 +114,44 @@ export function direct(fx, before, after, dt) {
     if (!j.stuck) mote(fx, { x: j.x - j.vx * 0.02, y: j.y - j.vy * 0.02, life: 0.18, size: 6, color: "#ffd978" });
   }
 
+  // The Warlord: announced when he comes, felt when he strikes the ground.
+  for (const foe of after.war.foes) {
+    if (foe.kind !== "champion") continue;
+    const old = before.war.foes.find((f) => f.id === foe.id);
+    if (!old) {
+      shout(fx, "THE WARLORD", "#ff5a3a");
+      [fx.dark, fx.darkLasts] = [1.2, 1.2];
+    } else if (foe.state === "dead" && old.state !== "dead") {
+      shout(fx, "WARLORD FALLEN", "#ffd35a");
+      flash(fx, 0.55, "#ffe9b0");
+      fx.freeze = Math.max(fx.freeze, 0.14);
+      burst(fx, foe.x, foe.y + 150, { count: 80, color: "#ffc94a", speed: 520, size: 5, life: 0.9 });
+      ring(fx, foe.x, foe.y + 4, { radius: 240, color: "#ffc94a", flat: 0.22, width: 14, life: 0.6 });
+    } else if (foe.enraged && !old.enraged) {
+      shout(fx, "ENRAGED", "#ff3b2a");
+      flash(fx, 0.3, "#ff3b2a");
+      ring(fx, foe.x, foe.y + 130, { radius: 190, color: "#ff3b2a", width: 10, life: 0.5 });
+    } else if (foe.crush && foe.swings > old.swings) {
+      const hx = foe.x + foe.dir * 110;
+      fx.cracks.push({ x: hx, y: foe.y, size: 0.8, t: 0, life: 1.6 });
+      ring(fx, hx, foe.y, { radius: 150, color: "#ff6a3a", flat: 0.22, width: 12 });
+      burst(fx, hx, foe.y + 8, { count: 40, color: "#ff7a2a", speed: 420, angle: Math.PI / 2, fan: 2.6 });
+      flash(fx, 0.18, "#ff6a3a");
+    }
+  }
+
+  // An enraged man smoulders.
+  for (const foe of after.war.foes) {
+    if (foe.enraged && foe.state !== "dead" && Math.random() < dt * (fx.low ? 9 : 28)) mote(fx, { x: foe.x + between(-36, 36), y: foe.y + between(20, 190), vy: between(60, 150), life: between(0.3, 0.6), size: between(3, 6), color: Math.random() < 0.6 ? "#ff3b2a" : "#ff8a2a" });
+  }
+
   // His blows landing.
   for (const foe of after.war.foes) {
     const old = before.war.foes.find((f) => f.id === foe.id);
     if (!old || foe.health >= old.health) continue;
     const thrown = foe.stuck.length > old.stuck.length || foe.headHits > old.headHits;
     const step = stepOf(thrown ? 2 : is.fury || FURY_NEEDS);
-    const hy = foe.y + (foe.headHits > old.headHits ? 160 : 112);
+    const hy = foe.y + (foe.headHits > old.headHits ? 160 : 112) * (foe.kind === "champion" ? 1.38 : 1);
     burst(fx, foe.x, hy, { count: step.sparks, color: step.color, speed: 340 * step.power });
     ring(fx, foe.x, hy, { radius: 40 * step.power, color: "#fff", width: 7, life: 0.22 });
     mote(fx, { x: foe.x, y: hy, life: 0.12, size: 22 * step.power, color: step.color });

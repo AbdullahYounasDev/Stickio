@@ -4,7 +4,9 @@
 // An arm that has been cut off leaves only its stump.
 import Javelin from "../spartan/equipment/Javelin";
 import { swordsmanPose } from "./animation";
+import { Axe, Breastplate, CHAMPION_OUTFIT, ChampionHead, Cloak, Pauldron } from "./ChampionLooks";
 import { Blade, BLOOD, GOLD, Head, INK, LEATHER, outfitOf, SKIN, SKIN_FAR, WOUND } from "./Looks";
+import { ENEMIES } from "./types";
 
 const SCALE = 0.75;
 const EDGE = 2.5;
@@ -40,7 +42,7 @@ const Stump = ({ at }) => (
 );
 
 // lost: undefined, "elbow" (the forearm is gone) or "shoulder" (the whole arm is gone).
-function Arm({ side, pose, outfit, far, held, lost }) {
+function Arm({ side, pose, outfit, far, held, lost, armour }) {
   const skin = far ? SKIN_FAR : SKIN;
   const cloth = far ? outfit.far : outfit.tunic;
   if (lost === "shoulder") return <g transform={`rotate(${pose[`${side}Shoulder`]})`}><Stump at={6} /></g>;
@@ -50,6 +52,7 @@ function Arm({ side, pose, outfit, far, held, lost }) {
       <Limb ink={ink} color={skin} to={UPPER_ARM} width={11} />
       <Limb ink={ink} color={cloth} to={22} width={15} />
       {!ink && <path d="M-7.5 22 H7.5" stroke={GOLD} strokeWidth="3.5" />}
+      {!ink && armour && <Pauldron />}
       {lost ? (
         !ink && <Stump at={UPPER_ARM} />
       ) : (
@@ -81,16 +84,23 @@ export function Stuck({ tilt }) {
 
 export default function Swordsman({ foe, time }) {
   const { pose, height, blade = 40 } = swordsmanPose(foe, time);
-  const outfit = outfitOf(foe.seed);
+  const boss = foe.kind === "champion";
+  const outfit = boss ? CHAMPION_OUTFIT : outfitOf(foe.seed);
+  const size = SCALE * (ENEMIES[foe.kind]?.size ?? 1);
   const dead = foe.state === "dead";
-  const armed = !dead && !foe.lost.right && <g transform={`rotate(${blade})`}><Blade /></g>;
+  const armed = !dead && !foe.lost.right && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : <Blade />}</g>;
   // the shoulders sit at the top of the back
   const shoulders = `rotate(${pose.spine}) translate(0 64)`;
 
   return (
-    <g transform={`translate(0 ${-(height + 6) * SCALE}) scale(${SCALE * foe.dir} ${SCALE})`} opacity={dead ? Math.min(1, (5 - foe.t) * 1.5) : 1} strokeLinecap="round">
+    <g transform={`translate(0 ${-(height + 6) * size}) scale(${size * foe.dir} ${size})`} opacity={dead ? Math.min(1, (5 - foe.t) * 1.5) : 1} strokeLinecap="round">
+      {boss && (
+        <g transform={`rotate(${pose.spine})`}>
+          <g transform="translate(0 64) rotate(180)"><Cloak time={time} lift={dead ? 0 : Math.max(foe.walk, foe.state === "taunt" ? 0.8 : 0)} /></g>
+        </g>
+      )}
       <g transform={shoulders}>
-        <Arm side="left" pose={pose} outfit={outfit} far lost={foe.lost.left} />
+        <Arm side="left" pose={pose} outfit={outfit} far lost={foe.lost.left} armour={boss} />
       </g>
       <Leg side="left" pose={pose} outfit={outfit} far />
       <Leg side="right" pose={pose} outfit={outfit} />
@@ -108,6 +118,7 @@ export default function Swordsman({ foe, time }) {
           {/* sash and its hanging end */}
           <path d="M-14 50 Q0 55 14 50 L14 62 Q0 68 -14 62 Z" fill={outfit.sash} strokeWidth="2" />
           <path d="M-10 62 L-17 86 L-9 89 L-4 66 Z" fill={outfit.sash} strokeWidth="1.8" />
+          {boss && <Breastplate />}
           {foe.stuck.filter((s) => s.at === "body").map((s, n) => (
             <g key={n} transform={`translate(0 ${64 - s.depth})`}><Stuck tilt={s.tilt} /></g>
           ))}
@@ -119,14 +130,14 @@ export default function Swordsman({ foe, time }) {
             <Stump at={16} />
           ) : (
             <g transform={`translate(0 14) rotate(${pose.head}) translate(0 22) rotate(180)`}>
-              <Head dead={dead} seed={foe.seed} time={time} />
+              {boss ? <ChampionHead dead={dead} time={time} /> : <Head dead={dead} seed={foe.seed} time={time} />}
               {foe.stuck.filter((s) => s.at === "head").map((s, n) => <Stuck key={n} tilt={s.tilt} />)}
             </g>
           )}
         </g>
       </g>
       <g transform={shoulders}>
-        <Arm side="right" pose={pose} outfit={outfit} held={armed} lost={foe.lost.right} />
+        <Arm side="right" pose={pose} outfit={outfit} held={armed} lost={foe.lost.right} armour={boss} />
       </g>
     </g>
   );

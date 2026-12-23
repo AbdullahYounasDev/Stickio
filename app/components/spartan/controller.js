@@ -7,8 +7,8 @@ import { drop, updateDrops } from "./drops";
 import { EQUIPMENT } from "./equipment";
 import { stoneHit, tripOver, TRIPS } from "./trips";
 
-export const RUN_SPEED = 440;
-export const MARCH = 1.3; // how much brisker he walks than the other heroes
+export const RUN_SPEED = 370;
+export const MARCH = 1.08; // how much brisker he walks than the other heroes
 
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],

@@ -5,13 +5,14 @@
 // The arms: once he is badly hurt, a cut or a javelin in the body may take one off,
 // more likely the harder the blow and the worse his state.
 import { fling, spurt } from "./gore";
-import { BEHEADS } from "./types";
+import { BEHEADS, ENEMIES } from "./types";
 
 const STABS = ["thrust", "lunge"];
 const ARM_FROM = 0.4; // share of his health gone before a limb can come off
 const HEAVY_CUT = 0.3; // a blow this share of his health takes the arm at the shoulder
 
-export const headComesOff = ({ how, head, headHits, dies, overkill }) => {
+export const headComesOff = ({ how, head, headHits, dies, overkill, tough }) => {
+  if (tough && !dies) return false;
   if (how === "javelin") return head && (dies || headHits >= 2);
   return dies && !STABS.includes(how) && Math.random() < (BEHEADS[how] ?? 0) + Math.min(0.25, overkill);
 };
@@ -20,12 +21,13 @@ export function behead(war, foe, away) {
   const spear = foe.stuck.find((s) => s.at === "head"); // a javelin goes with the head
   foe.beheaded = true;
   foe.stuck = foe.stuck.filter((s) => s.at !== "head");
-  fling(war, "head", foe.x, foe.y + 160, away * (spear ? 260 : 170), 330, away, { spear: spear?.tilt, seed: foe.seed });
-  spurt(war, foe.x, foe.y + 140, away, 34, 1.4);
+  const size = ENEMIES[foe.kind].size;
+  fling(war, "head", foe.x, foe.y + 160 * size, away * (spear ? 260 : 170), 330, away, { spear: spear?.tilt, seed: foe.seed, boss: size > 1 });
+  spurt(war, foe.x, foe.y + 140 * size, away, 34, 1.4);
 }
 
 export function maybeSever(war, foe, { how, amount, away, head }) {
-  if (head || STABS.includes(how)) return;
+  if (head || STABS.includes(how) || ENEMIES[foe.kind].tough) return;
   const gone = 1 - Math.max(0, foe.health) / foe.full;
   if (gone < ARM_FROM) return;
   const chance = (gone - ARM_FROM) * 0.3 + (amount / foe.full) * 0.3;
