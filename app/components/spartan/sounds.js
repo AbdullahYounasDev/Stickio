@@ -28,5 +28,13 @@ export function spartanSounds(before, after) {
 
   if (is.flying.some((j) => j.stuck && was.flying.some((o) => o.id === j.id && !o.stuck))) sounds.push("hit");
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");
+
+  if (is.trip && !was.trip) sounds.push(is.trip.kind === "fall" ? "fall" : "trip");
+  // Each thing has its own clatter as it strikes the ground.
+  for (const d of is.dropped) {
+    if (was.dropped.some((o) => o.id === d.id && o.bounces < d.bounces && d.bounces < 4)) sounds.push(`${d.kind}Drop`);
+  }
+  if (is.dropped.length < was.dropped.length) sounds.push("regain");
+  else if (is.javelins > was.javelins && is.flying.length < was.flying.length) sounds.push("regain");
   return sounds;
 }

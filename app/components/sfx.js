@@ -75,6 +75,14 @@ export const SOUNDS = {
   hit: () => { tone({ length: 0.16, from: 210, to: 70, level: 0.35 }); air({ length: 0.08, from: 2500, to: 600, level: 0.3 }); tone({ at: 0.04, length: 0.3, from: 320, to: 260, level: 0.07, type: "triangle" }); },
   jump: () => { grunt(165, 0.09); air({ length: 0.2, from: 400, to: 1500, level: 0.2, attack: 0.06 }); ring(1500, 0.02, 0.15); },
   land: () => { tone({ length: 0.2, from: 120, to: 40, level: 0.45 }); air({ length: 0.16, from: 1200, to: 300, level: 0.25, type: "lowpass" }); ring(1250, 0.035, 0.22, 0.02); },
+  trip: () => { tone({ length: 0.1, from: 180, to: 70, level: 0.3 }); grunt(190, 0.1, 0.03); air({ length: 0.2, from: 900, to: 300, level: 0.2 }); },
+  fall: () => { grunt(150, 0.14); tone({ at: 0.18, length: 0.25, from: 120, to: 38, level: 0.5 }); air({ at: 0.18, length: 0.2, from: 1000, to: 250, level: 0.3, type: "lowpass" }); ring(900, 0.05, 0.25, 0.2); },
+  // bronze helm: a bright clank; shield: a deep gong; sword: thin steel; javelins: wood
+  helmetDrop: () => { ring(930, 0.09, 0.3); air({ length: 0.05, from: 3000, to: 1500, level: 0.12 }); },
+  shieldDrop: () => { ring(330, 0.13, 0.55); tone({ length: 0.15, from: 130, to: 70, level: 0.25 }); air({ length: 0.07, from: 2000, to: 800, level: 0.15 }); },
+  swordDrop: () => { ring(2100, 0.05, 0.35); air({ length: 0.04, from: 5000, to: 3000, level: 0.08 }); },
+  caseDrop: () => { [0, 0.05, 0.11].forEach((at, n) => tone({ at, length: 0.07, from: 420 + n * 90, to: 250, level: 0.16, type: "triangle" })); air({ length: 0.12, from: 1500, to: 600, level: 0.12 }); },
+  regain: () => { ring(880, 0.05, 0.35); ring(1320, 0.035, 0.4, 0.09); },
   shield: () => { ring(520, 0.13, 0.5); air({ length: 0.07, from: 3000, to: 1200, level: 0.18 }); tone({ length: 0.12, from: 140, to: 80, level: 0.2 }); },
 };
 

@@ -15,6 +15,7 @@ import { PowerGauge, ThrownJavelins } from "./spartan/Effects";
 import { spartanPose, STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
 import Spartan from "./spartan/Spartan";
+import { DroppedItems, Stones } from "./spartan/Items";
 import { ceiling, feature, PIT, SECTION, surface, terrain } from "./level";
 import { footPositions, GAIT, makePose, mix } from "./pose";
 
@@ -117,16 +118,23 @@ export default function Game({ mod, onMenu }) {
         frame = requestAnimationFrame(tick);
         return;
       }
-      const move = keys.has("ArrowRight") - keys.has("ArrowLeft");
+      if (spartan) {
+        warrior = updateWarrior(warrior, keys, dt, { x, y: drawY, facing, crouch, grounded });
+        run = warrior.run;
+      }
+      const trip = spartan ? warrior.trip : null;
+      let move = keys.has("ArrowRight") - keys.has("ArrowLeft");
+      // A stumble slows him; a fall leaves only the slide of a runner.
+      if (trip) move = trip.kind === "stumble" ? move * 0.35 : trip.running && trip.t < 0.25 ? dir * 0.5 : 0;
       // He only sits when you sit him. If you let go while he is under a barrier, there is
       // no room to stand, so he stays as you left him until he is out.
       const noRoom = crouch > 0.5 && ceiling(x) < y + tall(0);
       const crouching = grounded && (keys.has("ArrowDown") || noRoom);
 
-      if (move) dir = move;
+      if (move && !trip) dir = move;
       facing = ease(facing, dir, 30, dt); // a quick turn
 
-      if (grounded && !windup && keys.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (grounded && !windup && !trip && keys.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
       if (windup) {
         windup -= dt;
         if (windup <= 0) {
@@ -140,11 +148,6 @@ export default function Game({ mod, onMenu }) {
       const wanted = spartan ? zoomFor() : 1;
       zoom = zoom === null ? wanted : ease(zoom, wanted, 2, dt);
       const viewWidth = sceneWidth / zoom;
-
-      if (spartan) {
-        warrior = updateWarrior(warrior, keys, dt, { x, y: drawY, facing, crouch });
-        run = warrior.run;
-      }
 
       // Across: walls, ledges and wood stop him unless he is high enough.
       const speed = mix(mix(GAIT.walk.speed, GAIT.crouch.speed, crouch), RUN_SPEED, run) * (spartan ? 1 - 0.35 * warrior.block * (1 - crouch) : 1); // slower walking behind a raised shield
@@ -191,7 +194,8 @@ export default function Game({ mod, onMenu }) {
       if (grounded) cycle = (cycle + (Math.abs(vx) * dt) / ((stride / stance) * SCALE)) % 1;
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
-      const dip = Math.max(crouching ? 1 : 0, windup ? 0.55 : 0, land * 0.6);
+      const down = trip?.kind === "fall" && trip.t < 1.15; // on the ground after a fall
+      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, windup ? 0.55 : 0, land * 0.6);
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
       time += dt;
@@ -315,6 +319,8 @@ export default function Game({ mod, onMenu }) {
         )}
       </g>
       </g>
+      {spartan && <Stones camera={camera} width={view.width} ground={GROUND + man.lift} />}
+      {spartan && <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={GROUND + man.lift} time={man.time} />}
       {spartan && <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={GROUND + man.lift} />}
       <Weather kind={biome.weather} width={view.width} top={view.top} time={man.time} camera={camera} />
     </svg>

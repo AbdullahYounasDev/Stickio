@@ -1,43 +1,80 @@
 // The Spartan's own rules, run every frame: power and running, striking, throwing,
-// and the javelins in flight.
+// javelins in flight, tripping, and losing and regaining his equipment.
 import { ceiling, PIT, surface } from "../level";
+import { drop, updateDrops } from "./drops";
 import { EQUIPMENT } from "./equipment";
+import { stoneHit, tripOver, TRIPS } from "./trips";
 
 export const RUN_SPEED = 330;
 
-export const WARRIOR = { power: 0, run: 0, action: null, block: 0, combo: 0, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [] };
+export const WARRIOR = {
+  power: 0, run: 0, action: null, block: 0, combo: 0, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
+  trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null,
+};
+
+export const hasItem = (warrior, kind) => !warrior.dropped.some((d) => d.kind === kind);
 
 const smooth = (t) => t * t * (3 - 2 * t);
 
 // keys: what is held. Returns the warrior a moment later.
-export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch }) {
-  let { power, action, block, combo, javelins, refill, flying } = warrior;
+export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounded }) {
+  let { power, action, block, combo, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX } = warrior;
   const spear = EQUIPMENT.javelin;
+  const dir = facing < 0 ? -1 : 1;
+  const has = (kind) => !dropped.some((d) => d.kind === kind);
+
+  // A stone underfoot.
+  if (trip) {
+    trip = { ...trip, t: trip.t + dt };
+    if (trip.t >= TRIPS[trip.kind]) trip = null;
+  } else if (grounded && crouch < 0.5 && lastX !== null) {
+    const stone = stoneHit(lastX, x, spent);
+    if (stone) {
+      spent = [...spent.slice(-40), stone.id]; // each stone catches him only once
+      const hit = tripOver(warrior.run > 0.5, has);
+      if (hit) {
+        trip = { kind: hit.kind, t: 0, running: warrior.run > 0.5 };
+        action = null;
+        dropped = [...dropped, ...hit.lost.map((kind) => drop(kind, { x, y, dir: Math.sign(x - lastX) }))];
+      }
+    }
+  }
+  lastX = x;
+
+  // Lost things fly, lie, and come back to him.
+  const found = updateDrops(dropped, dt, { x, y, grounded, busy: Boolean(trip) });
+  dropped = found.left;
+  for (const { how } of found.regained) {
+    if (how === "picked") pickup = 0.35;
+    glow = 0.6;
+  }
+  pickup = Math.max(0, pickup - dt);
+  glow = Math.max(0, glow - dt);
 
   // Power builds while held and drains when let go. Walking becomes running in between.
-  power = Math.min(1, Math.max(0, power + dt * (keys.has("Power") ? 1.1 : -0.7)));
+  power = Math.min(1, Math.max(0, power + dt * (keys.has("Power") && !trip ? 1.1 : trip ? -3 : -0.7)));
   // The shield comes forward when D is held, whatever else he is doing, and on its own when he sits.
-  const guard = keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5;
+  const guard = has("shield") && trip?.kind !== "fall" && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
   block += ((guard ? 1 : 0) - block) * (1 - Math.exp(-18 * dt));
   const run = smooth(Math.min(1, Math.max(0, (power - 0.3) / 0.45))) * (1 - crouch) * (1 - 0.85 * block);
 
   if (!action) {
-    if (keys.has("Strike")) [action, combo] = [{ name: "sword", t: 0, kind: combo % 2 }, combo + 1]; // cut, then thrust
-    else if (keys.has("Throw") && javelins > 0) action = { name: "javelin", t: 0 };
+    if (trip) action = null;
+    else if (keys.has("Strike") && has("sword")) [action, combo] = [{ name: "sword", t: 0, kind: combo % 2 }, combo + 1]; // cut, then thrust
+    else if (keys.has("Throw") && has("case") && javelins > 0) action = { name: "javelin", t: 0 };
   } else {
     const before = action.t / EQUIPMENT[action.name].time;
     action = { ...action, t: action.t + dt };
     const after = action.t / EQUIPMENT[action.name].time;
     if (action.name === "javelin" && before < spear.release && after >= spear.release) {
-      const dir = facing < 0 ? -1 : 1;
       javelins -= 1;
-      flying = [...flying.slice(-7), { id: performance.now(), x: x + dir * 34, y: y + 150, vx: dir * (spear.speed + run * 220), vy: spear.loft, stuck: 0 }];
+      flying = [...flying.slice(-7), { id: performance.now(), x: x + dir * 34, y: y + 150, vx: dir * (spear.speed + warrior.run * 220), vy: spear.loft, stuck: 0 }];
     }
     if (after >= 1) action = null;
   }
 
   // The case on his back fills up again, one javelin at a time.
-  refill = javelins < spear.carry ? refill + dt : 0;
+  refill = has("case") && javelins < spear.carry ? refill + dt : 0;
   if (refill >= spear.refill) [javelins, refill] = [javelins + 1, 0];
 
   flying = flying
@@ -50,7 +87,16 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch }) {
       const hit = surface(tip) > PIT && (next.y <= surface(tip) + 4 || next.y >= ceiling(tip));
       return hit ? { ...next, stuck: dt } : next;
     })
-    .filter((j) => j.stuck < 6 && j.y > -150);
+    .filter((j) => {
+      // Walk up to a javelin that has landed to take it back.
+      const tip = j.x + Math.sign(j.vx) * 30;
+      if (j.stuck > 0.4 && grounded && has("case") && javelins < spear.carry && Math.abs(tip - x) < 44 && Math.abs(j.y - y) < 90) {
+        javelins += 1;
+        pickup = 0.3;
+        return false;
+      }
+      return j.stuck < 9 && j.y > -150;
+    });
 
-  return { power, run, action, block, combo, javelins, refill, flying };
+  return { power, run, action, block, combo, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX };
 }

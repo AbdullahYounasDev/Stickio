@@ -91,7 +91,8 @@ export function SwordArm({ pose, color, weapon, angle }) {
 }
 
 // outside: the shield is on the near side of his arm. raised: 0..1 as it comes up to block.
-export function ShieldArm({ pose, color, outside, raised = 0 }) {
+export function ShieldArm({ pose, color, outside, raised = 0, armed = true }) {
+  if (!armed) return <Arm side="left" pose={pose} color={color} />;
   const upright = uprightAt(pose, "left");
   // along: how far down the forearm the middle of the shield sits.
   const place = (part, along) => (

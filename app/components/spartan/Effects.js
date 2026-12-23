@@ -1,6 +1,6 @@
 // What the Spartan adds to the screen beyond himself: thrown javelins and his gauges.
 import Javelin from "./equipment/Javelin";
-import { EQUIPMENT } from "./equipment";
+import { EQUIPMENT, LOOSE } from "./equipment";
 
 // Javelins flying or standing where they struck. ground: screen height of world level 0.
 export function ThrownJavelins({ flying, camera, ground }) {
@@ -24,6 +24,7 @@ export function PowerGauge({ warrior }) {
       <span aria-label={`${warrior.javelins} javelins`}>
         {Array.from({ length: EQUIPMENT.javelin.carry }, (_, n) => <b key={n} className={n < warrior.javelins ? "full" : ""} />)}
       </span>
+      {warrior.dropped.length > 0 && <em>Lost: {warrior.dropped.map((d) => LOOSE[d.kind].name).join(", ")}</em>}
     </div>
   );
 }

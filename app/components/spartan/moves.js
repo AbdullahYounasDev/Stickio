@@ -1,8 +1,10 @@
 // How the Spartan carries himself. The legs come from the shared gait (pose.js);
 // here the arms take up sword and shield, strike, block and throw.
 // Angles are in the world: 0 hangs down, negative reaches forwards, -180 is straight up.
+import { hasItem } from "./controller";
 import { EQUIPMENT } from "./equipment";
 import { SWORD_LENGTH } from "./equipment/Sword";
+import { TRIPS } from "./trips";
 
 export const STANCE = 13; // his feet stand this much wider apart than a plain stick man's
 
@@ -42,7 +44,8 @@ function bladeAt([shoulder, elbow, angle], spine, reach) {
 // man: the game's state. Returns the finished pose and what his hands are doing.
 export function spartanPose(base, man) {
   const { walk, crouch, air, cycle, time } = man;
-  const { run, action, javelins, block } = man.warrior;
+  const { run, action, javelins, block, trip, glow } = man.warrior;
+  const has = (kind) => hasItem(man.warrior, kind);
   const breath = Math.sin(time * 2.2) * (1 - walk);
   const swing = Math.cos(cycle * Math.PI * 2);
 
@@ -58,6 +61,9 @@ export function spartanPose(base, man) {
   // Blocking: the shield comes up before him and the sword waits at his hip.
   shield = [mix(shield[0], -64, block), mix(shield[1], -46, block)];
   sword = [mix(sword[0], 42, block), mix(sword[1], -106, block), mix(sword[2], 98, block)];
+
+  // Without the shield that arm swings free.
+  if (!has("shield")) shield = [mix(12, 40 * -swing - 4, walk), mix(-18, -46, run)];
 
   let spine = base.spine;
   let weapon = "sword";
@@ -85,12 +91,33 @@ export function spartanPose(base, man) {
     }
   }
 
+  if (trip) {
+    const t = trip.t / TRIPS[trip.kind];
+    if (trip.kind === "stumble") {
+      // Pitches forward, arms flung about, and catches himself.
+      const jolt = Math.sin(Math.PI * Math.min(1, t * 1.15));
+      const flail = Math.sin(t * 22) * 30 * jolt;
+      spine += 34 * jolt;
+      sword = [mix(sword[0], -112 + flail, jolt), mix(sword[1], -30, jolt), sword[2]];
+      shield = [mix(shield[0], -70 - flail, jolt), mix(shield[1], -36, jolt)];
+    } else {
+      // Down onto hands and knees, a breath, and up again.
+      const down = smooth(Math.min(1, t / 0.16)) * (1 - smooth(Math.max(0, (t - 0.66) / 0.34)));
+      spine = mix(spine, 180 + 86, down);
+      sword = [mix(sword[0], -34, down), mix(sword[1], -46, down), mix(sword[2], 96, down)];
+      shield = [mix(shield[0], -18, down), mix(shield[1], -52, down)];
+    }
+  }
+
   const pose = {
     ...base,
     spine,
+    head: base.head - (spine - base.spine) * 0.4, // keeps his eyes up as he pitches over
     rightShoulder: sword[0] - spine, rightElbow: sword[1],
     leftShoulder: shield[0] - spine, leftElbow: shield[1],
   };
   // While a javelin is in his hand it is no longer in the case.
-  return { pose, gear: { weapon, angle: sword[2], trail, block, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
+  if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
+  const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };
+  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

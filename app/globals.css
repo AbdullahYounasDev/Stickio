@@ -346,3 +346,8 @@ main {
   width: clamp(48px, 13vh, 66px);
   height: clamp(48px, 13vh, 66px);
 }
+
+.gauge em {
+  font-style: normal;
+  color: #ffd978;
+}
