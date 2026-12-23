@@ -1,0 +1,32 @@
+// Draws the blood, and the heads and swords that have been knocked loose. Rules in gore.js.
+import { STAIN_LASTS } from "./gore";
+import { Blade, Head, INK } from "./Looks";
+
+export function Stains({ stains, camera, ground }) {
+  return stains.map((s, i) => (
+    <ellipse key={i} cx={s.x - camera} cy={ground - s.y + 2} rx={s.r * 2.4} ry={s.r * 0.8} fill="#7a0d10" opacity={0.75 * Math.min(1, (STAIN_LASTS - s.t) / 3)} />
+  ));
+}
+
+export function Loose({ debris, blood, camera, ground }) {
+  return (
+    <g>
+      {debris.map((d) => (
+        <g key={d.id} transform={`translate(${d.x - camera} ${ground - d.y}) rotate(${d.turn}) scale(0.75)`} opacity={Math.min(1, 9 - d.t)}>
+          {d.kind === "head" ? (
+            <g transform={`scale(${-d.dir} 1)`}>
+              <ellipse cy="19" rx="10" ry="5" fill="#7a0d10" stroke={INK} strokeWidth="1.5" />
+              <Head dead />
+            </g>
+          ) : (
+            <Blade />
+          )}
+        </g>
+      ))}
+      {blood.map((d, i) => (
+        // drawn as a short streak along the way it is flying
+        <line key={i} x1={d.x - camera} y1={ground - d.y} x2={d.x - camera - d.vx * 0.018} y2={ground - d.y + d.vy * 0.018} stroke="#a4161a" strokeWidth={d.r * 1.5} strokeLinecap="round" />
+      ))}
+    </g>
+  );
+}

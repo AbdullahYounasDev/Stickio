@@ -26,7 +26,7 @@ function Bar({ name, value, kind }) {
   );
 }
 
-export function PowerGauge({ warrior, kills }) {
+export function PowerGauge({ warrior, kills, level }) {
   const broken = warrior.dropped.some((d) => d.broken);
   return (
     <div className="gauge">
@@ -41,7 +41,7 @@ export function PowerGauge({ warrior, kills }) {
         {Array.from({ length: FURY_NEEDS }, (_, n) => <s key={n} className={n < warrior.fury ? "full" : ""} />)}
         {warrior.fury >= FURY_NEEDS && " FURY!"}
       </span>
-      <span>Defeated {kills}</span>
+      <span>Level {level} · Defeated {kills}</span>
       {warrior.dropped.length > 0 && <em>{warrior.dropped.map((d) => (d.broken ? "shield broken" : `lost ${LOOSE[d.kind].name}`)).join(", ")}</em>}
     </div>
   );

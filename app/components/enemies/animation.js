@@ -1,0 +1,93 @@
+// How a swordsman moves. Every state sets every joint, so knees and elbows always work:
+// marching, winding up, striking, reeling from a hit and going down.
+// Angles are those of the skeleton; "world" arm angles hang down at 0 and reach forward negative.
+import { makePose } from "../pose";
+
+const mix = (a, b, t) => a + (b - a) * t;
+const clamp = (t) => Math.min(1, Math.max(0, t));
+const ease = (t) => clamp(t) ** 2 * (3 - 2 * clamp(t));
+const blend = (a, b, t) => a.map((v, n) => mix(v, b[n], ease(t)));
+
+// Keys are [moment, ...values]; returns the values at time t.
+function track(keys, t) {
+  const i = keys.findIndex(([at]) => at >= t);
+  if (i === 0) return keys[0].slice(1);
+  if (i < 0) return keys[keys.length - 1].slice(1);
+  const [a, b] = [keys[i - 1], keys[i]];
+  return blend(a.slice(1), b.slice(1), (t - a[0]) / (b[0] - a[0]));
+}
+
+// [seconds, pelvis height, spine, head, near hip, near knee, far hip, far knee, near arm, near elbow, far arm, far elbow]
+const FALL = {
+  // thrown off his feet: knees give, arms fly up, he lands on his back and rolls still
+  back: [
+    [0, 104, 172, -18, -10, 14, 12, 8, -40, -40, 20, -40],
+    [0.18, 90, 158, -34, -34, 62, 2, 48, -140, -34, -96, -58],
+    [0.42, 48, 128, -22, -88, 104, -46, 84, -186, -48, -150, -70],
+    [0.66, 13, 90, 16, -108, 48, -78, 20, -250, -26, -236, -40],
+    [0.8, 20, 96, 4, -112, 70, -80, 34, -262, -10, -244, -30],
+    [1.05, 12, 90, 22, -96, 26, -76, 6, -266, -12, -250, -34],
+  ],
+  // onto his knees, a sway, then down on his face
+  forward: [
+    [0, 104, 184, 8, -6, 8, 8, 6, -30, -40, 8, -20],
+    [0.3, 66, 186, 30, -38, 98, 4, 84, -8, -26, 12, -18],
+    [0.62, 60, 176, 40, -10, 92, 8, 88, 2, -14, 16, -10],
+    [0.92, 34, 224, 22, 20, 70, 36, 60, -70, -50, -50, -60],
+    [1.16, 12, 270, -6, 82, 10, 90, 4, -102, -10, -88, -14],
+    [1.3, 15, 266, -14, 84, 22, 92, 8, -97, -16, -86, -18],
+    [1.5, 11, 270, -2, 85, 8, 91, 4, -92, -6, -86, -10],
+  ],
+};
+
+// Returns the pose, the pelvis height and the angle of the sword.
+export function swordsmanPose(foe, time) {
+  if (foe.state === "dead") {
+    const [height, spine, head, rHip, rKnee, lHip, lKnee, rArm, rElbow, lArm, lElbow] = track(FALL[foe.fall ?? "back"], foe.t);
+    const foot = (hip, knee) => -90 - (hip + knee) * 0.35;
+    return {
+      height,
+      pose: {
+        spine, neck: head * 0.4, head: head * 0.6,
+        rightHip: rHip, rightKnee: rKnee, rightAnkle: foot(rHip, rKnee),
+        leftHip: lHip, leftKnee: lKnee, leftAnkle: foot(lHip, lKnee),
+        rightShoulder: rArm - spine, rightElbow: rElbow, leftShoulder: lArm - spine, leftElbow: lElbow,
+      },
+    };
+  }
+
+  const { pose, height } = makePose({ walk: foe.walk, crouch: 0, air: 0, cycle: foe.cycle, time: time + foe.seed, spread: 10 });
+  const swing = Math.cos(foe.cycle * Math.PI * 2) * foe.walk;
+  const { windup, recover } = foe.power;
+
+  // [sword arm, elbow, blade, free arm, free elbow, lean, drop of the pelvis]
+  const ready = [-34 + 12 * swing, -62, 44, -52 - 14 * swing, -74, 0, 0];
+  const raised = [-188, -58, -62, -84, -30, -10, -2];
+  const cut = [-46, -10, 138, 14, -50, 22, 14];
+  let arms = ready;
+  if (foe.state === "windup") arms = blend(ready, raised, foe.t / (windup * 0.6));
+  if (foe.state === "strike") arms = blend(raised, cut, foe.t / 0.11);
+  if (foe.state === "recover") arms = blend(cut, ready, (foe.t - recover * 0.35) / (recover * 0.55));
+  const [shoulder, elbow, blade, free, freeElbow, lean, sink] = arms;
+
+  // Reeling: chest thrown back, arms flung, one knee giving.
+  const jolt = foe.state === "hurt" ? Math.sin(Math.PI * clamp(foe.t / 0.35)) : 0;
+  const snap = foe.snap > 0 ? Math.sin(Math.PI * clamp((0.6 - foe.snap) / 0.6)) ** 0.6 : 0; // head thrown back
+  const spine = pose.spine + lean - 22 * jolt - 14 * snap;
+  const step = foe.state === "strike" || foe.state === "recover" ? sink : 0;
+
+  return {
+    height: height - step * 0.5 - jolt * 8,
+    blade: blade + 40 * jolt,
+    pose: {
+      ...pose,
+      spine,
+      neck: pose.neck - 30 * snap,
+      head: pose.head - 8 * jolt - 34 * snap,
+      rightHip: pose.rightHip - step - 12 * jolt, rightKnee: pose.rightKnee + step * 1.5 + 26 * jolt,
+      leftHip: pose.leftHip + 16 * jolt, leftKnee: pose.leftKnee + 14 * jolt,
+      rightShoulder: mix(shoulder, -96, jolt) - spine, rightElbow: mix(elbow, -28, jolt),
+      leftShoulder: mix(mix(free, -128, jolt), -100, snap) - spine, leftElbow: mix(freeElbow, -40, jolt),
+    },
+  };
+}

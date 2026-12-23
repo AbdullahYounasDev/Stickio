@@ -58,7 +58,10 @@ export function warSounds(before, after) {
     const was = before.foes.find((f) => f.id === foe.id);
     if (!was) continue;
     if (foe.swings > was.swings) sounds.push("enemySwing");
-    if (foe.health < was.health) sounds.push(foe.health <= 0 ? "enemyFall" : "strikeHit");
+    if (foe.stuck.length > was.stuck.length) sounds.push(foe.stuck.at(-1).at === "head" ? "headshot" : "hit");
+    if (foe.health < was.health) sounds.push(foe.health <= 0 ? "enemyDeath" : "strikeHit");
+    if (foe.beheaded && !was.beheaded) sounds.push("behead");
   }
+  if (after.level > before.level) sounds.push("levelUp");
   return sounds;
 }

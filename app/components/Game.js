@@ -13,6 +13,7 @@ import { HERO, modOf, OVERALL } from "./characters";
 import { RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
 import { PowerGauge, ThrownJavelins } from "./spartan/Effects";
 import { BATTLE, updateBattle } from "./enemies/battle";
+import { heatAfterFall } from "./enemies/difficulty";
 import BattleScene from "./enemies/BattleScene";
 import { spartanPose, STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
@@ -128,7 +129,9 @@ export default function Game({ mod, onMenu }) {
       // Rising again after a defeat.
       if (spartan && warrior.dead && keys.delete("Revive")) {
         warrior = { ...WARRIOR, spent: warrior.spent };
-        war = { ...BATTLE, wait: 3 };
+        // the battle starts again, a little easier than where he fell
+        const heat = heatAfterFall(war.heat);
+        war = { ...BATTLE, heat, level: 1 + Math.floor(heat), deaths: war.deaths + 1 };
       }
       const held = warrior.dead ? new Set() : keys; // the beaten give no orders
       const near = war.foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 700);
@@ -337,11 +340,11 @@ export default function Game({ mod, onMenu }) {
       <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
       <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} sound={sound} onSound={spartan ? setSound : undefined} musicLevel={musicLevel} onMusicLevel={setMusicLevel} soundLevel={soundLevel} onSoundLevel={setSoundLevel} open={menu} onOpen={setMenu} onMenu={onMenu} />
     </div>
-    {spartan && <PowerGauge warrior={man.warrior} kills={man.war.kills} />}
+    {spartan && <PowerGauge warrior={man.warrior} kills={man.war.kills} level={man.war.level} />}
     {spartan && man.warrior.dead && (
       <div className="fallen">
         <h2>You have fallen</h2>
-        <p>Enemies defeated: {man.war.kills}</p>
+        <p>Level {man.war.level} · Enemies defeated: {man.war.kills}</p>
         <button autoFocus onClick={() => keys.add("Revive")}>Rise again</button>
       </div>
     )}
