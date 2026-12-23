@@ -1,0 +1,261 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Background, { biomeAt, GROUND } from "./Background";
+import { Weather } from "./Scenery";
+import StickMan from "./StickMan";
+import { dress } from "./Outfit";
+import { world } from "./random";
+import { ceiling, feature, PIT, SECTION, surface, terrain } from "./level";
+import { footPositions, GAIT, makePose, mix } from "./pose";
+
+const SCALE = 0.75; // size of the man in the scene
+const JUMP_SPEED = 540;
+const GRAVITY = 1500;
+const WINDUP = 0.09; // a short dip before leaving the ground
+const STEP_UP = 36; // the height limit: a log can be stepped onto, anything taller needs a jump
+
+// The highest thing under either side of the body.
+const floorAt = (x) => Math.max(surface(x - 9), surface(x + 9));
+
+// How tall he is, standing or crouched, and whether a low barrier is in that space.
+const tall = (crouch) => mix(178, 134, crouch);
+const barrierAt = (x, y, body) => [-18, 0, 18].some((side) => ceiling(x + side) < y + body);
+
+// Steepness of the ground under him. Wood and ledges are steps, not slopes.
+function slopeAt(x) {
+  const rise = terrain(x + 14) - terrain(x - 14);
+  return Math.abs(rise) > 34 ? 0 : rise / 28;
+}
+
+// The height each foot should rest at. A foot can be a step above or below the body.
+function footing({ x, y, dir, walk, crouch, cycle }) {
+  const feet = footPositions({ walk, crouch, cycle });
+  return Object.fromEntries(
+    Object.entries(feet).map(([side, ahead]) => {
+      const heel = x + dir * ahead * SCALE;
+      const under = Math.max(surface(heel), surface(heel + dir * 14)); // the toe counts too
+      return [side, Math.abs(under - y) <= STEP_UP + 6 ? under : y];
+    })
+  );
+}
+
+const START = {
+  x: 60, camera: null, y: 0, drawY: 0, vy: 0, vx: 0, grounded: true, windup: 0, land: 0,
+  walk: 0, crouch: 0, air: 0, cycle: 0, time: 0, dir: 1, facing: 1,
+  safe: { x: 60, y: 0 }, blink: 0, feet: { right: 0, left: 0 }, slope: 0, lift: 0, outfit: null, changedAt: 0, pace: 0,
+};
+
+// Move `value` smoothly towards `target`. A higher rate is snappier.
+const ease = (value, target, rate, dt) => value + (target - value) * (1 - Math.exp(-rate * dt));
+
+export default function Game() {
+  const [width, setWidth] = useState(1000);
+  const [man, setMan] = useState(START);
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+
+  const togglePause = () => {
+    pausedRef.current = !pausedRef.current;
+    setPaused(pausedRef.current);
+  };
+
+  useEffect(() => {
+    const keys = new Set();
+    let sceneWidth = 1000;
+    let state = { ...START };
+    let last = performance.now();
+    let frame;
+
+    const resize = () => {
+      sceneWidth = (600 * window.innerWidth) / window.innerHeight;
+      setWidth(sceneWidth);
+    };
+    const down = (e) => {
+      if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
+      if (!e.key.startsWith("Arrow")) return;
+      e.preventDefault();
+      keys.add(e.key);
+    };
+    const up = (e) => keys.delete(e.key);
+    const clear = () => keys.clear();
+
+    const tick = (now) => {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+
+      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind } = state;
+      if (pausedRef.current) {
+        frame = requestAnimationFrame(tick);
+        return;
+      }
+      const move = keys.has("ArrowRight") - keys.has("ArrowLeft");
+      // He only sits when you sit him. If you let go while he is under a barrier, there is
+      // no room to stand, so he stays as you left him until he is out.
+      const noRoom = crouch > 0.5 && ceiling(x) < y + tall(0);
+      const crouching = grounded && (keys.has("ArrowDown") || noRoom);
+
+      if (move) dir = move;
+      facing = ease(facing, dir, 30, dt); // a quick turn
+
+      if (grounded && !windup && keys.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (windup) {
+        windup -= dt;
+        if (windup <= 0) {
+          windup = 0;
+          vy = JUMP_SPEED;
+          grounded = false;
+        }
+      }
+
+      // Across: walls, ledges and wood stop him unless he is high enough.
+      const speed = mix(GAIT.walk.speed, GAIT.crouch.speed, crouch);
+      const climb = grounded ? slopeAt(x) * move : 0; // slower uphill, quicker downhill
+      const pace = speed * (1 - Math.max(-0.2, Math.min(0.35, climb * 0.4)));
+      vx = ease(vx, move * pace, 11, dt); // speed up and slow down gently
+      const next = x + vx * dt;
+      const front = next + Math.sign(vx) * 15;
+      if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
+      else x = next;
+
+      // Up and down.
+      const floor = floorAt(x);
+      if (grounded && floor >= y - STEP_UP) {
+        y = floor; // follow slopes and small steps
+      } else {
+        grounded = false;
+        vy -= GRAVITY * dt;
+        y += vy * dt;
+        if (vy <= 0 && y <= floor && floor > PIT) {
+          y = floor;
+          vy = 0;
+          grounded = true;
+          land = 1; // bend the knees to absorb the landing
+        }
+      }
+      land = ease(land, 0, 9, dt);
+      // Remember the last spot well clear of a trench. Falling returns him there.
+      if (grounded && surface(x - 36) > PIT && surface(x + 36) > PIT && !barrierAt(x, y, tall(0))) safe = { x, y };
+      if (y < -180) {
+        ({ x, y } = safe);
+        drawY = y;
+        feet = { right: y, left: y };
+        vx = vy = 0;
+        grounded = true;
+        blink = 1.2;
+        camera = null; // jump the view back with him
+      }
+      blink = Math.max(0, blink - dt);
+
+      // Step exactly as far as the body travels, so the feet never skate.
+      const stride = mix(GAIT.walk.stride, GAIT.crouch.stride, crouch);
+      const stance = mix(GAIT.walk.stance, GAIT.crouch.stance, crouch);
+      if (grounded) cycle = (cycle + (Math.abs(vx) * dt) / ((stride / stance) * SCALE)) % 1;
+
+      walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
+      const dip = Math.max(crouching ? 1 : 0, windup ? 0.55 : 0, land * 0.6);
+      crouch = ease(crouch, dip, windup ? 30 : 13, dt);
+      air = ease(air, grounded ? 0 : 1, 12, dt);
+      time += dt;
+
+      // Feet and body glide between heights instead of snapping to them.
+      if (grounded) {
+        const target = footing({ x, y, dir, walk, crouch, cycle });
+        const follow = (from, to) => ease(from, to, to > from ? 24 : 14, dt); // lift fast, set down softly
+        feet = { right: follow(feet.right, target.right), left: follow(feet.left, target.left) };
+        // The body rests on the lower foot and rises a little towards the higher one.
+        const low = Math.min(feet.right, feet.left);
+        const high = Math.max(feet.right, feet.left);
+        const share = mix(0.25, 0.05, Math.min(1, Math.abs(slopeAt(x)) * 2.5));
+        drawY = ease(drawY, low + (high - low) * share, 12, dt);
+      } else {
+        drawY = y;
+        feet = { right: y, left: y };
+      }
+
+      slope = ease(slope, grounded ? slopeAt(x) * facing : 0, 10, dt);
+      lift = ease(lift, Math.max(0, drawY - 50) * 0.85, 5, dt); // rise with him up a mountain
+
+      // Change clothes when he walks into a new environment.
+      const here = biomeAt(x).name;
+      if (here !== outfit) [outfit, changedAt] = [here, time];
+      wind = ease(wind, Math.min(1, Math.abs(vx) / 130), 3, dt); // lifts his scarf
+
+      // The camera follows, showing a little more of what lies ahead.
+      const target = x - sceneWidth * (0.5 - 0.08 * facing);
+      camera = camera === null ? x - sceneWidth / 2 : ease(camera, target, 4, dt);
+
+      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, safe, blink, feet, slope, lift, outfit, changedAt, pace: wind };
+      setMan(state);
+      frame = requestAnimationFrame(tick);
+    };
+
+    world.seed = 1 + Math.floor(Math.random() * 9973); // a new world on every visit
+    resize();
+    window.addEventListener("resize", resize);
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    frame = requestAnimationFrame(tick);
+
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+    };
+  }, []);
+
+  // Each foot rests on the ground beneath it.
+  const forward = Math.sign(man.facing || 1);
+  const { pose, height } = makePose(man, {
+    right: (man.feet.right - man.drawY) / SCALE,
+    left: (man.feet.left - man.drawY) / SCALE,
+  });
+
+  const camera = man.camera ?? man.x - width / 2;
+  const x = man.x - camera; // where the man is on screen
+  const pelvisY = GROUND + man.lift - man.drawY - (height + 6) * SCALE;
+  const biome = biomeAt(man.x);
+  const worn = dress(man.outfit ?? biome.name, {
+    pose,
+    time: man.time,
+    wind: man.pace,
+    pop: Math.min(1, (man.time - man.changedAt) / 0.6),
+  });
+  const turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
+  const visible = Math.floor(man.blink * 10) % 2 === 0; // flashes after a fall
+
+  // Inside a trench, its walls hide whatever would stick out past them.
+  const here = feature(Math.floor(man.x / SECTION));
+  const hole = here?.gaps.find((g) => man.x >= here.centre + g.from && man.x <= here.centre + g.to);
+  const rim = hole ? terrain(here.centre + hole.to + 1) : null;
+  const inTrench = rim !== null && man.y < rim;
+
+  return (
+    <>
+    <div className="hud left">{biome.name}</div>
+    <div className="hud right">
+      <span>{Math.floor(man.time)} s</span>
+      <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
+    </div>
+    {paused && <div className="paused">PAUSED</div>}
+    <svg viewBox={`0 0 ${width} 600`} preserveAspectRatio="xMidYMax slice">
+      <Background width={width} camera={camera} lift={man.lift} time={man.time} />
+      {inTrench && (
+        <clipPath id="trench">
+          <rect x="0" y="-200" width={width} height={GROUND + man.lift - rim + 200} />
+          <rect x={here.centre + hole.from - camera} y="0" width={hole.to - hole.from} height="900" />
+        </clipPath>
+      )}
+      <g clipPath={inTrench ? "url(#trench)" : undefined}>
+      <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE})`} opacity={visible ? 1 : 0.25}>
+        <StickMan pose={pose} worn={worn} />
+      </g>
+      </g>
+      <Weather kind={biome.weather} width={width} time={man.time} camera={camera} />
+    </svg>
+    </>
+  );
+}
