@@ -16,6 +16,8 @@ import { spartanPose, STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
 import Spartan from "./spartan/Spartan";
 import { DroppedItems, Stones } from "./spartan/Items";
+import { SWORD } from "./spartan/combos";
+import Impact from "./spartan/Impact";
 import { ceiling, feature, PIT, SECTION, surface, terrain } from "./level";
 import { footPositions, GAIT, makePose, mix } from "./pose";
 
@@ -127,6 +129,14 @@ export default function Game({ mod, onMenu }) {
       }
       const trip = spartan ? warrior.trip : null;
       let move = keys.has("ArrowRight") - keys.has("ArrowLeft");
+      // Some sword moves carry his body with them.
+      const stroke = spartan && warrior.action?.name === "sword" ? warrior.action.move : null;
+      const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
+      let boost = 0; // a speed that overrides his own
+      if (stroke === "lunge" && phase > 0.2 && phase < 0.6 && surface(x + dir * 40) >= y - STEP_UP) [move, boost] = [dir, 430];
+      if (stroke === "fury") [move, boost] = [grounded ? 0 : dir, 70];
+      if (stroke === "dive" && phase > 0.3 && !grounded) vy = Math.min(vy, -640);
+      if (spartan && warrior.leap && grounded && !barrierAt(x, y, 280)) [vy, grounded] = [warrior.leap, false];
       // A stumble slows him; a fall leaves only the slide of a runner.
       if (trip) move = trip.kind === "stumble" ? move * 0.35 : trip.running && trip.t < 0.25 ? dir * 0.5 : 0;
       // He only sits when you sit him. If you let go while he is under a barrier, there is
@@ -134,10 +144,10 @@ export default function Game({ mod, onMenu }) {
       const noRoom = crouch > 0.5 && ceiling(x) < y + tall(0);
       const crouching = grounded && (keys.has("ArrowDown") || noRoom);
 
-      if (move && !trip) dir = move;
+      if (move && !trip && !stroke) dir = move;
       facing = ease(facing, dir, 30, dt); // a quick turn
 
-      if (grounded && !windup && !trip && keys.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (grounded && !windup && !trip && stroke !== "fury" && keys.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
       if (windup) {
         windup -= dt;
         if (windup <= 0) {
@@ -156,7 +166,7 @@ export default function Game({ mod, onMenu }) {
       const speed = mix(mix(GAIT.walk.speed, GAIT.crouch.speed, crouch), RUN_SPEED, run) * (spartan ? 1 - 0.35 * warrior.block * (1 - crouch) : 1); // slower walking behind a raised shield
       const climb = grounded ? slopeAt(x) * move : 0; // slower uphill, quicker downhill
       const pace = speed * (1 - Math.max(-0.2, Math.min(0.35, climb * 0.4)));
-      vx = ease(vx, move * pace, 11, dt); // speed up and slow down gently
+      vx = ease(vx, move * (boost || pace), boost ? 18 : 11, dt); // speed up and slow down gently
       const next = x + vx * dt;
       const front = next + Math.sign(vx) * 15;
       if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
@@ -198,7 +208,7 @@ export default function Game({ mod, onMenu }) {
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
       const down = trip?.kind === "fall" && trip.t < 1.15; // on the ground after a fall
-      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, windup ? 0.55 : 0, land * 0.6);
+      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, stroke === "fury" && warrior.action.struck && phase < 0.82 ? 0.9 : 0, windup ? 0.55 : 0, land * 0.6);
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
       time += dt;
@@ -285,7 +295,13 @@ export default function Game({ mod, onMenu }) {
     pop: Math.min(1, (man.time - man.changedAt) / 0.6),
     crouch: man.crouch,
   });
-  const turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
+  let turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
+  // A spinning slash turns him right round.
+  const spin = gear?.spin ?? 1;
+  if (spin !== 1) turn *= (spin < 0 ? -1 : 1) * Math.max(0.55, Math.abs(spin));
+  // The ground shakes under a slam.
+  const impact = spartan ? man.warrior.impact : null;
+  const shake = impact?.big && impact.t < 0.45 ? (1 - impact.t / 0.45) * 9 : 0;
   const visible = Math.floor(man.blink * 10) % 2 === 0; // flashes after a fall
 
   // Inside a trench, its walls hide whatever would stick out past them.
@@ -305,7 +321,7 @@ export default function Game({ mod, onMenu }) {
     {spartan && <PowerGauge warrior={man.warrior} />}
     {actions && <Pad keys={keys} warrior={spartan} />}
     {paused && <div className="paused">PAUSED</div>}
-    <svg className="scene" viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
+    <svg className="scene" style={shake ? { transform: `translate(${Math.sin(impact.t * 95) * shake}px, ${Math.cos(impact.t * 80) * shake}px) scale(1.04)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
       <Background width={view.width} top={view.top} camera={camera} lift={man.lift} time={man.time} />
       {inTrench && (
         <clipPath id="trench">
@@ -316,7 +332,7 @@ export default function Game({ mod, onMenu }) {
       <g clipPath={inTrench ? "url(#trench)" : undefined}>
       <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE})`} opacity={visible ? 1 : 0.25}>
         {spartan ? (
-          <Spartan pose={pose} gear={gear} time={man.time} wind={man.pace * (0.45 + 0.55 * man.run)} facingLeft={man.facing < 0} />
+          <Spartan pose={pose} gear={gear} time={man.time} wind={spin === 1 ? man.pace * (0.45 + 0.55 * man.run) : 1} facingLeft={turn < 0} />
         ) : (
           <StickMan pose={pose} worn={worn} look={look} />
         )}
@@ -324,6 +340,7 @@ export default function Game({ mod, onMenu }) {
       </g>
       {spartan && <Stones camera={camera} width={view.width} ground={GROUND + man.lift} />}
       {spartan && <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={GROUND + man.lift} time={man.time} />}
+      {impact && <Impact impact={impact} camera={camera} ground={GROUND + man.lift} />}
       {spartan && <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={GROUND + man.lift} />}
       <Weather kind={biome.weather} width={view.width} top={view.top} time={man.time} camera={camera} />
     </svg>

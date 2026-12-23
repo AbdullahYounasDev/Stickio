@@ -1,6 +1,7 @@
 // How the Spartan carries himself. The legs come from the shared gait (pose.js);
-// here the arms take up sword and shield, strike, block and throw.
+// here the arms take up sword and shield, strike, block, throw and boast.
 // Angles are in the world: 0 hangs down, negative reaches forwards, -180 is straight up.
+import { FURY_NEEDS, SWORD, TAUNT } from "./combos";
 import { hasItem } from "./controller";
 import { EQUIPMENT } from "./equipment";
 import { SWORD_LENGTH } from "./equipment/Sword";
@@ -11,14 +12,9 @@ export const STANCE = 13; // his feet stand this much wider apart than a plain s
 const mix = (a, b, t) => a + (b - a) * t;
 const smooth = (t) => t * t * (3 - 2 * t);
 const rad = (d) => (d * Math.PI) / 180;
+// 0 → 1 as t goes from a to b, gently.
+const ramp = (t, a, b) => smooth(Math.min(1, Math.max(0, (t - a) / (b - a))));
 
-// Values at moments (0..1) of an action: [time, shoulder, elbow, weapon angle]
-const STRIKES = [
-  // an overhead cut: lift high, hold a beat, then bring it down and through
-  [[0.24, -184, -68, -58], [0.34, -192, -62, -68], [0.5, -98, -8, 92], [0.64, -40, -8, 140], [0.8, -30, -32, 134]],
-  // a thrust: draw back to the hip, then drive the point straight out
-  [[0.3, 30, -124, 88], [0.48, -86, -4, 91], [0.68, -84, -6, 92]],
-];
 const THROW = [[0.2, -196, -92, 40], [0.42, -238, -34, 82], [0.56, -124, -8, 92], [0.74, -48, -20, 120]];
 
 function along(keys, t, rest) {
@@ -41,10 +37,20 @@ function bladeAt([shoulder, elbow, angle], spine, reach) {
   };
 }
 
+// How far each move tips his body forwards (+) or back (-).
+const LEAN = {
+  cut: (t) => 11 * Math.max(0, Math.sin(Math.PI * (t - 0.3) * 1.6)),
+  thrust: (t) => 11 * Math.max(0, Math.sin(Math.PI * (t - 0.3) * 1.6)),
+  spin: () => 4,
+  lunge: (t) => 30 * ramp(t, 0.15, 0.4) * (1 - ramp(t, 0.75, 1)),
+  dive: (t) => 34 * ramp(t, 0.2, 0.5) * (1 - ramp(t, 0.8, 1)),
+  fury: (t) => -16 * ramp(t, 0.1, 0.3) * (1 - ramp(t, 0.46, 0.6)) + 42 * ramp(t, 0.46, 0.6) * (1 - ramp(t, 0.82, 1)),
+};
+
 // man: the game's state. Returns the finished pose and what his hands are doing.
 export function spartanPose(base, man) {
   const { walk, crouch, air, cycle, time } = man;
-  const { run, action, javelins, block, trip, glow } = man.warrior;
+  const { run, action, javelins, block, trip, glow, fury = 0 } = man.warrior;
   const has = (kind) => hasItem(man.warrior, kind);
   const breath = Math.sin(time * 2.2) * (1 - walk);
   const swing = Math.cos(cycle * Math.PI * 2);
@@ -66,29 +72,55 @@ export function spartanPose(base, man) {
   if (!has("shield")) shield = [mix(12, 40 * -swing - 4, walk), mix(-18, -46, run)];
 
   let spine = base.spine;
+  let tilt = 0; // head thrown back in a war cry
   let weapon = "sword";
   let trail = null;
-  if (action) {
-    const t = Math.min(1, action.t / EQUIPMENT[action.name].time);
-    if (action.name === "sword") {
-      const keys = STRIKES[action.kind];
-      const rest = sword;
-      const lean = (at) => base.spine + 11 * Math.max(0, Math.sin(Math.PI * (at - 0.3) * 1.6)); // he lunges into it
-      sword = along(keys, t, rest);
-      spine = lean(t);
-      shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
-      if (t > 0.34 && t < 0.8) {
-        const past = Array.from({ length: 7 }, (_, n) => Math.max(0.3, t - 0.16 * (1 - n / 6)));
-        const points = (reach) => past.map((at) => bladeAt(along(keys, at, rest), lean(at), reach));
-        trail = { tips: points(SWORD_LENGTH), middles: points(action.kind ? SWORD_LENGTH - 14 : 42), strength: Math.min(1, (0.8 - t) / 0.2) };
+  let spin = 1; // -1 while his back is turned in a spinning slash
+
+  if (action?.name === "sword") {
+    const move = SWORD[action.move];
+    const t = Math.min(1, action.t / move.time);
+    const rest = sword;
+    const lean = (at) => base.spine + LEAN[action.move](at);
+    sword = along(move.keys, t, rest);
+    spine = lean(t);
+
+    if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
+    else if (action.move === "fury") {
+      const up = ramp(t, 0.08, 0.3) * (1 - ramp(t, 0.82, 1));
+      shield = [mix(shield[0], -104, up), mix(shield[1], -14, up)];
+    } else shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
+
+    if (t > move.at - 0.04 && t < 0.86) {
+      const past = Array.from({ length: 7 }, (_, n) => Math.max(move.at - 0.08, t - 0.16 * (1 - n / 6)));
+      const points = (reach) => past.map((at) => bladeAt(along(move.keys, at, rest), lean(at), reach));
+      const straight = action.move === "thrust" || action.move === "lunge";
+      trail = { tips: points(SWORD_LENGTH), middles: points(straight ? SWORD_LENGTH - 14 : 42), strength: Math.min(1, (0.86 - t) / 0.2) };
+      // a spinning blade leaves a wide band level with his shoulders
+      if (action.move === "spin") {
+        const tip = bladeAt(sword, spine, SWORD_LENGTH);
+        const band = (dy) => Array.from({ length: 7 }, (_, n) => ({ x: -tip.x + (tip.x * 2 * n) / 6, y: tip.y + dy * Math.sin((Math.PI * n) / 6) }));
+        trail = { tips: band(16), middles: band(-6), strength: 0.9 };
       }
-    } else {
-      // Sheathe, draw a javelin over the shoulder, throw, and take up the sword again.
-      sword = along(THROW, t, sword);
-      const push = Math.sin(Math.PI * t) * (1 - block);
-      shield = [mix(shield[0], -84, push), mix(shield[1], -28, push)];
-      weapon = t < 0.18 ? "none" : t < EQUIPMENT.javelin.release ? "javelin" : t < 0.8 ? "none" : "sword";
     }
+  } else if (action?.name === "javelin") {
+    // Sheathe, draw a javelin over the shoulder, throw, and take up the sword again.
+    const t = Math.min(1, action.t / EQUIPMENT.javelin.time);
+    sword = along(THROW, t, sword);
+    const push = Math.sin(Math.PI * t) * (1 - block);
+    shield = [mix(shield[0], -84, push), mix(shield[1], -28, push)];
+    weapon = t < 0.18 ? "none" : t < EQUIPMENT.javelin.release ? "javelin" : t < 0.8 ? "none" : "sword";
+  } else if (action?.name === "taunt") {
+    // Beats his sword on his shield three times, then raises it and roars.
+    const t = Math.min(1, action.t / TAUNT.time);
+    const beat = Math.max(...TAUNT.taps.map((at) => Math.max(0, 1 - Math.abs(t - at) / 0.06)));
+    const ready = ramp(t, 0, 0.07) * (1 - ramp(t, 0.46, 0.56));
+    const cry = ramp(t, 0.46, 0.58) * (1 - ramp(t, 0.86, 1));
+    const hold = [mix(-6, -40, beat), mix(-104, -74, beat), mix(16, 58, beat)];
+    sword = sword.map((v, n) => mix(mix(v, hold[n], ready), [-188, -8, -8][n], cry));
+    shield = [mix(mix(shield[0], -52, ready), -74, cry), mix(mix(shield[1], -62, ready), -30, cry)];
+    spine -= 9 * cry;
+    tilt = -18 * cry;
   }
 
   if (trip) {
@@ -112,12 +144,12 @@ export function spartanPose(base, man) {
   const pose = {
     ...base,
     spine,
-    head: base.head - (spine - base.spine) * 0.4, // keeps his eyes up as he pitches over
+    head: base.head - (spine - base.spine) * 0.4 + tilt, // keeps his eyes up as he pitches over
     rightShoulder: sword[0] - spine, rightElbow: sword[1],
     leftShoulder: shield[0] - spine, leftElbow: shield[1],
   };
-  // While a javelin is in his hand it is no longer in the case.
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };
-  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
+  // While a javelin is in his hand it is no longer in the case.
+  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

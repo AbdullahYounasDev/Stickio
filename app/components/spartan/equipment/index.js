@@ -1,6 +1,6 @@
 // Everything the Spartan carries. New equipment goes here; the numbers are for combat later.
 export const EQUIPMENT = {
-  sword: { name: "Xiphos", slot: "swordHand", time: 0.46, damage: 30, reach: 92 },
+  sword: { name: "Xiphos", slot: "swordHand", damage: 30, reach: 92 }, // its moves are in ../combos.js
   shield: { name: "Aspis", slot: "shieldArm", block: 0.8 },
   helmet: { name: "Helm", slot: "head", armour: 0.3 },
   javelin: { name: "Javelin", slot: "back", time: 0.82, release: 0.56, damage: 45, carry: 3, refill: 3.5, speed: 620, loft: 150, weight: 620 },

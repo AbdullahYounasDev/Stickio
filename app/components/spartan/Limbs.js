@@ -82,9 +82,15 @@ function Arm({ color, ...props }) {
 }
 
 // angle: where the weapon points in the world, in degrees from straight up, towards the front.
-export function SwordArm({ pose, color, weapon, angle }) {
+export function SwordArm({ pose, color, weapon, angle, ready, time = 0 }) {
   const held =
-    weapon === "sword" ? <g transform={`rotate(${angle})`}><Sword /></g>
+    weapon === "sword" ? (
+      <g transform={`rotate(${angle})`}>
+        {/* the blade burns gold when Spartan Fury is ready */}
+        {ready && <path d="M-6 -14 C-6 -30 -14 -46 -11 -64 Q-8 -78 0 -93 Q8 -78 11 -64 C14 -46 6 -30 6 -14 Z" fill="#ffd35a" stroke="#ffd35a" strokeWidth={15 + Math.sin(time * 12) * 5} opacity="0.75" strokeLinejoin="round" />}
+        <Sword />
+      </g>
+    )
     : weapon === "javelin" ? <g transform={`rotate(${angle - 90})`}><Javelin /></g>
     : null;
   return <Arm side="right" pose={pose} color={color} held={held} />;

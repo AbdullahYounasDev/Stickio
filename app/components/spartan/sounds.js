@@ -1,8 +1,6 @@
 // Which sounds the Spartan makes between one frame of the game and the next.
+import { SWORD, TAUNT } from "./combos";
 import { EQUIPMENT } from "./equipment";
-
-// The moment in each sword stroke when the blade cuts the air: the cut, then the thrust.
-const STRIKE_AT = [0.36, 0.32];
 
 export function spartanSounds(before, after) {
   const sounds = [];
@@ -16,15 +14,24 @@ export function spartanSounds(before, after) {
   if (!before.grounded && after.grounded && before.vy < -120) sounds.push("land");
 
   if (is.action) {
-    const { name, kind } = is.action;
-    const time = EQUIPMENT[name].time;
+    const { name, move } = is.action;
+    const time = name === "sword" ? SWORD[move].time : name === "taunt" ? TAUNT.time : EQUIPMENT.javelin.time;
+    const same = was.action?.name === name && was.action.t < is.action.t;
     const now = is.action.t / time;
-    const then = was.action?.name === name && was.action.t < is.action.t ? was.action.t / time : -1;
+    const then = same ? was.action.t / time : -1;
     const passed = (moment) => then < moment && now >= moment;
-    if (name === "sword" && passed(STRIKE_AT[kind])) sounds.push(kind ? "thrust" : "swing");
-    if (name === "javelin" && passed(0.12)) sounds.push("draw");
-    if (name === "javelin" && passed(EQUIPMENT.javelin.release)) sounds.push("throw");
+    if (name === "sword") {
+      if (move === "fury" && passed(0)) sounds.push("warcry");
+      if (passed(SWORD[move].at)) sounds.push(SWORD[move].sound);
+    } else if (name === "javelin") {
+      if (passed(0.12)) sounds.push("draw");
+      if (passed(EQUIPMENT.javelin.release)) sounds.push("throw");
+    } else {
+      if (TAUNT.taps.some(passed)) sounds.push(after.warrior.dropped.some((d) => d.kind === "shield") ? "swordDrop" : "tap");
+      if (passed(TAUNT.cry)) sounds.push("warcry");
+    }
   }
+  if (is.impact && is.impact.t === 0) sounds.push(is.impact.big ? "slam" : "land");
 
   if (is.flying.some((j) => j.stuck && was.flying.some((o) => o.id === j.id && !o.stuck))) sounds.push("hit");
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");

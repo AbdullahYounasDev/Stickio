@@ -1,6 +1,7 @@
 // The Spartan's own rules, run every frame: power and running, striking, throwing,
 // javelins in flight, tripping, and losing and regaining his equipment.
 import { ceiling, PIT, surface } from "../level";
+import { CHAIN_WINDOW, chooseStrike, IMPACT_LASTS, FURY_LEAP, FURY_NEEDS, SWORD, TAUNT } from "./combos";
 import { drop, updateDrops } from "./drops";
 import { EQUIPMENT } from "./equipment";
 import { stoneHit, tripOver, TRIPS } from "./trips";
@@ -8,7 +9,7 @@ import { stoneHit, tripOver, TRIPS } from "./trips";
 export const RUN_SPEED = 330;
 
 export const WARRIOR = {
-  power: 0, run: 0, action: null, block: 0, combo: 0, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
+  power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
   trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null,
 };
 
@@ -18,7 +19,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 
 // keys: what is held. Returns the warrior a moment later.
 export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounded }) {
-  let { power, action, block, combo, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX } = warrior;
+  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX } = warrior;
   const spear = EQUIPMENT.javelin;
   const dir = facing < 0 ? -1 : 1;
   const has = (kind) => !dropped.some((d) => d.kind === kind);
@@ -41,6 +42,19 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   }
   lastX = x;
 
+  // A fresh press of the sword is remembered until he can act on it.
+  const pressed = keys.has("Strike") && !down;
+  down = keys.has("Strike");
+  if (pressed) queued = true;
+  let leap = 0;
+  impact = impact && impact.t < IMPACT_LASTS ? { ...impact, t: impact.t + dt } : null;
+
+  // Left alone for a while he beats his shield and roars. Any key ends it.
+  const still = !keys.size && grounded && !trip && (!action || action.name === "taunt");
+  idle = still ? idle + dt : 0;
+  if (action?.name === "taunt" && !still) action = null;
+  else if (!action && idle > TAUNT.after && has("sword")) [action, idle] = [{ name: "taunt", t: 0 }, -TAUNT.time];
+
   // Lost things fly, lie, and come back to him.
   const found = updateDrops(dropped, dt, { x, y, grounded, busy: Boolean(trip) });
   dropped = found.left;
@@ -59,16 +73,33 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   const run = smooth(Math.min(1, Math.max(0, (power - 0.3) / 0.45))) * (1 - crouch) * (1 - 0.85 * block);
 
   if (!action) {
-    if (trip) action = null;
-    else if (keys.has("Strike") && has("sword")) [action, combo] = [{ name: "sword", t: 0, kind: combo % 2 }, combo + 1]; // cut, then thrust
-    else if (keys.has("Throw") && has("case") && javelins > 0) action = { name: "javelin", t: 0 };
+    since += dt;
+    if (since > CHAIN_WINDOW) {
+      chain = 0;
+      if (fury < FURY_NEEDS) fury = 0; // too slow: the count starts again
+    }
+    if (trip) queued = false;
+    else if ((queued || down) && has("sword")) {
+      const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain });
+      action = { name: "sword", move, t: 0, struck: false };
+      queued = false;
+      [chain, since] = [move === "cut" || move === "thrust" || move === "spin" ? chain + 1 : 0, 0];
+      fury = move === "fury" ? 0 : Math.min(FURY_NEEDS, fury + 1);
+    } else if (keys.has("Throw") && has("case") && javelins > 0) action = { name: "javelin", t: 0 };
   } else {
-    const before = action.t / EQUIPMENT[action.name].time;
+    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : spear.time;
+    const before = action.t / time;
     action = { ...action, t: action.t + dt };
-    const after = action.t / EQUIPMENT[action.name].time;
+    const after = action.t / time;
     if (action.name === "javelin" && before < spear.release && after >= spear.release) {
       javelins -= 1;
       flying = [...flying.slice(-7), { id: performance.now(), x: x + dir * 34, y: y + 150, vx: dir * (spear.speed + warrior.run * 220), vy: spear.loft, stuck: 0 }];
+    }
+    if (action.move === "fury" && before < 0.08 && after >= 0.08) leap = FURY_LEAP;
+    // The blow lands when he does: a slam for Spartan Fury, a smaller one from a dive.
+    if ((action.move === "fury" || action.move === "dive") && !action.struck && grounded && after >= (action.move === "fury" ? 0.45 : 0.3)) {
+      action = { ...action, struck: true };
+      impact = { x: x + dir * 62, y, t: 0, big: action.move === "fury" };
     }
     if (after >= 1) action = null;
   }
@@ -98,5 +129,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { power, run, action, block, combo, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX };
+  return { power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX };
 }

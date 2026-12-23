@@ -1,4 +1,5 @@
 // What the Spartan adds to the screen beyond himself: thrown javelins and his gauges.
+import { FURY_NEEDS } from "./combos";
 import Javelin from "./equipment/Javelin";
 import { EQUIPMENT, LOOSE } from "./equipment";
 
@@ -23,6 +24,10 @@ export function PowerGauge({ warrior }) {
       <span>{warrior.run > 0.5 ? "RUN" : "WALK"}</span>
       <span aria-label={`${warrior.javelins} javelins`}>
         {Array.from({ length: EQUIPMENT.javelin.carry }, (_, n) => <b key={n} className={n < warrior.javelins ? "full" : ""} />)}
+      </span>
+      <span className={warrior.fury >= FURY_NEEDS ? "fury ready" : "fury"} aria-label={`Fury ${warrior.fury} of ${FURY_NEEDS}`}>
+        {Array.from({ length: FURY_NEEDS }, (_, n) => <s key={n} className={n < warrior.fury ? "full" : ""} />)}
+        {warrior.fury >= FURY_NEEDS && " FURY!"}
       </span>
       {warrior.dropped.length > 0 && <em>Lost: {warrior.dropped.map((d) => LOOSE[d.kind].name).join(", ")}</em>}
     </div>

@@ -87,6 +87,21 @@ export const SOUNDS = {
   swordDrop: () => { ring(2100, 0.05, 0.35); air({ length: 0.04, from: 5000, to: 3000, level: 0.08 }); },
   caseDrop: () => { [0, 0.05, 0.11].forEach((at, n) => tone({ at, length: 0.07, from: 420 + n * 90, to: 250, level: 0.16, type: "triangle" })); air({ length: 0.12, from: 1500, to: 600, level: 0.12 }); },
   regain: () => { ring(880, 0.05, 0.35); ring(1320, 0.035, 0.4, 0.09); },
+  spin: () => { air({ length: 0.3, from: 600, to: 3400, level: 0.5, q: 2.5, attack: 0.1 }); air({ at: 0.22, length: 0.3, from: 3400, to: 700, level: 0.45, q: 2.5, attack: 0.06 }); ring(2500, 0.02, 0.35, 0.1); grunt(155, 0.08); },
+  lunge: () => { grunt(140, 0.13); air({ length: 0.34, from: 800, to: 4500, level: 0.55, q: 2.2, attack: 0.08 }); ring(2900, 0.025, 0.25, 0.1); },
+  tap: () => { ring(430, 0.14, 0.3); ring(2200, 0.03, 0.15); air({ length: 0.05, from: 3000, to: 1400, level: 0.2 }); },
+  // a long "HA-OOH" from several voices a little apart
+  warcry: () => {
+    [112, 147, 168, 224].forEach((pitch, n) => tone({ at: n * 0.015, length: 0.75, from: pitch * 1.12, to: pitch * 0.82, level: 0.075, type: "sawtooth" }));
+    air({ length: 0.3, from: 1100, to: 800, level: 0.25, q: 5, attack: 0.04 });
+    air({ at: 0.22, length: 0.55, from: 650, to: 420, level: 0.28, q: 5, attack: 0.08 });
+  },
+  slam: () => {
+    tone({ length: 0.8, from: 110, to: 28, level: 0.7 });
+    air({ length: 0.5, from: 1800, to: 120, level: 0.6, type: "lowpass" });
+    ring(700, 0.08, 0.6);
+    [0.12, 0.2, 0.31, 0.45].forEach((at) => air({ at, length: 0.1, from: 2200, to: 500, level: 0.16 })); // falling grit
+  },
   shield: () => { ring(520, 0.13, 0.5); air({ length: 0.07, from: 3000, to: 1200, level: 0.18 }); tone({ length: 0.12, from: 140, to: 80, level: 0.2 }); },
 };
 

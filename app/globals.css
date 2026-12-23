@@ -379,3 +379,25 @@ main {
   width: 24px;
   text-align: right;
 }
+
+.gauge s {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 4px;
+  text-decoration: none;
+  background: rgba(255, 255, 255, 0.22);
+  transform: rotate(45deg);
+}
+
+.gauge s.full {
+  background: #ff7a3c;
+}
+
+.gauge .fury.ready {
+  color: #ffd35a;
+}
+
+.gauge .fury.ready s {
+  background: #ffd35a;
+}
