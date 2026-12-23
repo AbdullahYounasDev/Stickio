@@ -6,7 +6,7 @@ import { drop } from "../spartan/drops";
 import { behead, headComesOff, maybeSever } from "./dismember";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
-import { DAMAGE, ENEMIES, HEADSHOT, HEAL_ON_KILL, HEALTH, HEAVY } from "./types";
+import { DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY } from "./types";
 
 export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [] };
 
@@ -70,7 +70,7 @@ function swordBlows(war, warrior, x, y, dir) {
     high = 155;
   } else if (move === "dive" || move === "fury") {
     if (!struck) return;
-    [low, high] = move === "fury" ? [-230, 230] : [-60, 148];
+    [low, high] = move === "fury" ? [-320, 320] : [-60, 148]; // Fury reaches as far as its fire
   } else {
     if (at < SWORD[move].at || at > SWORD[move].at + 0.3) return;
     if (move === "spin") [low, high] = [-130, 148];
@@ -82,7 +82,8 @@ function swordBlows(war, warrior, x, y, dir) {
   });
   if (!reached.length) return;
   const power = move === "fury" ? 1 : BUILD_UP[warrior.fury] ?? 1;
-  reached.forEach((f) => wound(war, f, Math.round(DAMAGE[move] * power), x, move));
+  // Spartan Fury finishes the kinds marked for it, however strong they have grown.
+  reached.forEach((f) => wound(war, f, move === "fury" && ENEMIES[f.kind].furyKills ? Math.max(DAMAGE.fury, f.health) : Math.round(DAMAGE[move] * power), x, move));
   warrior.action = { ...action, hits: [...hits, ...reached.map((f) => f.id)] };
 }
 
@@ -223,7 +224,12 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
       foe.counted = true;
       war.kills += 1;
       war.heat += heatFromKill;
-      if (!warrior.dead) warrior.health = Math.min(HEALTH, warrior.health + HEAL_ON_KILL);
+      if (!warrior.dead && warrior.health < HEALTH) {
+        const share = warrior.health < HEALTH * HEAL.hurtBelow ? HEAL.hurtShare : HEAL.share;
+        const gain = Math.min(HEALTH - warrior.health, Math.round(HEALTH * share));
+        warrior.health += gain;
+        mark(war, x, y + 215, `+${gain} HEALTH`, "#8fe85a");
+      }
     }
   }
   war.foes = war.foes.filter((f) => !(f.state === "dead" && f.t > CORPSE_LASTS) && Math.abs(f.x - x) < 2400);

@@ -127,6 +127,12 @@ export function direct(fx, before, after, dt) {
     if (step.power > 1.2 || foe.health <= 0) fx.freeze = Math.max(fx.freeze, 0.05);
   }
 
+  // Life returning to him as an enemy falls.
+  if (is.health > was.health && !was.dead) {
+    for (let i = 0; i < amount(fx, 26); i++) mote(fx, { x: x + between(-34, 34), y: y + between(0, 110), vy: between(70, 190), life: between(0.45, 0.85), size: between(3, 6), color: "#7de04a" });
+    ring(fx, x, y + 6, { radius: 62, color: "#8fe85a", flat: 0.25, width: 7 });
+  }
+
   // His shield.
   if (is.blocked > was.blocked) {
     burst(fx, x + dir * 46, y + 108, { count: 22, color: "#ffd35a", speed: 380, angle: dir > 0 ? 0 : Math.PI, fan: 2.4 });

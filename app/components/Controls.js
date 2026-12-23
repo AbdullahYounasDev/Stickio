@@ -200,6 +200,15 @@ const NAMES = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Jump", ArrowDo
 // Holding a button is the same as holding that arrow key. Several can be held at once.
 function Key({ code, keys }) {
   const [held, setHeld] = useState(false);
+  const button = useRef(null);
+  // Holding a finger down makes many phones buzz (their long-press). Claiming the touch
+  // stops that. It has to be added by hand: React's touch listeners cannot cancel.
+  useEffect(() => {
+    const element = button.current;
+    const claim = (e) => e.preventDefault();
+    element.addEventListener("touchstart", claim, { passive: false });
+    return () => element.removeEventListener("touchstart", claim);
+  }, []);
   const press = (e) => {
     e.preventDefault();
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -214,7 +223,7 @@ function Key({ code, keys }) {
 
   return (
     <button
-      className={held ? "key held" : "key"} aria-label={NAMES[code]}
+      ref={button} className={held ? "key held" : "key"} aria-label={NAMES[code]}
       onPointerDown={press} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
     >

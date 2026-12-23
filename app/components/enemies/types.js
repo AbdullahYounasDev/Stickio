@@ -2,6 +2,7 @@
 // These are the level 1 values; difficulty.js raises them as the battle goes on.
 export const ENEMIES = {
   swordsman: {
+    furyKills: true, // Spartan Fury finishes him outright; stronger kinds to come only take its damage
     name: "Swordsman", health: 100, speed: 150,
     damage: 9, // to his health
     shieldDamage: 11, // to his shield when he blocks
@@ -12,7 +13,8 @@ export const ENEMIES = {
 
 export const HEALTH = 100;
 export const SHIELD = 100;
-export const HEAL_ON_KILL = 10;
+// Beating an enemy gives health back, a share of the whole: more when he is badly off.
+export const HEAL = { share: 0.08, hurtShare: 0.1, hurtBelow: 0.5 };
 export const NEW_SHIELD_AFTER = 20; // seconds after it breaks
 
 // What each of his attacks takes from an enemy.
