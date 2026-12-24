@@ -3,7 +3,7 @@ export default function manifest() {
   return {
     name: "Stickio",
     short_name: "Stickio",
-    description: "A stick man in an old-war world",
+    description: "A Spartan stick man at war",
     start_url: "/",
     display: "fullscreen",
     orientation: "landscape",

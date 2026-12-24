@@ -1,6 +1,6 @@
 // The world's randomness. A new seed is picked on every visit, and the same seed
 // always builds the same world, so walking back shows what you already passed.
-export const world = { seed: 1, mod: "OVERALL" };
+export const world = { seed: 1 };
 
 export const noise = (i) => {
   const v = Math.sin(i * 127.1 + world.seed * 13.73) * 43758.5453;

@@ -1,16 +1,7 @@
-// The background music, made live by the browser. Each age has its own song (songs.js).
-// The Overall journey has its own war march with a horn, which changes key with the age. It is composed here, so there is no recording and nobody else's copyright.
-import { PLAYLISTS, SONGS } from "./songs";
+// The background music, made live by the browser from the notes in songs.js. It is composed
+// here, so there is no recording and nobody else's copyright.
+import { PLAYLIST, SONGS } from "./songs";
 import { gainFor, NORMAL } from "./volume";
-
-const BEAT = 60 / 84;
-
-// Each age gets its own key: a root note (MIDI) and the steps of a scale.
-const MINOR = [0, 3, 5, 7, 10], HIJAZ = [0, 1, 4, 5, 7, 8, 10], JAPAN = [0, 1, 5, 7, 10], DORIAN = [0, 2, 3, 5, 7, 9, 10];
-const KEYS = {
-  SPARTA: [38, DORIAN], NINJA: [40, JAPAN], ARABIA: [38, HIJAZ], ZOMBIES: [35, [0, 1, 3, 6, 7]],
-  VIKINGS: [36, MINOR], KNIGHTS: [41, DORIAN], SAMURAI: [38, JAPAN], PIRATES: [40, DORIAN],
-};
 
 const hz = (note) => 440 * 2 ** ((note - 69) / 12);
 const chance = (n) => {
@@ -64,43 +55,6 @@ function drum(ctx, out, at, level, low = 52) {
 // A short, low stroke of the strings: repeated, it drives the march.
 function march(ctx, out, at, note, level) {
   voice(ctx, out, { type: "sawtooth", freq: hz(note), at, length: 0.2, level, attack: 0.01, cutoff: 420 });
-}
-
-// Writes one beat of the piece, starting at time `at`.
-export function playBeat(ctx, out, beat, at, age) {
-  const [root, scale] = KEYS[age] ?? KEYS.SPARTA;
-  const note = (step) => root + scale[step % scale.length] + 12 * Math.floor(step / scale.length);
-  const inBar = beat % 4;
-  const bar = Math.floor(beat / 4);
-
-  // War drums: a marching beat, with a roll to close every four bars.
-  drum(ctx, out, at, inBar === 0 ? 0.5 : 0.24, inBar % 2 ? 72 : 52);
-  if (inBar % 2) noiseBurst(ctx, out, at, { level: 0.1, length: 0.14, freq: 1600 });
-  if (inBar === 3) drum(ctx, out, at + BEAT / 2, 0.18, 72);
-  if (inBar === 3 && bar % 4 === 3) for (let n = 0; n < 4; n++) drum(ctx, out, at + (n * BEAT) / 4, 0.14 + n * 0.05, 80);
-  for (const half of [0, 1]) march(ctx, out, at + (half * BEAT) / 2, root, half ? 0.07 : 0.1);
-
-  // Drone: the root and its fifth, changing every two bars.
-  if (beat % 8 === 0) {
-    const base = root + [0, 0, -2, 0, 5, 0, -5, -2][(bar / 2) % 8];
-    for (const [pitch, detune] of [[base, -6], [base, 6], [base + 7, 0], [base + 12, 3]]) {
-      voice(ctx, out, { type: "sawtooth", freq: hz(pitch), detune, at, length: BEAT * 9, level: 0.035, attack: 2.5, cutoff: 520 });
-    }
-  }
-
-  // Horn: a bold phrase, then a bar of drums alone.
-  if (bar % 4 < 3 && inBar % 2 === 0 && chance(beat) > 0.2) {
-    const step = scale.length + Math.round(2 + 2 * Math.sin(beat * 0.37) + chance(beat + 7) * 2 - 1);
-    const length = BEAT * (chance(beat + 3) > 0.6 ? 3 : 1.9);
-    VOICES.horn(ctx, out, { freq: hz(note(step)), at, length });
-  }
-
-  // Now and then a distant war horn.
-  if (beat % 64 === 48) {
-    for (const [pitch, delay] of [[root + 12, 0], [root + 19, BEAT * 1.5]]) {
-      voice(ctx, out, { type: "sawtooth", freq: hz(pitch), at: at + delay, length: BEAT * 2.5, level: 0.06, attack: 0.4, cutoff: 800 });
-    }
-  }
 }
 
 function noiseBurst(ctx, out, at, { level, length, freq }) {
@@ -162,9 +116,9 @@ const VOICES = {
 const parsed = Object.fromEntries(Object.entries(SONGS).map(([name, song]) => [name, song.lead.join(" ").split(" ")]));
 const scaleNote = (song, step) => song.root + song.scale[step % song.scale.length] + 12 * Math.floor(step / song.scale.length);
 
-// Writes one short step (a quarter of a beat) of an age's song.
-export function playStep(ctx, out, step, at, age) {
-  const song = SONGS[age];
+// Writes one short step (a quarter of a beat) of a song.
+export function playStep(ctx, out, step, at, name) {
+  const song = SONGS[name];
   const size = 60 / song.bpm / 4;
   const bar = song.drums[0].length;
   const inBar = step % bar;
@@ -183,7 +137,7 @@ export function playStep(ctx, out, step, at, age) {
   if (inBar % 2 === 0) march(ctx, out, at, song.root - 12 + song.bass[(Math.floor(barNo / 2)) % song.bass.length], inBar % 8 === 0 ? 0.1 : 0.06);
 
   // The tune, then two bars with only drums and drone, so it can breathe.
-  const tune = parsed[age];
+  const tune = parsed[name];
   const i = step % (tune.length + bar * 2);
   if (i < tune.length && tune[i] !== "." && tune[i] !== "-") {
     let held = 1;
@@ -225,28 +179,19 @@ function createPlayer() {
   knob.gain.value = gainFor(volume);
   knob.connect(ctx.destination);
   const master = soften(ctx, knob);
-  let tracks = [], name, age = "SPARTA";
+  let tracks = [];
 
   // Each song has its own volume control, so two can overlap as one fades into the next.
-  const track = (song, turn, at) => {
+  const track = (turn, at) => {
     const out = ctx.createGain();
-    const list = PLAYLISTS[song];
     out.connect(master);
     out.gain.setValueAtTime(0, at);
-    out.gain.linearRampToValueAtTime(0.7, at + (list && turn ? FADE : 2));
-    if (list) {
-      out.gain.setValueAtTime(0.7, at + TRACK - FADE);
-      out.gain.linearRampToValueAtTime(0, at + TRACK);
-    }
-    return { out, turn, piece: list ? list[turn % list.length] : song, count: 0, next: at, end: list ? at + TRACK : Infinity, followed: false };
+    out.gain.linearRampToValueAtTime(0.7, at + (turn ? FADE : 2));
+    out.gain.setValueAtTime(0.7, at + TRACK - FADE);
+    out.gain.linearRampToValueAtTime(0, at + TRACK);
+    return { out, turn, piece: PLAYLIST[turn % PLAYLIST.length], count: 0, next: at, end: at + TRACK, followed: false };
   };
-
-  const change = (song) => {
-    tracks.forEach((t) => t.out.disconnect()); // the last one stops at once
-    name = song;
-    tracks = [track(song, 0, ctx.currentTime + 0.05)];
-  };
-  change("OVERALL");
+  tracks = [track(0, ctx.currentTime + 0.05)];
 
   setInterval(() => {
     if (ctx.state !== "running") return;
@@ -254,17 +199,12 @@ function createPlayer() {
     for (const t of [...tracks]) {
       t.next = Math.max(t.next, ctx.currentTime + 0.05);
       while (t.next < horizon && t.next < t.end) {
-        if (SONGS[t.piece]) {
-          playStep(ctx, t.out, t.count++, t.next, t.piece);
-          t.next += 60 / SONGS[t.piece].bpm / 4;
-        } else {
-          playBeat(ctx, t.out, t.count++, t.next, age);
-          t.next += BEAT;
-        }
+        playStep(ctx, t.out, t.count++, t.next, t.piece);
+        t.next += 60 / SONGS[t.piece].bpm / 4;
       }
       if (!t.followed && t.end - FADE < horizon) {
         t.followed = true;
-        tracks.push(track(name, t.turn + 1, Math.max(t.end - FADE, ctx.currentTime + 0.05)));
+        tracks.push(track(t.turn + 1, Math.max(t.end - FADE, ctx.currentTime + 0.05)));
       }
     }
     // Drop a song once its last notes have faded.
@@ -272,10 +212,6 @@ function createPlayer() {
   }, 200);
 
   return {
-    set: (song, current) => {
-      age = current;
-      if (song !== name) change(song);
-    },
     play: () => ctx.resume(),
     hold: () => ctx.suspend(),
     // falls back for a while, so that something else can be heard

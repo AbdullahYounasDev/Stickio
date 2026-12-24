@@ -2,7 +2,7 @@ import "./globals.css";
 
 export const metadata = {
   title: "Stickio",
-  description: "A stick man",
+  description: "A Spartan stick man at war",
   appleWebApp: { capable: true, title: "Stickio", statusBarStyle: "black-translucent" },
 };
 

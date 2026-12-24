@@ -2,15 +2,15 @@
 // Heights are measured upwards from the base ground; x grows to the right.
 //
 // The world is cut into sections. Each one has its own ground height and may hold one feature,
-// made of gaps in the ground, blocks to stand on, or a low barrier to crouch under.
-// Every environment also has two mountains to climb.
-import { ZONE } from "./biomes";
-import { deal, mod, noise, shuffled, world } from "./random";
+// made of blocks to stand on or a low barrier to crouch under.
+// Every stretch of the road also has two mountains to climb.
+import { ZONE } from "./sparta";
+import { deal, mod, noise, shuffled } from "./random";
 
 export { noise };
 
 export const SECTION = 340;
-export const PIT = -400; // the "floor" of a trench: too deep to stand on
+export const PIT = -400; // no ground lies as low as this
 export const CLEARANCE = 148; // room under a low barrier: enough crouched, not standing
 
 const MOUNTAINS = [6, 12]; // where each climb starts inside an environment
@@ -26,11 +26,8 @@ function level(i) {
 
 // The kinds of obstacle. Positions are measured from the middle of the feature.
 const block = (at, width, height, look) => ({ from: at - width / 2, to: at + width / 2, height, look });
-const gap = (at, width) => ({ from: at - width / 2, to: at + width / 2 });
 
 const KINDS = {
-  trench: (n) => ({ gaps: [gap(0, 56 + n * 28)] }),
-  stones: () => ({ gaps: [gap(-58, 54), gap(58, 54)] }), // a stepping stone in the middle
   small: () => ({ blocks: [block(0, 66, 34, "small")] }),
   medium: (n) => ({ blocks: [block(0, 42, 44 + n * 10, "medium")] }),
   big: () => ({ blocks: [block(0, 74, 54, "big")] }),
@@ -41,19 +38,17 @@ const KINDS = {
 };
 
 // Obstacles are dealt in rounds, so there is always variety. null is a stretch to breathe.
-const ROUND = ["trench", "stones", "small", "medium", "big", "steps", "double", "barrier", "tunnel", null, null];
-const EASY = ["small", "barrier", "medium", "trench"]; // the first few, in a random order
+const ROUND = ["medium", "double", "small", "medium", "big", "steps", "double", "barrier", "tunnel", null, null];
+const EASY = ["small", "barrier", "medium"]; // the first few, in a random order
 
 export function feature(i) {
   if (i === 0 || onMountain(i)) return null;
   let type = i >= 1 && i <= EASY.length ? shuffled(EASY, 900)[i - 1] : deal(ROUND, i, 100);
   if (!type) return null;
-  // Sparta is dry land: something to hop over stands where a trench would be.
-  if (world.mod === "SPARTA") type = { trench: "medium", stones: "double" }[type] ?? type;
-  // Stones and tunnels reach close to the section's end, so they never sit beside a ledge.
-  if (level(i) !== level(i + 1)) type = { stones: "trench", tunnel: "barrier" }[type] ?? type;
-  const shift = type === "stones" || type === "tunnel" ? 0 : noise(i + 333) * 40 - 30; // not on a grid
-  return { type, centre: i * SECTION + 230 + shift, gaps: [], blocks: [], ...KINDS[type](noise(i + 71)) };
+  // A tunnel reaches close to the section's end, so it never sits beside a ledge.
+  if (level(i) !== level(i + 1) && type === "tunnel") type = "barrier";
+  const shift = type === "tunnel" ? 0 : noise(i + 333) * 40 - 30; // not on a grid
+  return { type, centre: i * SECTION + 230 + shift, blocks: [], ...KINDS[type](noise(i + 71)) };
 }
 
 const within = (part, offset) => offset >= part.from && offset <= part.to;
@@ -76,7 +71,7 @@ export function mountainHeight(x) {
   return 0;
 }
 
-// The soil without any gaps: what the ground would be.
+// The soil: what the ground is at x.
 export function land(x) {
   const i = Math.floor(x / SECTION);
   const here = level(i);
@@ -87,11 +82,7 @@ export function land(x) {
 }
 
 // Height of the soil. Small changes of level are slopes, big ones are ledges.
-export function terrain(x) {
-  const f = feature(Math.floor(x / SECTION));
-  if (f?.gaps.some((g) => within(g, x - f.centre))) return PIT;
-  return land(x);
-}
+export const terrain = land;
 
 // Height of whatever can be stood on: the soil, or something lying on it.
 export function surface(x) {

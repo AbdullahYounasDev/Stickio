@@ -74,7 +74,7 @@ export function Settings({ actions, onActions, music: musicOn, onMusic, musicLev
             <input type="checkbox" checked={full} disabled={!canFull} onChange={(e) => { full ? exitFullscreen() : enterFullscreen(); e.target.blur(); }} />
             Full screen
           </label>
-          <button className="change" onClick={onMenu}>Choose another mod</button>
+          <button className="change" onClick={onMenu}>Main menu</button>
           {!canFull && <p>This browser has no full screen. Use Share → Add to Home Screen, then open Stickio from there.</p>}
         </div>
       )}
@@ -167,17 +167,14 @@ function Sound({ name, on, onSwitch, level, onLevel, onDone }) {
   );
 }
 
-// Plays `song` while `playing`. `age` tells the Overall piece which key to use.
-export function useMusic(playing, song, age) {
-  const now = useRef({});
-  now.current = { playing, song, age };
+// Plays the war songs while `playing`.
+export function useMusic(playing) {
+  const now = useRef(playing);
+  now.current = playing;
 
   const sync = () => {
-    const { playing, song, age } = now.current;
-    const player = playing ? music() : null;
-    if (!player) return;
-    player.set(song, age);
-    if (!document.hidden) player.play();
+    const player = now.current ? music() : null;
+    if (player && !document.hidden) player.play();
   };
 
   useEffect(() => {
