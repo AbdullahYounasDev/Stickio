@@ -21,6 +21,7 @@ export const IMPACT_AT = 0.2; // seconds into his swing that the axe arrives
 // he begins a swing.
 export const REACH = 238;
 const SWINGS_FROM = 200;
+const TURN = 0.55; // he is slow to come round: get behind him
 const GUARD_HOLDS = 3; // blocked blows before the guard breaks
 const STUNNED = 1.9;
 const WAVE = { speed: 430, lasts: 1.5 };
@@ -80,8 +81,11 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   foe.walk = 0;
   if (foe.say && (foe.say = { ...foe.say, t: foe.say.t + dt }).t > 2.4) foe.say = null;
   if (!["dead", "leap", "entrance", "yield"].includes(foe.state)) {
-    foe.dir = Math.sign(dx) || foe.dir;
     temper(warrior, foe);
+    // once he has begun a blow he is committed to it, whichever way you go
+    const behind = dx * foe.dir < 0;
+    foe.turning = behind && ["walk", "stand", "taunt", "block", "hurt"].includes(foe.state) ? (foe.turning ?? 0) + dt : 0;
+    if (foe.turning >= TURN) [foe.dir, foe.turning] = [Math.sign(dx), 0];
   }
   let step = foe.push;
   foe.push *= Math.exp(-9 * dt);
@@ -121,7 +125,8 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "block") {
     if (foe.t >= 0.3) enter(foe, "stand");
   } else if (foe.state === "walk" || foe.state === "stand") {
-    if (foe.special <= 0 && far > 240 && far < 560) {
+    if (dx * foe.dir < 0) foe.state = "stand"; // still coming round to you
+    else if (foe.special <= 0 && far > 240 && far < 560) {
       foe.attack = foe.lastSpecial === "leap" ? "wave" : "leap";
       foe.lastSpecial = foe.attack;
       foe.special = foe.enraged ? 3.2 : 5;
@@ -171,18 +176,21 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
         }
         const reach = REACH + (foe.crush ? 15 : 0);
         // step back or jump high and it cuts only air
-        if (Math.abs(x - foe.x) <= reach && Math.abs(y - foe.y) < (foe.crush ? 45 : 80)) blow(war, warrior, foe, him, { heavy: foe.crush });
+        if ((x - foe.x) * foe.dir > -60 && Math.abs(x - foe.x) <= reach && Math.abs(y - foe.y) < (foe.crush ? 45 : 80)) blow(war, warrior, foe, him, { heavy: foe.crush });
       }
     }
     if (foe.t >= 0.34) {
       // every other cut comes straight back at you a second time
-      foe.combo = foe.attack === "cleave" && !foe.combo && foe.swings % 2 === 1 && far <= REACH;
+      foe.combo = foe.attack === "cleave" && !foe.combo && foe.swings % 2 === 1 && far <= REACH && dx * foe.dir > 0;
       enter(foe, foe.combo ? "windup" : "recover");
     }
   } else if (foe.state === "recover" && foe.t >= foe.power.recover) {
     foe.rest = foe.enraged ? 0.45 : 0.9;
     enter(foe, "stand");
   } else if (foe.state === "hurt" && foe.t >= 0.35) enter(foe, "stand");
+
+  // room to be seen: he gives ground when you walk into him
+  if (["walk", "stand", "block", "taunt", "recover"].includes(foe.state) && far < 100 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * 120;
 
   foe.x += step * dt;
   foe.cycle = (foe.cycle + (foe.walk * foe.power.speed * dt) / 100) % 1;

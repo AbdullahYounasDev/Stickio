@@ -175,7 +175,8 @@ function finisher(war, warrior, dt, { x, y }) {
     // not at once: he must first be seen on his knees, his axe in the earth
     const boss = war.foes.find((f) => f.state === "yield" && f.t > 0.7 && Math.abs(f.x - x) < EXECUTE.reach && Math.abs(f.y - y) < 80);
     if (boss) {
-      const toward = Math.sign(boss.x - x) || 1;
+      // from the side where his axe stands, wherever the press came from
+      const toward = -boss.dir;
       // stand: where he must step so his hands find the axe and its edge finds the neck
       warrior.action = { name: "execute", t: 0, foe: boss.id, dir: toward, stand: boss.x - toward * EXECUTE.stand };
       boss.doomed = true;
@@ -270,6 +271,9 @@ function moveFoe(war, warrior, foe, dt, him, place) {
     if (foe.t >= kind.strike) [foe.state, foe.t] = ["recover", 0];
   } else if (foe.state === "recover" && foe.t >= foe.power.recover) [foe.state, foe.t] = ["stand", 0];
   else if (foe.state === "hurt" && foe.t >= 0.35) [foe.state, foe.t] = ["stand", 0];
+
+  // Walk into him and he steps back to a fighting distance, so neither hides the other.
+  if (!["dead", "maimed", "strike"].includes(foe.state) && far < 70 && Math.abs(y - foe.y) < 70) step -= foe.dir * 150;
 
   // Stumps and javelins in a living man go on bleeding.
   const stumps = Object.keys(foe.lost);

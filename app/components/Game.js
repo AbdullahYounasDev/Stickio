@@ -72,6 +72,17 @@ const nameOf = (e) => (e.key.startsWith("Arrow") ? e.key : ACTIONS[e.code]);
 const ease = (value, target, rate, dt) => value + (target - value) * (1 - Math.exp(-rate * dt));
 
 // mod: the chosen age, or OVERALL. The world is already set up for it (see App).
+function steering(held) {
+  let move = 0;
+  for (const key of held) {
+    if (key === "ArrowRight") move = 1;
+    else if (key === "ArrowLeft") move = -1;
+  }
+  return move;
+}
+
+const nearest = (foes, x) => foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 600).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+
 // How low he gets in the powerful strokes. phase: 0..1 through the stroke.
 function braced(stroke, phase) {
   if (stroke === "comet") return phase < 0.16 || (phase > 0.62 && phase < 0.76) ? 0.9 : 0;
@@ -196,7 +207,8 @@ export default function Game({ mod, onMenu }) {
         run = warrior.run;
       }
       const trip = spartan ? warrior.trip : null;
-      let move = held.has("ArrowRight") - held.has("ArrowLeft");
+      // Of Left and Right, the one pressed last is obeyed (the set keeps the order of pressing).
+      let move = steering(held);
       // Some sword moves carry his body with them.
       const stroke = spartan && warrior.action?.name === "sword" ? warrior.action.move : null;
       const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
@@ -216,7 +228,15 @@ export default function Game({ mod, onMenu }) {
       // Finishing a boss, he faces him and does not wander.
       const executing = spartan && warrior.action?.name === "execute";
       if (executing) [move, dir] = [0, warrior.action.dir];
-      if (move && !trip && !stroke) dir = move;
+      // He faces where he walks, and may still turn while a plain stroke is only being drawn back.
+      const early = ["cut", "thrust", "spin"].includes(stroke) && phase < SWORD[stroke].at;
+      if (move && !trip && (!stroke || early)) dir = move;
+      // Behind a raised shield he keeps facing the enemy, and steps back without turning.
+      // Calling an ultimate, he first turns to those it is meant for.
+      const guarding = spartan && held.has("Block") && !trip && !stroke && crouch < 0.5;
+      const calling = (stroke === "judgement" || stroke === "phalanx") && warrior.action.t < 0.05;
+      const foe = (guarding || calling) && nearest(war.foes, x);
+      if (foe) dir = Math.sign(foe.x - x) || dir;
       facing = ease(facing, dir, 30, dt); // a quick turn
 
       if (grounded && !windup && !trip && !ULTIMATES.has(stroke) && !executing && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
@@ -240,12 +260,13 @@ export default function Game({ mod, onMenu }) {
       const speed = mix(mix(GAIT.walk.speed, GAIT.crouch.speed, crouch) * (spartan ? MARCH : 1), RUN_SPEED, run) * (spartan ? 1 - 0.35 * warrior.block * (1 - crouch) : 1); // slower walking behind a raised shield
       const climb = grounded ? slopeAt(x) * move : 0; // slower uphill, quicker downhill
       const pace = speed * (1 - Math.max(-0.2, Math.min(0.35, climb * 0.4)));
-      vx = ease(vx, move * (boost || pace), boost ? 18 : 11, dt); // speed up and slow down gently
+      // speed up and slow down gently, but answer at once when he is told to turn back
+      vx = ease(vx, move * (boost || pace), boost ? 18 : move * vx < 0 ? 28 : 11, dt);
       const next = x + vx * dt;
       const front = next + Math.sign(vx) * 15;
-      // He cannot walk through an enemy, only jump over.
+      // Walls, ledges and wood stop him; enemies do not, he passes among them. The charge and
+      // the somersault carry him over everything.
       if (stroke === "comet" || stroke === "wheel") x = next;
-      else if (vx && grounded && war.foes.some((f) => f.state !== "dead" && (f.x - x) * vx > 0 && Math.abs(f.x - next) < (f.kind === "champion" ? 70 : 52) && Math.abs(f.y - y) < 60)) vx = 0;
       else if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
       else x = next;
 
@@ -294,7 +315,8 @@ export default function Game({ mod, onMenu }) {
       // Step exactly as far as the body travels, so the feet never skate.
       const stride = mix(mix(GAIT.walk.stride, GAIT.crouch.stride, crouch), GAIT.run.stride, run);
       const stance = mix(mix(GAIT.walk.stance, GAIT.crouch.stance, crouch), GAIT.run.stance, run);
-      if (grounded) cycle = (cycle + (Math.abs(vx) * dt) / ((stride / stance) * SCALE)) % 1;
+      // stepping backwards, the legs run their cycle the other way
+      if (grounded) cycle = (cycle + ((vx * dir < 0 ? -1 : 1) * Math.abs(vx) * dt) / ((stride / stance) * SCALE) + 1) % 1;
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
       const down = warrior.dead || (trip?.kind === "fall" && trip.t < 1.15); // on the ground after a fall
@@ -451,6 +473,8 @@ export default function Game({ mod, onMenu }) {
         </clipPath>
       )}
       <g clipPath={inTrench ? "url(#trench)" : undefined}>
+      {spartan && <BattleScene war={man.war} camera={camera} ground={GROUND + man.lift} time={man.time} />}
+      {spartan && man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={GROUND + man.lift} time={man.time} scale={SCALE} lite={man.lite} />}
       {echoes.map((n) => <use key={n} href="#hero" transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09} />)}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
       <g id="hero" transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${gear?.roll ?? 0} 0 -30)`} opacity={visible ? 1 : 0.25}>
@@ -463,8 +487,6 @@ export default function Game({ mod, onMenu }) {
       </g>
       {spartan && <Stones camera={camera} width={view.width} ground={GROUND + man.lift} />}
       {spartan && <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={GROUND + man.lift} time={man.time} />}
-      {spartan && <BattleScene war={man.war} camera={camera} ground={GROUND + man.lift} time={man.time} />}
-      {spartan && man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={GROUND + man.lift} time={man.time} scale={SCALE} lite={man.lite} />}
       {spartan && man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={GROUND + man.lift} />}
       {spartan && <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={GROUND + man.lift} />}
       <Weather lite={man.lite} kind={biome.weather} width={view.width} top={view.top} time={man.time} camera={camera} />

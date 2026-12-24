@@ -91,10 +91,9 @@ export function spartanPose(base, man) {
     if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
     else if (action.move === "wheel") roll = 360 * ramp(t, 0.1, 0.8);
     else if (ULTIMATES.has(action.move)) {
-      // the shield leads the comet, is flung wide to loose the phalanx, and calls the sky
-      const up = ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.86, 1));
-      const [high, bent] = action.move === "comet" ? [-78, -30] : [-104, -14];
-      shield = [mix(shield[0], high, up), mix(shield[1], bent, up)];
+      // the shield stays square before him, towards the enemy, while he calls the power
+      const up = ramp(t, 0.04, 0.14) * (1 - ramp(t, 0.9, 1));
+      shield = [mix(shield[0], -66, up), mix(shield[1], -44, up)];
     } else shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
 
     if (t > move.at - 0.04 && t < 0.86) {
@@ -191,5 +190,7 @@ export function spartanPose(base, man) {
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.
-  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, roll, wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
+  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+    // in the great moments the shield is drawn in front of him, never lost behind his back
+    front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

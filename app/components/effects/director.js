@@ -38,21 +38,22 @@ function stroke(fx, move, count, x, y, dir) {
   if (step.title) shout(fx, step.title, step.color);
 }
 
-function slam(fx, x, y) {
-  flash(fx, 0.75, "#ffe9b0");
+// room: keep the fire and lightning this far from x, so whoever stands there is still seen.
+function slam(fx, x, y, glare = 0.75, room = 0) {
+  flash(fx, glare, "#ffe9b0");
   fx.freeze = Math.max(fx.freeze, 0.09);
   [0, 0.08, 0.17].forEach((delay, n) => ring(fx, x, y, { radius: 190 + n * 70, color: n ? "#ff7a2a" : "#ffe08a", flat: 0.22, width: 16 - n * 3, life: 0.55, delay }));
   const bolts = fx.low ? 3 : 6;
   for (let i = 0; i < bolts; i++) {
     const tx = x + (i - (bolts - 1) / 2) * 90;
-    bolt(fx, [tx + between(-60, 60), y + 700], [tx, y], { color: "#9ad0ff", width: 4, life: 0.34, delay: i * 0.03 });
+    if (Math.abs(tx - x) >= room) bolt(fx, [tx + between(-60, 60), y + 700], [tx, y], { color: "#9ad0ff", width: 4, life: 0.34, delay: i * 0.03 });
   }
   // a wave of fire runs out along the ground, both ways
   for (let n = 1; n <= (fx.low ? 4 : 7); n++) {
-    for (const side of [-1, 1]) pillar(fx, x + side * n * (fx.low ? 70 : 42), y, { height: 190 - n * 16, color: n % 2 ? "#ff5a1f" : "#ff8a2a", delay: n * 0.05 });
+    for (const side of [-1, 1]) if (n * (fx.low ? 70 : 42) >= room) pillar(fx, x + side * n * (fx.low ? 70 : 42), y, { height: 190 - n * 16, color: n % 2 ? "#ff5a1f" : "#ff8a2a", delay: n * 0.05 });
   }
-  burst(fx, x, y + 10, { count: 90, color: "#ffc94a", speed: 620, size: 5, life: 0.8, gravity: 800, angle: Math.PI / 2, fan: Math.PI * 1.1 });
-  burst(fx, x, y + 30, { count: 40, color: "#ff5a1f", speed: 200, size: 6, life: 1.2, gravity: -90, streak: false });
+  burst(fx, x, y + 10, { count: room ? 24 : 90, color: "#ffc94a", speed: 620, size: 5, life: 0.8, gravity: 800, angle: Math.PI / 2, fan: Math.PI * 1.1 });
+  if (!room) burst(fx, x, y + 30, { count: 40, color: "#ff5a1f", speed: 200, size: 6, life: 1.2, gravity: -90, streak: false });
 }
 
 // The finishing of a boss, beat by beat: the power gathers as he takes up the axe, the sky
@@ -132,10 +133,10 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state }) {
       if (Math.random() < dt * (fx.low ? 10 : 30)) pillar(fx, x - dir * 60, y, { height: between(100, 220), color: "#ff6a1f", delay: 0, life: 0.45 });
       if (Math.random() < dt * (fx.low ? 6 : 20)) bolt(fx, [x, y + 110], [x - dir * between(60, 220), y + between(0, 220)], { color: "#ffd35a", width: 3, life: 0.12 });
     }
-    if (passed(0.64)) slam(fx, x + dir * 40, y);
+    if (passed(0.64)) slam(fx, x + dir * 90, y, 0.35);
   } else if (move === "phalanx") {
     if (passed(SWORD.phalanx.at)) {
-      slam(fx, x, y);
+      slam(fx, x, y, 0.3, 120);
       shout(fx, "FOR SPARTA", "#ffd35a");
     }
     const charge = state.war.charge;

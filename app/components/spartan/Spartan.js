@@ -14,11 +14,11 @@ const NEAR = "#f2bd85", FAR = "#cf955f";
 // gear: what is in the sword hand, where it points, javelins left, the path of a
 // strike and how far the shield is raised.
 export default function Spartan({ pose, gear, time = 0, wind = 0, facingLeft = false }) {
-  const { weapon = "sword", angle = 55, javelins = 3, trail = null, block = 0, glow = 0, ready = false, wear = 0 } = gear ?? {};
+  const { weapon = "sword", angle = 55, javelins = 3, trail = null, block = 0, glow = 0, ready = false, wear = 0, front = false } = gear ?? {};
   const worn = gear?.worn ?? { sword: true, shield: true, helmet: true, case: true };
   const skin = (near) => (near ? NEAR : FAR);
   // A raised shield comes right round in front of him, face to the enemy.
-  const guarding = block > 0.5;
+  const guarding = block > 0.5 || front;
   const sword = <SwordArm pose={pose} color={skin(!facingLeft)} weapon={weapon} angle={angle} ready={ready} time={time} />;
   const shield = <ShieldArm pose={pose} color={skin(facingLeft || guarding)} outside={facingLeft || guarding} raised={block} armed={worn.shield} wear={wear} />;
   const leg = (side, near) => <Leg side={side} pose={pose} color={skin(near)} />;
