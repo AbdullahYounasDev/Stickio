@@ -294,6 +294,11 @@ export function direct(fx, before, after, dt) {
       }
     } else if (foe.slams > old.slams) {
       smash(fx, foe.x + (foe.attack === "wave" ? foe.dir * 80 : 0), foe.y, 1);
+    } else if (foe.state === "whirl" && Math.floor(foe.t * 6) !== Math.floor(old.t * 6)) {
+      const way = Math.floor(foe.t * 6) % 2 ? -foe.dir : foe.dir;
+      arc(fx, foe.x, foe.y + 120, { dir: way, radius: 185, color: "#ff8a2a", from: -0.9, to: 0.9, width: 16, life: 0.22 });
+    } else if (foe.state === "charge" && Math.floor(foe.cycle * 4) !== Math.floor(old.cycle * 4)) {
+      burst(fx, foe.x - foe.dir * 30, foe.y + 8, { count: 6, color: "#d9b98a", speed: 140, life: 0.4 });
     } else if (foe.enraged && !old.enraged) {
       flash(fx, 0.3, "#ff3b2a");
       ring(fx, foe.x, foe.y + 130, { radius: 190, color: "#ff3b2a", width: 10, life: 0.5 });

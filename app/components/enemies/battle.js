@@ -33,7 +33,7 @@ function wound(war, foe, amount, from, how, head = false) {
   const away = Math.sign(foe.x - from) || 1;
   if (foe.state === "stunned") amount = Math.round(amount * 1.3); // his guard is down
   // Mid-swing the Warlord shrugs most of it off; hit him as he recovers.
-  if (ENEMIES[foe.kind].tough && !ULTIMATES.has(how) && !(how === "javelin" && spearable(foe)) && ["windup", "leap", "strike"].includes(foe.state)) amount = Math.round(amount * 0.35);
+  if (ENEMIES[foe.kind].tough && !ULTIMATES.has(how) && !(how === "javelin" && spearable(foe)) && ["windup", "leap", "strike", "charge", "whirl"].includes(foe.state)) amount = Math.round(amount * 0.35);
   // In practice no one falls: nearly beaten, they are made whole again.
   const { practice } = war;
   if (practice && foe.health - amount < foe.full * 0.1) Object.assign(foe, { health: foe.full + amount, enraged: false, power: foe.calm });
@@ -49,7 +49,8 @@ function wound(war, foe, amount, from, how, head = false) {
   const dies = foe.health <= 0;
   // A raised sword is not put off by a light stroke: block it, or hit him hard.
   const { size, tough } = ENEMIES[foe.kind];
-  const steady = !dies && (foe.state === "stunned" || (tough ? amount < 80 : foe.state === "windup" && amount < HEAVY));
+  const committed = tough && (foe.state === "charge" || foe.state === "whirl"); // nothing short of death stops those
+  const steady = !dies && (committed || foe.state === "stunned" || (tough ? amount < 80 : foe.state === "windup" && amount < HEAVY));
   if (foe.state !== "tumble") foe.push = away * (steady ? 25 : 60 + amount * 3) * (tough ? 0.3 : 1); // a man in the air flies on
   // one already on the ground stays there
   if (foe.state === "tumble") {

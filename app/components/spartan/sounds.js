@@ -98,6 +98,7 @@ export function warSounds(before, after) {
       continue;
     }
     if (boss) {
+      if (foe.state === "whirl" && Math.floor(foe.t * 4) !== Math.floor(was.t * 4)) sounds.push("throw");
       if (foe.rushing && Math.floor(foe.cycle * 2) !== Math.floor(was.cycle * 2)) sounds.push("land");
       if (was.state === "entrance" && foe.state !== "entrance") sounds.push("slam");
       if (foe.state === "windup" && was.state !== "windup") sounds.push(cueOf(foe) === "block" ? "warnBlock" : "warnDodge");

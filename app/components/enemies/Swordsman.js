@@ -89,6 +89,8 @@ export default function Swordsman({ foe, time }) {
   const spearman = foe.kind === "spearman";
   const outfit = boss ? CHAMPION_OUTFIT : spearman ? SPEAR_OUTFIT : outfitOf(foe.seed);
   const size = SCALE * (ENEMIES[foe.kind]?.size ?? 1);
+  // whirling: front, back, front, back
+  const facing = foe.state === "whirl" && Math.floor(foe.t * 11) % 2 ? -foe.dir : foe.dir;
   const dead = foe.state === "dead";
   const armed = !dead && !foe.unarmed && foe.state !== "yield" && !foe.lost.right && !(spearman && foe.bare) && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : spearman ? <Spear /> : <Blade />}</g>;
   // the spearman's shield arm is drawn over the body, so that the shield is plainly before them
@@ -105,7 +107,7 @@ export default function Swordsman({ foe, time }) {
   );
 
   return (
-    <g transform={`translate(0 ${-(height + 6) * size}) scale(${size * foe.dir} ${size})`} opacity={dead ? Math.min(1, (5 - foe.t) * 1.5) : 1} strokeLinecap="round">
+    <g transform={`translate(0 ${-(height + 6) * size}) scale(${size * facing} ${size})`} opacity={dead ? Math.min(1, (5 - foe.t) * 1.5) : 1} strokeLinecap="round">
       {boss && (
         <g transform={`rotate(${pose.spine})`}>
           <g transform="translate(0 64) rotate(180)"><Cloak time={time} lift={dead ? 0 : Math.max(foe.walk, foe.state === "taunt" ? 0.8 : 0)} /></g>

@@ -3,7 +3,7 @@
 // (arm angles hang at 0 and reach forward negative; so do the hips, and knees bend positive).
 import { blend, track } from "./tween";
 
-const GUARD = [-44, -52, 22, 12, -40, 5, -36, 46, 24, 26]; // wide and low, axe on his shoulder
+const GUARD = [-44, -52, 22, 12, -40, 5, -36, 46, 20, 10]; // wide and low, axe on his shoulder
 const BLOCK = [-88, -74, 6, -70, -62, -8, -42, 54, 32, 34];
 const DAZED = [-8, -16, 150, 14, -10, 26, -14, 44, 20, 50];
 const ROAR = [-176, -12, -8, -52, -112, -16, -38, 36, 34, 30];
@@ -42,14 +42,33 @@ const STAMP = [ // the blow that breaks the ground
   [1, -178, -56, -44, -86, -48, -18, -96, 112, 26, 22],
 ];
 
-const TELL = { cleave: 0.55, crush: 0.94, wave: 0.75, leap: 0.5 };
-const WINDUPS = { cleave: CLEAVE, crush: RAISE, leap: GATHER, wave: STAMP };
+const LOWER = [ // before the charge: horns down, one foot scraping the earth
+  [0, ...GUARD],
+  [0.3, -16, -64, 96, 40, -30, 34, -52, 70, 22, 44],
+  [0.55, -12, -60, 100, 48, -28, 40, -4, 36, 22, 44],
+  [0.8, -10, -58, 102, 52, -28, 44, -56, 74, 24, 46],
+  [1, -8, -56, 104, 56, -26, 48, -46, 62, 34, 40],
+];
+const COIL = [ // before the whirl: wound back like a spring
+  [0, ...GUARD],
+  [0.7, 62, -34, -100, -84, -50, -12, -44, 58, 30, 40],
+  [1, 70, -30, -96, -90, -46, -16, -48, 64, 34, 44],
+];
+const SPIN = [-94, -6, 88, 82, -14, 10, -40, 50, 34, 30]; // axe and free arm flung wide
+
+const TELL = { cleave: 0.55, crush: 0.94, wave: 0.75, leap: 0.5, charge: 0.7, whirl: 0.6 };
+const WINDUPS = { cleave: CLEAVE, crush: RAISE, leap: GATHER, wave: STAMP, charge: LOWER, whirl: COIL };
 
 // Returns the pose, and whether the legs stand as it says or are left to run.
 export function championMotion(foe, time) {
   const { state, t, attack } = foe;
   if (state === "windup") return { pose: track(WINDUPS[attack] ?? CLEAVE, t / (foe.combo ? 0.26 : TELL[attack] ?? 0.55)), planted: true };
   if (state === "leap" || state === "entrance") return { pose: track(SOAR, state === "leap" ? t : 0.45), planted: true };
+  if (state === "whirl") return { pose: SPIN, planted: true };
+  if (state === "charge") {
+    const jolt = Math.cos(foe.cycle * Math.PI * 4) * 4;
+    return { pose: [-30, -40, 92, 46, -40, 46 + jolt, ...GUARD.slice(6)], planted: false };
+  }
   if (state === "strike") return { pose: track(CHOP, t), planted: true };
   if (state === "recover") {
     // drags the axe up out of the earth, and settles

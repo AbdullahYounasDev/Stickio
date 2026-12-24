@@ -3,14 +3,15 @@ import Swordsman from "../enemies/Swordsman";
 import { ENEMIES } from "../enemies/types";
 import { LAND } from "../sparta";
 
+// Each stands ready, framed so that nothing of them is cut off.
 const CHOICES = [
-  { kind: "swordsman", name: "Swordsman", tip: "Block, then cut" },
-  { kind: "spearman", name: "Spearman", tip: "Shield and throws" },
-  { kind: "champion", name: "Warlord", tip: "The big one" },
+  { kind: "swordsman", name: "Swordsman", tip: "Block, then cut", frame: "-95 -222 210 238", pose: { state: "stand", t: 1 } },
+  { kind: "spearman", name: "Spearman", tip: "Shield, spear and charge", frame: "-112 -240 250 256", pose: { state: "stand", t: 1 } },
+  { kind: "champion", name: "Warlord", tip: "Charge, whirl and slam", frame: "-130 -325 300 342", pose: { state: "stand", t: 1 } },
 ];
 
-const figure = (kind) => ({
-  id: 1, kind, x: 0, y: 0, dir: 1, health: 1, full: 1, state: "stand", t: 1, push: 0, walk: 0, cycle: 0, swings: 0, stuck: [], lost: {}, headHits: 0, snap: 0, seed: 1, attack: "cleave", guard: 0, lasts: 1, power: ENEMIES[kind],
+const figure = (kind, pose) => ({
+  id: 1, kind, x: 0, y: 0, dir: 1, health: 1, full: 1, push: 0, walk: 0, cycle: 0, swings: 0, stuck: [], lost: {}, headHits: 0, snap: 0, seed: 1, attack: "cleave", guard: 0, lasts: 1, power: ENEMIES[kind], ...pose,
 });
 
 export default function PracticePicker({ onPick, onBack }) {
@@ -19,11 +20,12 @@ export default function PracticePicker({ onPick, onBack }) {
       <h1>PRACTICE</h1>
       <p>One enemy, and no one dies. Learn their moves calmly.</p>
       <div className="choices">
-        {CHOICES.map(({ kind, name, tip }) => (
+        {CHOICES.map(({ kind, name, tip, frame, pose }) => (
           <button key={kind} className="card" onClick={() => onPick(kind)}>
-            <svg viewBox="-130 -275 260 295" preserveAspectRatio="xMidYMax meet" aria-hidden="true" style={{ background: `linear-gradient(${LAND.sky.join(", ")})` }}>
+            <svg viewBox={frame} preserveAspectRatio="xMidYMax meet" aria-hidden="true" style={{ background: `linear-gradient(${LAND.sky.join(", ")})` }}>
               <rect x="-600" y="0" width="1200" height="40" fill={LAND.soil} />
-              <Swordsman foe={figure(kind)} time={0} />
+              <path d="M-90 2 Q0 -6 90 2 Q0 12 -90 2Z" fill="rgba(0,0,0,0.25)" />
+              <Swordsman foe={figure(kind, pose)} time={0} />
             </svg>
             <b>{name}</b>
             <span>{tip}</span>
