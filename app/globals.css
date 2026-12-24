@@ -667,3 +667,12 @@ main {
 .choices .card svg {
   height: clamp(110px, 40vh, 260px);
 }
+
+/* the start screen's buttons, side by side so that a phone on its side shows them all */
+.select .row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}

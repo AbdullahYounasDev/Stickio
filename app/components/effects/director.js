@@ -309,6 +309,11 @@ export function direct(fx, before, after, dt) {
     }
   }
 
+  // a stone crushed under the Warlord flies apart
+  for (const stone of after.war.broken) {
+    if (before.war.broken.some((b) => b.id === stone.id)) continue;
+    burst(fx, stone.x, stone.y + 14, { count: 18, color: "#cdbb9a", speed: 260, life: 0.6 });
+  }
   for (const w of after.war.waves) {
     if (Math.random() < dt * (fx.low ? 14 : 40)) mote(fx, { x: w.x - w.dir * between(0, 50), y: w.y + between(4, 40), vy: between(40, 140), life: between(0.2, 0.45), size: between(3, 7), color: Math.random() < 0.5 ? "#ff7a2a" : "#c9a271" });
   }

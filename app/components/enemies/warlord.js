@@ -87,6 +87,14 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   foe.walk = 0;
   const ran = foe.rushing;
   foe.rushing = false;
+  // small things on the road do not trouble him: they break under his boots
+  if (foe.state !== "dead") {
+    for (const stone of stonesBetween(foe.x - 45, foe.x + 45)) {
+      if (Math.abs(stone.y - foe.y) > 30 || war.broken.some((b) => b.id === stone.id)) continue;
+      war.broken = [...war.broken.slice(-40), stone];
+      warrior.spent = [...warrior.spent.slice(-40), stone.id]; // and can trip no one after
+    }
+  }
   if (!["dead", "leap", "entrance", "yield", "charge", "whirl"].includes(foe.state)) {
     temper(warrior, foe);
     // once he has begun a blow he is committed to it, whichever way you go
@@ -166,27 +174,18 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
     } else if (foe.attack === "whirl") enter(foe, "whirl");
     else enter(foe, "strike");
   } else if (foe.state === "charge") {
+    // nothing on the road stops him: only you can get out of his way
     const next = foe.x + foe.dir * CHARGE.speed * dt;
-    const stone = stonesBetween(Math.min(foe.x, next), Math.max(foe.x, next)).some((s) => Math.abs(s.y - foe.y) < 24);
-    if (stone || surface(next + foe.dir * 40) - foe.y > 40) {
-      // head first into stone: lure him there
-      war.quake = 0.4;
-      foe.slams += 1;
-      foe.guard = 0;
-      foe.push = -foe.dir * 160;
-      enter(foe, "stunned");
-    } else {
-      step += foe.dir * CHARGE.speed;
-      foe.walk = 1;
-      foe.rushing = true;
-      if (!foe.hit && Math.abs(x - next) < 85 && y - foe.y < 45) {
-        foe.hit = true;
-        blow(war, warrior, foe, him, { heavy: true, great: true, from: x - foe.dir * 10 });
-      }
-      if (foe.hit || (next - x) * foe.dir > CHARGE.past || foe.t >= CHARGE.lasts) {
-        foe.push = foe.dir * (foe.hit ? 60 : 320); // skidding to a halt
-        enter(foe, "recover");
-      }
+    step += foe.dir * CHARGE.speed;
+    foe.walk = 1;
+    foe.rushing = true;
+    if (!foe.hit && Math.abs(x - next) < 85 && y - foe.y < 45) {
+      foe.hit = true;
+      blow(war, warrior, foe, him, { heavy: true, great: true, from: x - foe.dir * 10 });
+    }
+    if (foe.hit || (next - x) * foe.dir > CHARGE.past || foe.t >= CHARGE.lasts) {
+      foe.push = foe.dir * (foe.hit ? 60 : 320); // skidding to a halt
+      enter(foe, "recover");
     }
   } else if (foe.state === "whirl") {
     step += (far > 135 ? Math.sign(dx) : 0) * WHIRL.speed;

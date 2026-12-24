@@ -40,8 +40,8 @@ export function DroppedItems({ dropped, javelins, camera, ground, time }) {
   });
 }
 
-export function Stones({ camera, width, ground }) {
-  return stonesBetween(camera - 40, camera + width + 40).map((s) => (
+export function Stones({ camera, width, ground, broken }) {
+  return stonesBetween(camera - 40, camera + width + 40).filter((s) => !broken.some((b) => b.id === s.id)).map((s) => (
     <g key={s.id} transform={`translate(${s.x - camera} ${ground - s.y})`} stroke={INK} strokeWidth="2" strokeLinejoin="round">
       {STONE_LOOKS[(((s.id * 7) % STONE_LOOKS.length) + STONE_LOOKS.length) % STONE_LOOKS.length]}
     </g>

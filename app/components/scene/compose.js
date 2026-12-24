@@ -73,7 +73,7 @@ export function composeScene(man, width) {
       )}
       {/* those that have found him are drawn over him */}
       <Spears spears={man.war.spears.filter((s) => s.in)} camera={camera} ground={ground} />
-      <Stones camera={camera} width={view.width} ground={ground} />
+      <Stones broken={man.war.broken} camera={camera} width={view.width} ground={ground} />
       <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={ground} time={man.time} />
       {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
       <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={ground} />

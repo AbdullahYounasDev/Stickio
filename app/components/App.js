@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { enterFullscreen } from "./Controls";
 import Game from "./Game";
+import InstallButton from "./menu/InstallButton";
 import PracticePicker from "./menu/PracticePicker";
 import { readBest } from "./menu/records";
 import { useSettings } from "./menu/settings";
@@ -66,8 +67,11 @@ export default function App() {
             <span>The Hoplite</span>
           </button>
           {best?.kills > 0 && <p>Best: level {best.level} · {best.kills} enemies defeated</p>}
-          <button className="options" onClick={() => setPicking(true)}>Practice</button>
-          <button className="options" onClick={() => setOptions(true)}>Settings</button>
+          <div className="row">
+            <button className="options" onClick={() => setPicking(true)}>Practice</button>
+            <button className="options" onClick={() => setOptions(true)}>Settings</button>
+            <InstallButton />
+          </div>
           {options && <SettingsPanel settings={settings} onBack={() => setOptions(false)} />}
         </div>
       )}
