@@ -391,7 +391,7 @@ export default function Game({ settings, onRestart, onMenu }) {
       // Fresh copies, which the war may change.
       warrior = { ...warrior };
       war = { ...war, lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })) };
-      updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth });
+      updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth, crouch });
 
       // The camera follows, showing a little more of what lies ahead.
       const target = x - viewWidth * (0.5 - 0.08 * facing);

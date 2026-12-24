@@ -6,7 +6,7 @@ import { HURL, IMPALE } from "../spartan/impale";
 import { blow, dent } from "./blows";
 import { parry, spearable, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
-import { LOCKED, spearMoves, updateSpears } from "./spear";
+import { CHARGE_SPEED, LOCKED, spearMoves, updateSpears } from "./spear";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY, SPEAR_EVERY } from "./types";
@@ -348,7 +348,7 @@ function moveFoe(war, warrior, foe, dt, him, place) {
     if (!foe.hit && foe.t >= 0.07) {
       foe.hit = true;
       // step back or jump high and it cuts only air
-      if (far <= Math.max(116, place + 34) && Math.abs(y - foe.y) < 80) blow(war, warrior, foe, him);
+      if (far <= Math.max(116, place + 34) && Math.abs(y - foe.y) < (ENEMIES[foe.kind].reach ? 95 : 80)) blow(war, warrior, foe, him);
     }
     if (foe.t >= kind.strike) [foe.state, foe.t] = ["recover", 0];
   } else if (foe.state === "recover" && foe.t >= foe.power.recover) [foe.state, foe.t] = ["stand", 0];
@@ -366,7 +366,7 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   }
 
   foe.x += step * dt;
-  foe.cycle = (foe.cycle + (foe.walk * foe.power.speed * dt) / 78) % 1;
+  foe.cycle = (foe.cycle + foe.walk * dt * (foe.state === "charge" ? CHARGE_SPEED / 182 : foe.power.speed / 78)) % 1;
   const floor = surface(foe.x);
   if (floor > PIT) foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt)); // hops ledges and trenches
 }
@@ -386,7 +386,7 @@ function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
 }
 
 // Advances the battle by one frame. It changes `war` and `warrior`, which must be fresh copies.
-export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
+export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch = 0 }) {
   const dir = facing < 0 ? -1 : 1;
   warrior.hurt = Math.max(0, warrior.hurt - dt);
 
@@ -402,7 +402,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
   war.quake = Math.max(0, war.quake - dt);
   if (war.trophy && (war.trophy = { ...war.trophy, t: war.trophy.t + dt }).t > 25) war.trophy = null;
   if (war.planted && (war.planted = { ...war.planted, t: war.planted.t + dt }).t > 20) war.planted = null;
-  updateSpears(war, warrior, dt, { x, y, dir });
+  updateSpears(war, warrior, dt, { x, y, dir, crouch });
   updateGore(war, dt);
 
   for (const foe of war.foes) {

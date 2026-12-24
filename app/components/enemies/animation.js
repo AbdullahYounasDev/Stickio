@@ -2,21 +2,9 @@
 // marching, winding up, striking, reeling from a hit and going down.
 // Angles are those of the skeleton; "world" arm angles hang down at 0 and reach forward negative.
 import { makePose } from "../pose";
+import { spearMotion } from "./spearMotion";
+import { blend, clamp, ease, mix, track } from "./tween";
 import { IMPACT_AT } from "./warlord";
-
-const mix = (a, b, t) => a + (b - a) * t;
-const clamp = (t) => Math.min(1, Math.max(0, t));
-const ease = (t) => clamp(t) ** 2 * (3 - 2 * clamp(t));
-const blend = (a, b, t) => a.map((v, n) => mix(v, b[n], ease(t)));
-
-// Keys are [moment, ...values]; returns the values at time t.
-function track(keys, t) {
-  const i = keys.findIndex(([at]) => at >= t);
-  if (i === 0) return keys[0].slice(1);
-  if (i < 0) return keys[keys.length - 1].slice(1);
-  const [a, b] = [keys[i - 1], keys[i]];
-  return blend(a.slice(1), b.slice(1), (t - a[0]) / (b[0] - a[0]));
-}
 
 // [seconds, pelvis height, spine, head, near hip, near knee, far hip, far knee, near arm, near elbow, far arm, far elbow]
 const FALL = {
@@ -40,37 +28,6 @@ const FALL = {
     [1.5, 11, 270, -2, 85, 8, 91, 4, -92, -6, -86, -10],
   ],
 };
-
-// The spearman: [spear arm, elbow, spear angle, shield arm, elbow, lean, crouch]
-const SPEAR = {
-  ready: [-12, -66, 50, -52, -38, 2, 0.14],
-  draw: [34, -104, 86, -62, -34, -6, 0.22], // drawing back to thrust
-  thrust: [-76, -12, 91, -20, -60, 16, 0.3],
-  charge: [-14, -78, 93, -74, -22, 22, 0.3], // spear levelled, head down behind the shield
-  aim: [-212, -46, 76, -90, -6, -16, 0.18],
-  hurl: [-70, -10, 104, -10, -40, 20, 0.24],
-  coil: [40, -60, 118, -60, -44, 4, 0.55],
-  sweep: [-58, -16, 122, -30, -54, 18, 0.62], // low, at the ankles
-  block: [-6, -80, 40, -86, -54, -8, 0.3],
-  stunned: [-10, -20, 140, 14, -10, 24, 0.3], // guard broken: the point in the dirt
-};
-const TELLS = { thrust: "draw", charge: "charge", throw: "aim", sweep: "coil" }; // how each is shown coming
-const ENDS = { thrust: "thrust", charge: "charge", throw: "hurl", sweep: "sweep" };
-
-function spearArms(foe) {
-  const tell = TELLS[foe.attack] ?? "draw", end = ENDS[foe.attack] ?? "thrust";
-  const [from, to, over] = {
-    windup: ["ready", tell, 0.2],
-    strike: ["draw", "thrust", 0.08],
-    charge: ["charge", "charge", 0.1],
-    hurl: ["aim", "hurl", 0.1],
-    sweep: ["coil", "sweep", 0.12],
-    recover: [end, "ready", foe.power.recover * 0.8],
-    block: ["ready", "block", 0.08],
-    stunned: ["block", "stunned", 0.25],
-  }[foe.state] ?? ["ready", "ready", 1];
-  return blend(SPEAR[from], SPEAR[to], foe.t / over);
-}
 
 // Returns the pose, the pelvis height and the angle of the sword or spear.
 export function swordsmanPose(foe, time) {
@@ -109,9 +66,9 @@ export function swordsmanPose(foe, time) {
   const boss = foe.kind === "champion";
   const flying = foe.state === "leap" || foe.state === "entrance";
   const gather = boss && foe.state === "windup" && foe.attack === "leap" ? clamp(foe.t / 0.3) : 0; // crouching to spring
-  const spear = foe.kind === "spearman" ? spearArms(foe) : null;
+  const spear = foe.kind === "spearman" ? spearMotion(foe, time) : null;
   const run = foe.state === "charge" ? 1 : 0;
-  const { pose, height } = makePose({ walk: foe.walk, crouch: spear ? spear[6] : 0.14 + gather * 0.6, air: flying ? 1 : 0, cycle: foe.cycle, time: time + foe.seed, run, spread: spear ? 12 : 10 });
+  const { pose, height } = makePose({ walk: foe.walk, crouch: spear ? 0.14 : 0.14 + gather * 0.6, air: flying ? 1 : 0, cycle: foe.cycle, time: time + foe.seed, run, spread: spear ? 12 : 10 });
   const swing = Math.cos(foe.cycle * Math.PI * 2) * foe.walk;
   const { recover } = foe.power;
   const windup = foe.attack === "wave" ? 0.75 : foe.power.windup * (foe.crush ? 1.7 : 1); // the big blows are raised longer
@@ -133,7 +90,7 @@ export function swordsmanPose(foe, time) {
   // A challenge: axe thrust to the sky, fist clenched, head thrown back.
   const proud = foe.state === "taunt" ? Math.min(1, foe.t / 0.25, Math.max(0, (foe.lasts - foe.t) / 0.25)) : 0;
   if (proud) arms = blend(arms, [-172, -14, -6, -40, -112, -10, -3], proud);
-  if (spear) arms = [...spear.slice(0, 6), 0];
+  if (spear) arms = [...spear.pose.slice(0, 6), 0];
   let [shoulder, elbow, blade, free, freeElbow, lean, sink] = arms;
 
   // His sword arm gone, he punches with the other.
@@ -149,6 +106,15 @@ export function swordsmanPose(foe, time) {
     [shoulder, elbow] = [-24 - 10 * swing, -30]; // the stump stays down
   }
 
+  // Planted: the legs stand as the move says, and the hips ride as high as the longer leg.
+  let tall = height;
+  if (spear?.planted) {
+    const [rHip, rKnee, lHip, lKnee] = spear.pose.slice(6);
+    const reach = (hip, knee) => 56 * Math.cos((hip * Math.PI) / 180) + 54 * Math.cos(((hip + knee) * Math.PI) / 180);
+    tall = Math.max(reach(rHip, rKnee), reach(lHip, lKnee));
+    Object.assign(pose, { rightHip: rHip, rightKnee: rKnee, rightAnkle: -90 - rHip - rKnee, leftHip: lHip, leftKnee: lKnee, leftAnkle: -90 - lHip - lKnee, spine: 180, neck: -4, head: -4 });
+  }
+
   // Reeling: chest thrown back, arms flung, one knee giving.
   const reel = foe.state === "maimed" ? 0.7 + 0.3 * Math.sin(foe.t * 11) : 0;
   const jolt = foe.state === "hurt" ? Math.sin(Math.PI * clamp(foe.t / 0.35)) : reel;
@@ -157,7 +123,7 @@ export function swordsmanPose(foe, time) {
   const step = ["strike", "recover", "stunned", "block"].includes(foe.state) ? sink : 0;
 
   return {
-    height: height - step * 0.5 - jolt * 8,
+    height: tall - step * 0.5 - jolt * 8,
     blade: blade + 40 * jolt,
     pose: {
       ...pose,

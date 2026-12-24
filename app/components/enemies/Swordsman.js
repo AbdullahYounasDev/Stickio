@@ -96,6 +96,14 @@ export default function Swordsman({ foe, time }) {
   // the shoulders sit at the top of the back
   const shoulders = `rotate(${pose.spine}) translate(0 64)`;
 
+  // drawing back to throw, the spear passes behind the head
+  const behind = spearman && foe.attack === "throw" && (foe.state === "windup" || (foe.state === "hurl" && foe.t < 0.05));
+  const weaponArm = (
+    <g transform={shoulders}>
+      <Arm side="right" pose={pose} outfit={outfit} held={armed} lost={foe.lost.right} armour={boss} />
+    </g>
+  );
+
   return (
     <g transform={`translate(0 ${-(height + 6) * size}) scale(${size * foe.dir} ${size})`} opacity={dead ? Math.min(1, (5 - foe.t) * 1.5) : 1} strokeLinecap="round">
       {boss && (
@@ -103,6 +111,7 @@ export default function Swordsman({ foe, time }) {
           <g transform="translate(0 64) rotate(180)"><Cloak time={time} lift={dead ? 0 : Math.max(foe.walk, foe.state === "taunt" ? 0.8 : 0)} /></g>
         </g>
       )}
+      {behind && weaponArm}
       {!shield && (
         <g transform={shoulders}>
           <Arm side="left" pose={pose} outfit={outfit} far lost={foe.lost.left} armour={boss} />
@@ -151,9 +160,7 @@ export default function Swordsman({ foe, time }) {
           <Arm side="left" pose={pose} outfit={outfit} far held={<WickerShield />} />
         </g>
       )}
-      <g transform={shoulders}>
-        <Arm side="right" pose={pose} outfit={outfit} held={armed} lost={foe.lost.right} armour={boss} />
-      </g>
+      {!behind && weaponArm}
     </g>
   );
 }

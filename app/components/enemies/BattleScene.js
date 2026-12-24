@@ -5,7 +5,7 @@ import Swordsman from "./Swordsman";
 import { land } from "../level";
 import Trophy from "./Trophy";
 import { Axe } from "./ChampionLooks";
-import { Spear } from "./SpearmanLooks";
+import Spears from "./Spears";
 import { ENEMIES } from "./types";
 import { cueOf } from "./cues";
 import { spearable } from "./warlord";
@@ -126,11 +126,7 @@ export default function BattleScene({ war, camera, width, ground, time }) {
           <g transform={`rotate(${war.reaper.turn}) translate(0 40)`}><Axe /></g>
         </g>
       )}
-      {war.spears.map((s) => (
-        <g key={s.id} transform={`translate(${s.x - camera} ${ground - s.y - 100}) rotate(${s.dir * 90}) scale(0.75)`}>
-          <Spear />
-        </g>
-      ))}
+      <Spears spears={war.spears.filter((s) => !s.in && seen(s))} camera={camera} ground={ground} />
       <Loose debris={war.debris.filter(seen)} blood={war.blood.filter(seen)} camera={camera} ground={ground} />
     </g>
   );

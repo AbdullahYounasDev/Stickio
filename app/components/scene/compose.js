@@ -3,6 +3,7 @@ import RoadObstacles from "../backdrop/Obstacles";
 import { GROUND } from "../backdrop/paint";
 import { viewOf } from "../camera/zoom";
 import BattleScene from "../enemies/BattleScene";
+import Spears from "../enemies/Spears";
 import { makePose } from "../pose";
 import { Weather } from "../Scenery";
 import { SWORD } from "../spartan/combos";
@@ -60,6 +61,8 @@ export function composeScene(man, width) {
       {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09}>{hero}</g>)}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
       {hero}
+      {/* those that have found him are drawn over him */}
+      <Spears spears={man.war.spears.filter((s) => s.in)} camera={camera} ground={ground} />
       <Stones camera={camera} width={view.width} ground={ground} />
       <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={ground} time={man.time} />
       {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
