@@ -62,13 +62,14 @@ function Yield({ foe }) {
 }
 
 // ground: screen height of world level 0.
-export default function BattleScene({ war, camera, ground, time }) {
+export default function BattleScene({ war, camera, width, ground, time }) {
+  const seen = (thing) => thing.x > camera - 220 && thing.x < camera + width + 220;
   // the fallen lie beneath those still on their feet
-  const foes = [...war.foes].sort((a, b) => (b.state === "dead") - (a.state === "dead"));
+  const foes = war.foes.filter(seen).sort((a, b) => (b.state === "dead") - (a.state === "dead"));
   return (
     <g>
-      <Stains stains={war.stains} camera={camera} ground={ground} />
-      {war.dents.map((d) => <Dent key={d.id} dent={d} camera={camera} ground={ground} />)}
+      <Stains stains={war.stains.filter(seen)} camera={camera} ground={ground} />
+      {war.dents.filter(seen).map((d) => <Dent key={d.id} dent={d} camera={camera} ground={ground} />)}
       {/* the javelin planted with its trophy */}
       {war.trophy && (
         <g transform={`translate(${war.trophy.x - camera} ${ground - war.trophy.y - 45}) scale(0.82)`} opacity={Math.min(1, (25 - war.trophy.t) / 2)}>
@@ -132,7 +133,7 @@ export default function BattleScene({ war, camera, ground, time }) {
           <g transform={`rotate(${war.reaper.turn}) translate(0 40)`}><Axe /></g>
         </g>
       )}
-      <Loose debris={war.debris} blood={war.blood} camera={camera} ground={ground} />
+      <Loose debris={war.debris.filter(seen)} blood={war.blood.filter(seen)} camera={camera} ground={ground} />
       {war.marks.map((m) => (
         <text key={m.id} x={m.x - camera} y={ground - m.y - m.t * 46} opacity={Math.min(1, (0.9 - m.t) * 3)} textAnchor="middle" fontSize="17" fontWeight="bold" fontFamily="Georgia, serif" fill={m.color} stroke="#1c120c" strokeWidth="4" paintOrder="stroke">
           {m.text}

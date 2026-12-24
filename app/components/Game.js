@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Background, { GROUND } from "./Background";
+import { flushSync } from "react-dom";
+import RoadObstacles from "./backdrop/Obstacles";
+import { createBackdrop, GROUND } from "./backdrop/paint";
+import { createGovernor } from "./performance/governor";
+import { createMeter } from "./performance/meter";
 import { Weather } from "./Scenery";
 import { Pad, useMusic } from "./Controls";
 import FallenScreen from "./menu/FallenScreen";
@@ -113,6 +117,10 @@ export default function Game({ settings, onRestart, onMenu }) {
   const [keys] = useState(() => new Set()); // held arrows, from the keyboard or the buttons
   const [upright, setUpright] = useState(false);
   const [before, setBefore] = useState({ kills: 0, level: 1 }); // the best when this life began
+  const backdropRef = useRef(null); // and the land behind them here
+  const meterRef = useRef(null);
+  const qualityRef = useRef(settings.quality);
+  qualityRef.current = settings.quality;
   const canvasRef = useRef(null); // the effects are painted here, outside React
 
   const show = (next) => {
@@ -144,7 +152,21 @@ export default function Game({ settings, onRestart, onMenu }) {
     let frame;
     // A phone starts on the light setting; a slow machine drops to it by itself.
     const fx = createFx(matchMedia("(pointer: coarse)").matches);
-    let spf = 1 / 60, painted = false, skip = false, halve = false, frames = 0;
+    const govern = createGovernor(fx.low);
+    const measure = createMeter();
+    const backdrop = createBackdrop();
+    let painted = false, skip = false;
+
+    const paintBackdrop = () => {
+      const canvas = backdropRef.current;
+      const ctx = canvas?.getContext("2d", { alpha: false });
+      if (!ctx) return;
+      const ratio = Math.min(fx.low ? 1 : 1.5, window.devicePixelRatio || 1);
+      const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
+      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+      const view = viewOf(state.zoom ?? 1, sceneWidth, GROUND);
+      backdrop(ctx, { camera: state.camera ?? state.x - view.width / 2, lift: state.lift, time: state.time, view });
+    };
 
     const paint = () => {
       const canvas = canvasRef.current;
@@ -163,6 +185,7 @@ export default function Game({ settings, onRestart, onMenu }) {
     const resize = () => {
       sceneWidth = (600 * window.innerWidth) / window.innerHeight;
       setWidth(sceneWidth);
+      paintBackdrop(); // a paused game is redrawn too
     };
     const down = (e) => {
       const pause = e.key === "p" || e.key === "P";
@@ -189,9 +212,10 @@ export default function Game({ settings, onRestart, onMenu }) {
     const tick = (now) => {
       // up to a fifteenth of a second, so that a slow phone does not play in slow motion
       let dt = Math.min((now - last) / 1000, 1 / 15);
-      spf += (Math.min((now - last) / 1000, 0.2) - spf) * 0.03;
-      // once a device shows it cannot keep up, lighten the effects and redraw every other frame
-      if (++frames > 90 && spf > 1 / 40) fx.low = halve = true;
+      const frameTime = (now - last) / 1000;
+      // a device that cannot keep up is given less to draw
+      const { low, half } = govern(frameTime, qualityRef.current);
+      fx.low = low;
       last = now;
 
       let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, born, pace: wind, run, warrior, zoom, war, lite } = state;
@@ -380,12 +404,14 @@ export default function Game({ settings, onRestart, onMenu }) {
       [...spartanSounds(before, state), ...warSounds(before.war, war)].forEach((name) => sfx.play(name));
       direct(fx, before, state, dt);
       updateFx(fx, dt);
-      // A slow device redraws every other frame: a steady 30 beats a stuttering 60.
-      skip = halve && !skip;
+      measure(meterRef.current, frameTime, () => `${state.war.foes.length} enemies · ${state.war.blood.length} drops · ${fx.parts.length} sparks · ${fx.low ? "low" : "high"}${half ? ", half rate" : ""}`);
+      skip = half && !skip;
       if (!skip) {
         state.lite = fx.low;
         paint();
-        setMan(state);
+        paintBackdrop();
+        // at once, so that the figures never lag a frame behind the ground under them
+        flushSync(() => setMan(state));
       }
       frame = requestAnimationFrame(tick);
     };
@@ -447,11 +473,13 @@ export default function Game({ settings, onRestart, onMenu }) {
   const slam = impact?.big && impact.t < 0.45 ? (1 - impact.t / 0.45) * 9 : 0;
   const shake = Math.max(slam, man.war.quake * 16); // the Warlord shakes it too
 
+  const jolt = shake ? { transform: `translate3d(${Math.sin(man.time * 95) * shake}px, ${Math.cos(man.time * 80) * shake}px, 0)` } : undefined;
+
   const move = man.warrior.action?.name === "sword" ? man.warrior.action.move : null;
   const through = move ? man.warrior.action.t / SWORD[move].time : 0;
   const charging = move === "comet" && through > 0.16 && through < 0.66;
   // the wheel and the comet leave copies of him hanging in the air behind
-  const echoes = charging || (move === "wheel" && through > 0.12 && through < 0.8) ? (man.lite ? [2, 1] : [4, 3, 2, 1]) : [];
+  const echoes = charging || (move === "wheel" && through > 0.12 && through < 0.8) ? (man.lite ? [] : [4, 3, 2, 1]) : [];
 
   return (
     <>
@@ -467,9 +495,11 @@ export default function Game({ settings, onRestart, onMenu }) {
     {dead && <FallenScreen level={level} kills={kills} seconds={man.time - man.born} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
     {settings.actions && <Pad keys={keys} warrior={man.warrior} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
-    <svg className="scene" style={shake ? { transform: `translate3d(${Math.sin(man.time * 95) * shake}px, ${Math.cos(man.time * 80) * shake}px, 0)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
-      <Background width={view.width} top={view.top} camera={camera} lift={man.lift} time={man.time} />
-      <BattleScene war={man.war} camera={camera} ground={GROUND + man.lift} time={man.time} />
+    {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}
+    <canvas ref={backdropRef} className="backdrop" style={jolt} aria-hidden="true" />
+    <svg className="scene" style={jolt} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
+      <RoadObstacles camera={camera} width={view.width} lift={man.lift} />
+      <BattleScene war={man.war} camera={camera} width={view.width} ground={GROUND + man.lift} time={man.time} />
       {man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={GROUND + man.lift} time={man.time} scale={SCALE} lite={man.lite} />}
       {echoes.map((n) => <use key={n} href="#hero" transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09} />)}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}

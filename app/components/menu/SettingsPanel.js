@@ -67,6 +67,18 @@ export default function SettingsPanel({ settings, onBack }) {
         Full screen
       </label>
       {!canFull && <p>This browser has no full screen. Use Share → Add to Home Screen, then open Stickio from there.</p>}
+      <label>
+        Graphics
+        <select value={s.quality} onChange={(e) => s.setQuality(e.target.value)}>
+          <option value="auto">Auto</option>
+          <option value="high">High</option>
+          <option value="low">Low (smoothest)</option>
+        </select>
+      </label>
+      <label>
+        <input type="checkbox" checked={s.meter} onChange={(e) => s.setMeter(e.target.checked)} />
+        Show speed (fps)
+      </label>
       <button autoFocus onClick={onBack}>Back</button>
     </Overlay>
   );

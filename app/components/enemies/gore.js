@@ -20,7 +20,7 @@ export function spurt(war, x, y, dir, count, force = 1) {
 
 // A head or a sword, sent spinning.
 export function fling(war, kind, x, y, vx, vy, dir, extra) {
-  war.debris = [...war.debris, { id: war.next++, kind, x, y, vx, vy, dir, turn: 0, spin: between(200, 520) * dir, t: 0, ...extra }].slice(-14);
+  war.debris = [...war.debris, { id: war.next++, kind, x, y, vx, vy, dir, turn: 0, spin: between(200, 520) * dir, t: 0, ...extra }].slice(war.lite ? -6 : -14);
 }
 
 export function updateGore(war, dt) {

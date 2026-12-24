@@ -415,7 +415,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
       }
     }
   }
-  war.foes = war.foes.filter((f) => !(f.state === "dead" && f.t > CORPSE_LASTS) && Math.abs(f.x - x) < 2400);
+  war.foes = war.foes.filter((f) => !(f.state === "dead" && f.t > (war.lite ? CORPSE_LASTS / 2 : CORPSE_LASTS)) && Math.abs(f.x - x) < 2400);
 
   const level = levelOf(war.heat);
   if (level > war.level && !warrior.dead) mark(war, x, y + 235, `LEVEL ${level}`, "#ffd35a");
