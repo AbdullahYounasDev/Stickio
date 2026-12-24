@@ -12,3 +12,6 @@ export default function Javelin() {
     </g>
   );
 }
+
+// drawn once, then stamped (see scene/paintTree)
+Javelin.still = true;

@@ -1,6 +1,4 @@
 import { renderArmy } from "./crowd";
-import { duckMusic } from "./music";
-import { voice } from "./voice";
 import { gainFor, NORMAL } from "./volume";
 
 // Sound effects, made by the browser as they are needed, so there are no recordings
@@ -81,28 +79,7 @@ const cry = (from, to, length, level, at = 0) => {
   air({ at, length, from: 900, to: 450, level: level * 1.6, q: 5, attack: 0.03 });
 };
 
-// The rumble in a great man's chest, under his spoken words.
-const growl = (length) => {
-  const t = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  const rasp = ctx.createOscillator();
-  const depth = ctx.createGain();
-  const gain = ctx.createGain();
-  const filter = ctx.createBiquadFilter();
-  [osc.type, osc.frequency.value, rasp.frequency.value, depth.gain.value] = ["sawtooth", 52, 27, 0.07];
-  [filter.type, filter.frequency.value] = ["lowpass", 420];
-  gain.gain.setValueAtTime(0.001, t);
-  gain.gain.linearRampToValueAtTime(0.13, t + 0.12);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
-  rasp.connect(depth).connect(gain.gain);
-  osc.connect(filter).connect(gain).connect(out);
-  for (const node of [osc, rasp]) {
-    node.start(t);
-    node.stop(t + length);
-  }
-};
-
-export const SOUNDS = {
+const SOUNDS = {
   armyCry: () => {
     if (!army) return;
     const source = ctx.createBufferSource();
@@ -183,20 +160,10 @@ export const sfx = {
   },
   // Call from a tap or key press: browsers allow sound only after one.
   unlock() {
-    voice.unlock();
     if (engine()?.state === "suspended" && !document.hidden) ctx.resume();
   },
-  // name: one of SOUNDS, or "say:" and a line to be spoken.
+  // name: one of SOUNDS.
   play(name) {
-    if (!this.on || ctx?.state !== "running") return;
-    if (!name.startsWith("say:")) return SOUNDS[name]();
-    const words = name.slice(4);
-    const length = 0.8 + words.length * 0.07;
-    growl(length);
-    duckMusic(length); // the music makes way for him
-    voice.say(words, volume / NORMAL);
-  },
-  hush() {
-    voice.hush();
+    if (this.on && ctx?.state === "running") SOUNDS[name]();
   },
 };

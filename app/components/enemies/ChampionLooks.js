@@ -78,3 +78,6 @@ export function Cloak({ time = 0, lift = 0 }) {
     </g>
   );
 }
+
+// drawn once, then stamped (see scene/paintTree)
+Axe.still = Breastplate.still = Pauldron.still = true;

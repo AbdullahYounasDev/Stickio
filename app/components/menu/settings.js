@@ -16,7 +16,7 @@ function useChoice(key, first) {
 }
 
 export function useSettings() {
-  const [quality, setQuality] = useChoice("stickio-quality", "auto");
+  const [quality, setQuality] = useChoice("stickio-graphics", "low");
   const [meter, setMeter] = useChoice("stickio-meter", "off");
   const [actions, setActions] = useActions();
   const [music, setMusic] = useMusicSetting();

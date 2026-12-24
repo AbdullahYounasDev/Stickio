@@ -615,15 +615,6 @@ main {
   color: #e8b84a;
 }
 
-/* the land, painted behind the figures */
-.backdrop {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-}
-
 .meter-readout {
   position: fixed;
   left: 50%;

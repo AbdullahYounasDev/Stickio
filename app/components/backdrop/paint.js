@@ -144,8 +144,11 @@ export function createBackdrop() {
     const { canvas } = ctx;
     const s = canvas.height / height;
     art ??= shapes();
-    ctx.setTransform(s, 0, 0, s, (canvas.width - width * s) / 2, -top * s);
+    const { e, f } = ctx.getTransform(); // any shake already on it
+    ctx.setTransform(s, 0, 0, s, (canvas.width - width * s) / 2 + e, -top * s + f);
     ctx.lineCap = ctx.lineJoin = "round";
+    ctx.globalAlpha = 1; // whatever was painted last must not show through
+    ctx.setLineDash([]);
 
     // The colour washes only change when the camera stands nearer or further.
     if (paints?.top !== top || paints.width !== width) {

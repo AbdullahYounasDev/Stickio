@@ -27,3 +27,6 @@ export default function JavelinCase({ count }) {
     </g>
   );
 }
+
+// drawn once, then stamped (see scene/paintTree)
+CaseBody.still = true;

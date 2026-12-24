@@ -99,7 +99,6 @@ export function warSounds(before, after) {
       if (foe.slams > was.slams || (foe.crush && foe.hit && !was.hit)) sounds.push("slam");
       if (foe.parries > was.parries) sounds.push("clang");
       if (foe.state === "stunned" && was.state !== "stunned") sounds.push("break");
-      if (foe.say && foe.say.text !== was.say?.text) sounds.push(`say:${foe.say.text}`);
       if (foe.state === "yield" && was.state !== "yield") sounds.push("break");
       // the clock ticking away
       if (foe.state === "yield" && !foe.doomed && Math.floor(foe.t) !== Math.floor(was.t)) sounds.push("tap");

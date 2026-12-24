@@ -1,0 +1,72 @@
+// Everything that stands on the land at one moment, as SVG elements for scene/paintTree.js.
+import RoadObstacles from "../backdrop/Obstacles";
+import { GROUND } from "../backdrop/paint";
+import { viewOf } from "../camera/zoom";
+import BattleScene from "../enemies/BattleScene";
+import { makePose } from "../pose";
+import { Weather } from "../Scenery";
+import { SWORD } from "../spartan/combos";
+import { ThrownJavelins } from "../spartan/Effects";
+import { DroppedItems, Stones } from "../spartan/Items";
+import { spartanPose, STANCE } from "../spartan/moves";
+import Spartan from "../spartan/Spartan";
+import { CometFlame, Phalanx, SkySword } from "../spartan/Ultimates";
+
+export const SCALE = 0.75; // size of the man in the scene
+
+// man: the game's state. width: how wide the scene is at zoom 1.
+export function composeScene(man, width) {
+  // Each foot rests on the ground beneath it.
+  const forward = Math.sign(man.facing || 1);
+  const { pose: stance, height } = makePose({ ...man, spread: STANCE }, {
+    right: (man.feet.right - man.drawY) / SCALE,
+    left: (man.feet.left - man.drawY) / SCALE,
+  });
+  const { pose, gear } = spartanPose(stance, man);
+
+  const view = viewOf(man.zoom ?? 1, width, GROUND);
+  const camera = man.camera ?? man.x - view.width / 2;
+  const ground = GROUND + man.lift;
+  const x = man.x - camera; // where the man is on screen
+  const pelvisY = ground - man.drawY - (height + 6) * SCALE;
+  let turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
+  // A spinning slash turns him right round.
+  const spin = gear?.spin ?? 1;
+  if (spin !== 1) turn *= (spin < 0 ? -1 : 1) * Math.max(0.55, Math.abs(spin));
+
+  // The ground shakes under a slam, and the Warlord shakes it too.
+  const impact = man.warrior.impact;
+  const slam = impact?.big && impact.t < 0.45 ? (1 - impact.t / 0.45) * 9 : 0;
+  const shake = Math.max(slam, man.war.quake * 16);
+  const jolt = shake ? [Math.sin(man.time * 95) * shake, Math.cos(man.time * 80) * shake] : [0, 0];
+
+  const move = man.warrior.action?.name === "sword" ? man.warrior.action.move : null;
+  const through = move ? man.warrior.action.t / SWORD[move].time : 0;
+  const charging = move === "comet" && through > 0.16 && through < 0.66;
+  // the wheel and the comet leave copies of him hanging in the air behind
+  const echoes = !man.lite && (charging || (move === "wheel" && through > 0.12 && through < 0.8)) ? [4, 3, 2, 1] : [];
+
+  const hero = (
+    <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${gear?.roll ?? 0} 0 -30)`}>
+      <Spartan pose={pose} gear={gear} time={man.time} wind={spin === 1 ? man.pace * (0.45 + 0.55 * man.run) : 1} facingLeft={turn < 0} />
+    </g>
+  );
+
+  const art = (
+    <g>
+      <RoadObstacles camera={camera} width={view.width} lift={man.lift} />
+      <BattleScene war={man.war} camera={camera} width={view.width} ground={ground} time={man.time} />
+      {man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={ground} time={man.time} scale={SCALE} lite={man.lite} />}
+      {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09}>{hero}</g>)}
+      {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
+      {hero}
+      <Stones camera={camera} width={view.width} ground={ground} />
+      <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={ground} time={man.time} />
+      {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
+      <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={ground} />
+      <Weather lite={man.lite} width={view.width} top={view.top} time={man.time} camera={camera} />
+    </g>
+  );
+
+  return { view, camera, art, jolt };
+}

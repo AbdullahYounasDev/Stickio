@@ -1,12 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import RoadObstacles from "./backdrop/Obstacles";
 import { createBackdrop, GROUND } from "./backdrop/paint";
 import { createGovernor } from "./performance/governor";
 import { createMeter } from "./performance/meter";
-import { Weather } from "./Scenery";
 import { Pad, useMusic } from "./Controls";
 import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
@@ -15,24 +12,21 @@ import Gear from "./menu/Gear";
 import { sfx } from "./sfx";
 import { spartanSounds, warSounds } from "./spartan/sounds";
 import { MARCH, RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
-import { PowerGauge, ThrownJavelins } from "./spartan/Effects";
+import { PowerGauge } from "./spartan/Effects";
 import { BATTLE, updateBattle } from "./enemies/battle";
 import { heatAfterFall } from "./enemies/difficulty";
-import BattleScene from "./enemies/BattleScene";
-import { spartanPose, STANCE } from "./spartan/moves";
+import { STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
-import Spartan from "./spartan/Spartan";
-import { DroppedItems, Stones } from "./spartan/Items";
 import { EXECUTE, leapOf, SWORD, ULTIMATES } from "./spartan/combos";
 import { distanceOf, IMPALE, riseOf, stoopOf } from "./spartan/impale";
-import { CometFlame, Phalanx, SkySword } from "./spartan/Ultimates";
 import { direct } from "./effects/director";
 import { drawFx } from "./effects/draw";
 import { busy, createFx, updateFx } from "./effects/particles";
 import { ceiling, surface, terrain } from "./level";
-import { footPositions, GAIT, makePose, mix } from "./pose";
+import { footPositions, GAIT, mix } from "./pose";
+import { composeScene, SCALE } from "./scene/compose";
+import { paintTree } from "./scene/paintTree";
 
-const SCALE = 0.75; // size of the man in the scene
 const JUMP_SPEED = 540;
 const GRAVITY = 1500;
 const WINDUP = 0.09; // a short dip before leaving the ground
@@ -66,7 +60,7 @@ function footing({ x, y, dir, walk, crouch, cycle, run, spread }) {
 const START = {
   x: 60, camera: null, y: 0, drawY: 0, vy: 0, vx: 0, grounded: true, windup: 0, land: 0,
   walk: 0, crouch: 0, air: 0, cycle: 0, time: 0, dir: 1, facing: 1,
-  feet: { right: 0, left: 0 }, slope: 0, lift: 0, born: 0, pace: 0, run: 0, warrior: WARRIOR, zoom: null, war: BATTLE,
+  feet: { right: 0, left: 0 }, slope: 0, lift: 0, clock: 0, pace: 0, run: 0, warrior: WARRIOR, zoom: null, war: BATTLE,
 };
 
 // The game's name for a key: the arrows, and the Spartan's power, sword, javelin and shield.
@@ -106,7 +100,6 @@ function stoop(t) {
 
 // The world's seed is already chosen (see App).
 export default function Game({ settings, onRestart, onMenu }) {
-  const [width, setWidth] = useState(1000);
   const [man, setMan] = useState(START);
   // The menu showing, if any (see menu/GameMenu). The game stands still while one is up.
   const [screen, setScreen] = useState(null);
@@ -117,7 +110,7 @@ export default function Game({ settings, onRestart, onMenu }) {
   const [keys] = useState(() => new Set()); // held arrows, from the keyboard or the buttons
   const [upright, setUpright] = useState(false);
   const [before, setBefore] = useState({ kills: 0, level: 1 }); // the best when this life began
-  const backdropRef = useRef(null); // and the land behind them here
+  const sceneRef = useRef(null); // and the land and the figures here
   const meterRef = useRef(null);
   const qualityRef = useRef(settings.quality);
   qualityRef.current = settings.quality;
@@ -128,7 +121,6 @@ export default function Game({ settings, onRestart, onMenu }) {
     // settings and questions lead back to where they were opened from
     beneath.current = next && next !== "pause" ? screenRef.current : null;
     if (next && !screenRef.current) {
-      sfx.hush(); // a line half spoken stops with the game
       keys.clear();
     }
     screenRef.current = next;
@@ -143,7 +135,6 @@ export default function Game({ settings, onRestart, onMenu }) {
   const interrupt = () => !screenRef.current && !deadRef.current && show("pause");
 
   useEffect(() => setBefore(readBest()), []);
-  useEffect(() => () => sfx.hush(), []);
 
   useEffect(() => {
     let sceneWidth = 1000;
@@ -155,17 +146,25 @@ export default function Game({ settings, onRestart, onMenu }) {
     const govern = createGovernor(fx.low);
     const measure = createMeter();
     const backdrop = createBackdrop();
-    let painted = false, skip = false;
+    let painted = false, skip = false, told = 0;
 
-    const paintBackdrop = () => {
-      const canvas = backdropRef.current;
+    // The land first, then everyone on it, on one canvas.
+    const paintScene = () => {
+      const canvas = sceneRef.current;
       const ctx = canvas?.getContext("2d", { alpha: false });
       if (!ctx) return;
-      const ratio = Math.min(fx.low ? 1 : 1.5, window.devicePixelRatio || 1);
+      const ratio = Math.min(fx.low ? 1.5 : 2, window.devicePixelRatio || 1);
       const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-      const view = viewOf(state.zoom ?? 1, sceneWidth, GROUND);
-      backdrop(ctx, { camera: state.camera ?? state.x - view.width / 2, lift: state.lift, time: state.time, view });
+      const { view, camera, art, jolt } = composeScene({ ...state, lite: fx.low }, sceneWidth);
+      const s = height / view.height;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.translate(jolt[0] * ratio, jolt[1] * ratio); // the shake of a heavy blow
+      const shaken = ctx.getTransform();
+      backdrop(ctx, { camera, lift: state.lift, time: state.time, view });
+      ctx.setTransform(s, 0, 0, s, (width - view.width * s) / 2 + shaken.e, -view.top * s + shaken.f);
+      ctx.miterLimit = 4;
+      paintTree(ctx, art);
     };
 
     const paint = () => {
@@ -184,8 +183,7 @@ export default function Game({ settings, onRestart, onMenu }) {
 
     const resize = () => {
       sceneWidth = (600 * window.innerWidth) / window.innerHeight;
-      setWidth(sceneWidth);
-      paintBackdrop(); // a paused game is redrawn too
+      paintScene(); // a paused game is redrawn too
     };
     const down = (e) => {
       const pause = e.key === "p" || e.key === "P";
@@ -218,7 +216,7 @@ export default function Game({ settings, onRestart, onMenu }) {
       fx.low = low;
       last = now;
 
-      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, born, pace: wind, run, warrior, zoom, war, lite } = state;
+      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite } = state;
       if (screenRef.current || uprightRef.current) {
         frame = requestAnimationFrame(tick);
         return;
@@ -242,7 +240,6 @@ export default function Game({ settings, onRestart, onMenu }) {
       // Rising again after a defeat.
       if (warrior.dead && keys.delete("Revive")) {
         warrior = { ...WARRIOR, spent: warrior.spent };
-        born = time;
         setBefore(readBest());
         // the battle starts again, a little easier than where he fell
         const heat = heatAfterFall(war.heat);
@@ -369,6 +366,7 @@ export default function Game({ settings, onRestart, onMenu }) {
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
       time += dt;
+      if (!warrior.dead) clock += dt; // the score's clock stops when he falls
 
       // Feet and body glide between heights instead of snapping to them.
       if (grounded) {
@@ -400,7 +398,7 @@ export default function Game({ settings, onRestart, onMenu }) {
       camera = camera === null ? x - viewWidth / 2 : ease(camera, target, 4, dt);
 
       const before = state;
-      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, born, pace: wind, run, warrior, zoom, war, lite };
+      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite };
       [...spartanSounds(before, state), ...warSounds(before.war, war)].forEach((name) => sfx.play(name));
       direct(fx, before, state, dt);
       updateFx(fx, dt);
@@ -409,9 +407,12 @@ export default function Game({ settings, onRestart, onMenu }) {
       if (!skip) {
         state.lite = fx.low;
         paint();
-        paintBackdrop();
-        // at once, so that the figures never lag a frame behind the ground under them
-        flushSync(() => setMan(state));
+        paintScene();
+        // The bars and numbers need not change sixty times a second.
+        if (now - told > 100 || state.warrior.dead !== before.warrior.dead) {
+          told = now;
+          setMan(state);
+        }
       }
       frame = requestAnimationFrame(tick);
     };
@@ -445,73 +446,29 @@ export default function Game({ settings, onRestart, onMenu }) {
     };
   }, [keys]);
 
-  // Each foot rests on the ground beneath it.
-  const forward = Math.sign(man.facing || 1);
-  const { pose: stance, height } = makePose({ ...man, spread: STANCE }, {
-    right: (man.feet.right - man.drawY) / SCALE,
-    left: (man.feet.left - man.drawY) / SCALE,
-  });
-
-  const { pose, gear } = spartanPose(stance, man);
-
-  const view = viewOf(man.zoom ?? 1, width, GROUND);
-  const camera = man.camera ?? man.x - view.width / 2;
-  const x = man.x - camera; // where the man is on screen
-  const pelvisY = GROUND + man.lift - man.drawY - (height + 6) * SCALE;
   // in settings it plays on, so that its level can be heard
   useMusic(settings.music && (!screen || screen === "settings") && !upright);
   const { dead } = man.warrior;
   deadRef.current = dead;
   const { kills, level } = man.war;
   useEffect(() => keepBest(kills, level), [kills, level]);
-  let turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
-  // A spinning slash turns him right round.
-  const spin = gear?.spin ?? 1;
-  if (spin !== 1) turn *= (spin < 0 ? -1 : 1) * Math.max(0.55, Math.abs(spin));
-  // The ground shakes under a slam.
-  const impact = man.warrior.impact;
-  const slam = impact?.big && impact.t < 0.45 ? (1 - impact.t / 0.45) * 9 : 0;
-  const shake = Math.max(slam, man.war.quake * 16); // the Warlord shakes it too
-
-  const jolt = shake ? { transform: `translate3d(${Math.sin(man.time * 95) * shake}px, ${Math.cos(man.time * 80) * shake}px, 0)` } : undefined;
-
-  const move = man.warrior.action?.name === "sword" ? man.warrior.action.move : null;
-  const through = move ? man.warrior.action.t / SWORD[move].time : 0;
-  const charging = move === "comet" && through > 0.16 && through < 0.66;
-  // the wheel and the comet leave copies of him hanging in the air behind
-  const echoes = charging || (move === "wheel" && through > 0.12 && through < 0.8) ? (man.lite ? [] : [4, 3, 2, 1]) : [];
 
   return (
     <>
     <div className="hud left">Sparta · The Hoplite</div>
     <div className="hud right">
-      <span>{Math.floor(man.time)} s</span>
+      <span>{Math.floor(man.clock)} s</span>
       <button onClick={(e) => { show("pause"); e.currentTarget.blur(); }}>❚❚ Pause</button>
       <button className="gear" aria-label="Settings" onClick={(e) => { show("settings"); e.currentTarget.blur(); }}>
         <Gear />
       </button>
     </div>
     <PowerGauge warrior={man.warrior} kills={kills} level={level} />
-    {dead && <FallenScreen level={level} kills={kills} seconds={man.time - man.born} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
+    {dead && <FallenScreen level={level} kills={kills} seconds={man.clock} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
     {settings.actions && <Pad keys={keys} warrior={man.warrior} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}
-    <canvas ref={backdropRef} className="backdrop" style={jolt} aria-hidden="true" />
-    <svg className="scene" style={jolt} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
-      <RoadObstacles camera={camera} width={view.width} lift={man.lift} />
-      <BattleScene war={man.war} camera={camera} width={view.width} ground={GROUND + man.lift} time={man.time} />
-      {man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={GROUND + man.lift} time={man.time} scale={SCALE} lite={man.lite} />}
-      {echoes.map((n) => <use key={n} href="#hero" transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09} />)}
-      {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
-      <g id="hero" transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${gear?.roll ?? 0} 0 -30)`}>
-        <Spartan pose={pose} gear={gear} time={man.time} wind={spin === 1 ? man.pace * (0.45 + 0.55 * man.run) : 1} facingLeft={turn < 0} />
-      </g>
-      <Stones camera={camera} width={view.width} ground={GROUND + man.lift} />
-      <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={GROUND + man.lift} time={man.time} />
-      {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={GROUND + man.lift} />}
-      <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={GROUND + man.lift} />
-      <Weather lite={man.lite} width={view.width} top={view.top} time={man.time} camera={camera} />
-    </svg>
+    <canvas ref={sceneRef} className="scene" aria-hidden="true" />
     <canvas ref={canvasRef} className="fx" aria-hidden="true" />
     </>
   );

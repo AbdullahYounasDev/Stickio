@@ -85,7 +85,7 @@ export function swordsmanPose(foe, time) {
 
   // [sword arm, elbow, blade, free arm, free elbow, lean, drop of the pelvis]
   // The Warlord walks tall with his axe laid back over his shoulder.
-  const ready = boss ? [-32 + 3 * swing, -128, -48, 8 - 18 * swing, -26, -6, -2] : [-34 + 12 * swing, -62, 44, -52 - 14 * swing, -74, 0, 0];
+  const ready = boss ? [-32 + 3 * swing, -128, -48, 8 - 18 * swing, -26, -6, -2] : [-30 + 10 * swing, -58, 34, 20 - 24 * swing, -52, 0, 0]; // sword out in front, the other hand back
   const raised = [-188, -58, -62, -84, -30, -10, -2];
   const cut = [-46, -10, 138, 14, -50, 22, 14];
   let arms = ready;

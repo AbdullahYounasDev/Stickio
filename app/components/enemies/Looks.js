@@ -49,7 +49,8 @@ export function Head({ dead, seed, time = 0 }) {
 // brass guard with curled ends, wrapped grip and a heavy pommel.
 export function Blade() {
   return (
-    <g stroke={INK} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
+    // a sabre: the edge leads, on the rounded side, and the point sweeps back
+    <g stroke={INK} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" transform="scale(-1 1)">
       <path d="M-5 -10 C-7 -34 -6 -60 4 -80 C9 -90 16 -97 24 -100 C20 -90 17 -80 16 -70 L11 -66 C8 -48 6 -28 6 -10 Z" fill="#e8eef5" />
       <path d="M-5 -10 C-7 -34 -6 -60 4 -80 C9 -90 16 -97 24 -100 C13 -86 6 -70 3 -50 C1 -36 1 -22 1 -10 Z" fill="#93a1b3" stroke="none" />
       <path d="M2 -16 C1 -40 4 -62 11 -78" fill="none" stroke="#5f6d80" strokeWidth="2" />
@@ -62,3 +63,6 @@ export function Blade() {
     </g>
   );
 }
+
+// drawn once, then stamped (see scene/paintTree)
+Blade.still = true;

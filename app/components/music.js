@@ -214,16 +214,8 @@ function createPlayer() {
   return {
     play: () => ctx.resume(),
     hold: () => ctx.suspend(),
-    // falls back for a while, so that something else can be heard
-    duck: (seconds) => {
-      const t = ctx.currentTime;
-      knob.gain.cancelScheduledValues(t);
-      knob.gain.setTargetAtTime(gainFor(volume) * 0.35, t, 0.08);
-      knob.gain.setTargetAtTime(gainFor(volume), t + seconds, 0.35);
-    },
   };
 }
 
 // Call from a tap or key press: browsers allow sound only after one.
 export const music = () => (player ??= createPlayer());
-export const duckMusic = (seconds) => player?.duck(seconds);

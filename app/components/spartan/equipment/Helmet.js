@@ -34,3 +34,8 @@ export function BareHead() {
     </g>
   );
 }
+
+// drawn once, then stamped (see scene/paintTree)
+BareHead.still = true;
+// the crest sways: a few looks of it are enough
+Helmet.still = ({ time = 0, wind = 0 }) => `${Math.round((-38 - wind * 12 + Math.sin(time * 6) * (1 + wind * 5)) / 2)}`;

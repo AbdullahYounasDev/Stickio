@@ -29,3 +29,7 @@ export function Pteruges({ swing }) {
     </g>
   );
 }
+
+// drawn once, then stamped (see scene/paintTree)
+Cuirass.still = true;
+Pteruges.still = ({ swing }) => Math.round(swing * 5);

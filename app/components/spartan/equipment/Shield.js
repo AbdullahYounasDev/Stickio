@@ -72,3 +72,8 @@ export function ArmStrap() {
     </g>
   );
 }
+
+// drawn once, then stamped (see scene/paintTree)
+// the front turns smoothly as it is raised: whole degrees are near enough
+ShieldFront.still = ({ turn = 11 }) => `${Math.round(turn)}`;
+ShieldInside.still = Cracks.still = BrokenShield.still = ArmStrap.still = true;

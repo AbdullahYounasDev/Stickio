@@ -70,9 +70,9 @@ export default function SettingsPanel({ settings, onBack }) {
       <label>
         Graphics
         <select value={s.quality} onChange={(e) => s.setQuality(e.target.value)}>
+          <option value="low">Low (smoothest)</option>
           <option value="auto">Auto</option>
           <option value="high">High</option>
-          <option value="low">Low (smoothest)</option>
         </select>
       </label>
       <label>

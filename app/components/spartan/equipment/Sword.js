@@ -38,3 +38,6 @@ export function Scabbard({ full }) {
     </g>
   );
 }
+
+// drawn once, then stamped (see scene/paintTree)
+Sword.still = Scabbard.still = true;

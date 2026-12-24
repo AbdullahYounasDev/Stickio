@@ -24,3 +24,6 @@ export const Pauldron = () => <path d="M-10 6 Q-12 -10 0 -10 Q12 -10 10 6 Q0 12 
 
 // Sandal straps over the foot.
 export const Sandal = () => <path d="M-7 0 L7 6 M-7 9 L7 13 M7 -1 V16" fill="none" stroke={LEATHER} strokeWidth="2.5" />;
+
+// drawn once, then stamped (see scene/paintTree)
+Greave.still = Bracer.still = Pauldron.still = Sandal.still = true;
