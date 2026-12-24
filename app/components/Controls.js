@@ -1,6 +1,6 @@
 "use client";
 
-// The settings menu, full screen, music and the on-screen action buttons.
+// Full screen, the remembered choices, music and the on-screen action buttons.
 import { useEffect, useRef, useState } from "react";
 import { music, setMusicVolume } from "./music";
 import { FURY_NEEDS } from "./spartan/combos";
@@ -8,8 +8,6 @@ import Joystick from "./Joystick";
 import { sfx } from "./sfx";
 import { useClaimTouch } from "./useClaimTouch";
 import { NORMAL } from "./volume";
-
-const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
 
 // Fills the screen and, where the browser allows it (Android), holds it in landscape.
 export async function enterFullscreen() {
@@ -22,64 +20,6 @@ export async function enterFullscreen() {
   } catch {
     // Not allowed here; the "turn your phone" screen still covers portrait.
   }
-}
-
-const exitFullscreen = () => (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
-
-export function Settings({ actions, onActions, music: musicOn, onMusic, musicLevel, onMusicLevel, sound, onSound, soundLevel, onSoundLevel, open, onOpen, onMenu }) {
-  const [full, setFull] = useState(false);
-  const [canFull, setCanFull] = useState(true);
-
-  useEffect(() => {
-    const page = document.documentElement;
-    setCanFull(Boolean(page.requestFullscreen ?? page.webkitRequestFullscreen));
-    const update = () => setFull(Boolean(fullElement()));
-    update();
-    document.addEventListener("fullscreenchange", update);
-    document.addEventListener("webkitfullscreenchange", update);
-    return () => {
-      document.removeEventListener("fullscreenchange", update);
-      document.removeEventListener("webkitfullscreenchange", update);
-    };
-  }, []);
-
-  // A tap anywhere else closes the menu.
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e) => !e.target.closest(".settings") && onOpen(false);
-    window.addEventListener("pointerdown", outside);
-    return () => window.removeEventListener("pointerdown", outside);
-  }, [open, onOpen]);
-
-  return (
-    <div className="settings">
-      <button className="gear" aria-label="Settings" aria-expanded={open} onClick={(e) => { onOpen(!open); e.currentTarget.blur(); }}>
-        <svg viewBox="-12 -12 24 24" aria-hidden="true">
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => <rect key={a} x="-2" y="-11" width="4" height="6" rx="1" transform={`rotate(${a})`} />)}
-          <circle r="5.5" fill="none" stroke="currentColor" strokeWidth="4" />
-        </svg>
-      </button>
-      {open && (
-        <div className="menu">
-          <label>
-            <input type="checkbox" checked={actions} onChange={(e) => { onActions(e.target.checked); e.target.blur(); }} />
-            Show action buttons
-          </label>
-          <Sound name="Music" on={musicOn} onSwitch={onMusic} level={musicLevel} onLevel={onMusicLevel} />
-          {onSound && (
-            // letting go of the slider plays a sword swing, so you can hear the level
-            <Sound name="Sound effects" on={sound} onSwitch={onSound} level={soundLevel} onLevel={onSoundLevel} onDone={() => sfx.play("swing")} />
-          )}
-          <label>
-            <input type="checkbox" checked={full} disabled={!canFull} onChange={(e) => { full ? exitFullscreen() : enterFullscreen(); e.target.blur(); }} />
-            Full screen
-          </label>
-          <button className="change" onClick={onMenu}>Main menu</button>
-          {!canFull && <p>This browser has no full screen. Use Share → Add to Home Screen, then open Stickio from there.</p>}
-        </div>
-      )}
-    </div>
-  );
 }
 
 // A switch that remembers the player's choice. `fallback` decides until they make one.
@@ -142,30 +82,6 @@ function useLevel(key, apply) {
 
 export const useMusicVolume = () => useLevel("stickio-music-volume", setMusicVolume);
 export const useSoundVolume = () => useLevel("stickio-sound-volume", (level) => sfx.setVolume(level));
-
-// A tick box to switch a sound on or off, with its own low-to-high slider under it.
-function Sound({ name, on, onSwitch, level, onLevel, onDone }) {
-  return (
-    <div>
-      <label>
-        <input type="checkbox" checked={on} onChange={(e) => { onSwitch(e.target.checked); e.target.blur(); }} />
-        {name}
-      </label>
-      <div className="volume">
-        <span>Low</span>
-        <input
-          type="range" min="0" max="100" step="5" value={level} disabled={!on}
-          aria-label={`${name} volume`}
-          onChange={(e) => onLevel(Number(e.target.value))}
-          onPointerUp={(e) => { e.target.blur(); onDone?.(); }}
-          onKeyUp={onDone}
-        />
-        <span>High</span>
-        <output>{level}</output>
-      </div>
-    </div>
-  );
-}
 
 // Plays the war songs while `playing`.
 export function useMusic(playing) {

@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import Background, { GROUND } from "./Background";
 import { Weather } from "./Scenery";
-import { Pad, Settings, useActions, useMusic, useMusicSetting, useSound, useSoundSetting, useMusicVolume, useSoundVolume } from "./Controls";
+import { Pad, useMusic } from "./Controls";
+import FallenScreen from "./menu/FallenScreen";
+import GameMenu from "./menu/GameMenu";
+import { keepBest, readBest } from "./menu/records";
+import Gear from "./menu/Gear";
 import { sfx } from "./sfx";
 import { spartanSounds, warSounds } from "./spartan/sounds";
 import { MARCH, RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
@@ -58,7 +62,7 @@ function footing({ x, y, dir, walk, crouch, cycle, run, spread }) {
 const START = {
   x: 60, camera: null, y: 0, drawY: 0, vy: 0, vx: 0, grounded: true, windup: 0, land: 0,
   walk: 0, crouch: 0, air: 0, cycle: 0, time: 0, dir: 1, facing: 1,
-  feet: { right: 0, left: 0 }, slope: 0, lift: 0, pace: 0, run: 0, warrior: WARRIOR, zoom: null, war: BATTLE,
+  feet: { right: 0, left: 0 }, slope: 0, lift: 0, born: 0, pace: 0, run: 0, warrior: WARRIOR, zoom: null, war: BATTLE,
 };
 
 // The game's name for a key: the arrows, and the Spartan's power, sword, javelin and shield.
@@ -97,30 +101,41 @@ function stoop(t) {
 }
 
 // The world's seed is already chosen (see App).
-export default function Game({ onMenu }) {
+export default function Game({ settings, onRestart, onMenu }) {
   const [width, setWidth] = useState(1000);
   const [man, setMan] = useState(START);
-  const [paused, setPaused] = useState(false);
-  const pausedRef = useRef(false);
+  // The menu showing, if any (see menu/GameMenu). The game stands still while one is up.
+  const [screen, setScreen] = useState(null);
+  const screenRef = useRef(null);
+  const beneath = useRef(null); // where Back leads from settings or a question
   const uprightRef = useRef(false); // a phone held in portrait: the game waits
+  const deadRef = useRef(false);
   const [keys] = useState(() => new Set()); // held arrows, from the keyboard or the buttons
-  const [actions, setActions] = useActions();
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef(false);
-  menuRef.current = menu;
-  const [music, setMusic] = useMusicSetting();
   const [upright, setUpright] = useState(false);
-  const [sound, setSound] = useSoundSetting();
-  useSound(sound);
-  const [musicLevel, setMusicLevel] = useMusicVolume();
-  const [soundLevel, setSoundLevel] = useSoundVolume();
+  const [before, setBefore] = useState({ kills: 0, level: 1 }); // the best when this life began
   const canvasRef = useRef(null); // the effects are painted here, outside React
 
-  const togglePause = () => {
-    pausedRef.current = !pausedRef.current;
-    if (pausedRef.current) sfx.hush(); // a line half spoken stops with the game
-    setPaused(pausedRef.current);
+  const show = (next) => {
+    if (next === screenRef.current) return;
+    // settings and questions lead back to where they were opened from
+    beneath.current = next && next !== "pause" ? screenRef.current : null;
+    if (next && !screenRef.current) {
+      sfx.hush(); // a line half spoken stops with the game
+      keys.clear();
+    }
+    screenRef.current = next;
+    setScreen(next);
   };
+  const back = () => {
+    screenRef.current = beneath.current;
+    beneath.current = null;
+    setScreen(screenRef.current);
+  };
+  // Looking away pauses the game, and it waits to be resumed.
+  const interrupt = () => !screenRef.current && !deadRef.current && show("pause");
+
+  useEffect(() => setBefore(readBest()), []);
+  useEffect(() => () => sfx.hush(), []);
 
   useEffect(() => {
     let sceneWidth = 1000;
@@ -150,9 +165,14 @@ export default function Game({ onMenu }) {
       setWidth(sceneWidth);
     };
     const down = (e) => {
-      if (e.target.type === "range" && e.key.startsWith("Arrow")) return; // the arrows are moving a slider
-      if (e.key === "Escape" && menuRef.current) return setMenu(false);
-      if (e.key === "p" || e.key === "P" || e.key === "Escape") togglePause();
+      const pause = e.key === "p" || e.key === "P";
+      if (screenRef.current) {
+        // the keys belong to the menu now
+        if (e.key === "Escape") return screenRef.current === "pause" ? show(null) : back();
+        if (pause && screenRef.current === "pause") show(null);
+        return;
+      }
+      if (pause || e.key === "Escape") return show("pause");
       const code = nameOf(e);
       if (!code) return;
       e.preventDefault();
@@ -160,6 +180,11 @@ export default function Game({ onMenu }) {
     };
     const up = (e) => keys.delete(nameOf(e));
     const clear = () => keys.clear();
+    const away = () => {
+      clear();
+      interrupt();
+    };
+    const hidden = () => document.hidden && away();
 
     const tick = (now) => {
       // up to a fifteenth of a second, so that a slow phone does not play in slow motion
@@ -169,8 +194,8 @@ export default function Game({ onMenu }) {
       if (++frames > 90 && spf > 1 / 40) fx.low = halve = true;
       last = now;
 
-      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, pace: wind, run, warrior, zoom, war, lite } = state;
-      if (pausedRef.current || uprightRef.current) {
+      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, born, pace: wind, run, warrior, zoom, war, lite } = state;
+      if (screenRef.current || uprightRef.current) {
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -193,6 +218,8 @@ export default function Game({ onMenu }) {
       // Rising again after a defeat.
       if (warrior.dead && keys.delete("Revive")) {
         warrior = { ...WARRIOR, spent: warrior.spent };
+        born = time;
+        setBefore(readBest());
         // the battle starts again, a little easier than where he fell
         const heat = heatAfterFall(war.heat);
         war = { ...BATTLE, heat, level: 1 + Math.floor(heat), deaths: war.deaths + 1 };
@@ -349,7 +376,7 @@ export default function Game({ onMenu }) {
       camera = camera === null ? x - viewWidth / 2 : ease(camera, target, 4, dt);
 
       const before = state;
-      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, pace: wind, run, warrior, zoom, war, lite };
+      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, born, pace: wind, run, warrior, zoom, war, lite };
       [...spartanSounds(before, state), ...warSounds(before.war, war)].forEach((name) => sfx.play(name));
       direct(fx, before, state, dt);
       updateFx(fx, dt);
@@ -368,6 +395,7 @@ export default function Game({ onMenu }) {
       uprightRef.current = portrait.matches;
       setUpright(portrait.matches);
       clear();
+      if (portrait.matches) interrupt();
     };
     turned();
     portrait.addEventListener("change", turned);
@@ -376,7 +404,8 @@ export default function Game({ onMenu }) {
     window.addEventListener("resize", resize);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
-    window.addEventListener("blur", clear);
+    window.addEventListener("blur", away);
+    document.addEventListener("visibilitychange", hidden);
     frame = requestAnimationFrame(tick);
 
     return () => {
@@ -385,7 +414,8 @@ export default function Game({ onMenu }) {
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
-      window.removeEventListener("blur", clear);
+      window.removeEventListener("blur", away);
+      document.removeEventListener("visibilitychange", hidden);
     };
   }, [keys]);
 
@@ -402,7 +432,12 @@ export default function Game({ onMenu }) {
   const camera = man.camera ?? man.x - view.width / 2;
   const x = man.x - camera; // where the man is on screen
   const pelvisY = GROUND + man.lift - man.drawY - (height + 6) * SCALE;
-  useMusic(music && !paused && !upright);
+  // in settings it plays on, so that its level can be heard
+  useMusic(settings.music && (!screen || screen === "settings") && !upright);
+  const { dead } = man.warrior;
+  deadRef.current = dead;
+  const { kills, level } = man.war;
+  useEffect(() => keepBest(kills, level), [kills, level]);
   let turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
   // A spinning slash turns him right round.
   const spin = gear?.spin ?? 1;
@@ -423,19 +458,15 @@ export default function Game({ onMenu }) {
     <div className="hud left">Sparta · The Hoplite</div>
     <div className="hud right">
       <span>{Math.floor(man.time)} s</span>
-      <button onClick={(e) => { togglePause(); e.currentTarget.blur(); }}>{paused ? "▶ Play" : "❚❚ Pause"}</button>
-      <Settings actions={actions} onActions={setActions} music={music} onMusic={setMusic} sound={sound} onSound={setSound} musicLevel={musicLevel} onMusicLevel={setMusicLevel} soundLevel={soundLevel} onSoundLevel={setSoundLevel} open={menu} onOpen={setMenu} onMenu={onMenu} />
+      <button onClick={(e) => { show("pause"); e.currentTarget.blur(); }}>❚❚ Pause</button>
+      <button className="gear" aria-label="Settings" onClick={(e) => { show("settings"); e.currentTarget.blur(); }}>
+        <Gear />
+      </button>
     </div>
-    <PowerGauge warrior={man.warrior} kills={man.war.kills} level={man.war.level} />
-    {man.warrior.dead && (
-      <div className="fallen">
-        <h2>You have fallen</h2>
-        <p>Level {man.war.level} · Enemies defeated: {man.war.kills}</p>
-        <button autoFocus onClick={() => keys.add("Revive")}>Rise again</button>
-      </div>
-    )}
-    {actions && <Pad keys={keys} warrior={man.warrior} />}
-    {paused && <div className="paused">PAUSED</div>}
+    <PowerGauge warrior={man.warrior} kills={kills} level={level} />
+    {dead && <FallenScreen level={level} kills={kills} seconds={man.time - man.born} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
+    {settings.actions && <Pad keys={keys} warrior={man.warrior} />}
+    {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     <svg className="scene" style={shake ? { transform: `translate3d(${Math.sin(man.time * 95) * shake}px, ${Math.cos(man.time * 80) * shake}px, 0)` } : undefined} viewBox={`0 ${view.top} ${view.width} ${view.height}`} preserveAspectRatio="xMidYMax slice">
       <Background width={view.width} top={view.top} camera={camera} lift={man.lift} time={man.time} />
       <BattleScene war={man.war} camera={camera} ground={GROUND + man.lift} time={man.time} />

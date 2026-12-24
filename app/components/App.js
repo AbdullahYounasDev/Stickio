@@ -1,9 +1,12 @@
 "use client";
 
 // The start screen, then the journey.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { enterFullscreen } from "./Controls";
 import Game from "./Game";
+import { readBest } from "./menu/records";
+import { useSettings } from "./menu/settings";
+import SettingsPanel from "./menu/SettingsPanel";
 import { music } from "./music";
 import { makePose } from "./pose";
 import { world } from "./random";
@@ -18,18 +21,33 @@ const guard = spartanPose(makePose({ ...still, spread: STANCE }).pose, { ...stil
 
 export default function App() {
   const [playing, setPlaying] = useState(false);
+  const [journey, setJourney] = useState(0); // a new number starts the game afresh
+  const [options, setOptions] = useState(false);
+  const [best, setBest] = useState(null);
+  const settings = useSettings();
+
+  useEffect(() => {
+    if (!playing) setBest(readBest());
+  }, [playing]);
+  useEffect(() => {
+    if (!options) return;
+    const close = (e) => e.key === "Escape" && setOptions(false);
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [options]);
 
   const start = () => {
     world.seed = 1 + Math.floor(Math.random() * 9973); // a new world every journey
     music()?.play(); // this tap is what lets the browser play sound
     sfx.unlock();
+    setJourney((n) => n + 1);
     setPlaying(true);
   };
 
   return (
     <>
       {playing ? (
-        <Game onMenu={() => setPlaying(false)} />
+        <Game key={journey} settings={settings} onRestart={start} onMenu={() => setPlaying(false)} />
       ) : (
         <div className="select">
           <h1>STICKIO · SPARTA</h1>
@@ -41,6 +59,9 @@ export default function App() {
             <b>Begin the journey</b>
             <span>The Hoplite</span>
           </button>
+          {best?.kills > 0 && <p>Best: level {best.level} · {best.kills} enemies defeated</p>}
+          <button className="options" onClick={() => setOptions(true)}>Settings</button>
+          {options && <SettingsPanel settings={settings} onBack={() => setOptions(false)} />}
         </div>
       )}
       <div className="rotate">
