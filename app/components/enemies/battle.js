@@ -34,6 +34,9 @@ function wound(war, foe, amount, from, how, head = false) {
   if (foe.state === "stunned") amount = Math.round(amount * 1.3); // his guard is down
   // Mid-swing the Warlord shrugs most of it off; hit him as he recovers.
   if (ENEMIES[foe.kind].tough && !ULTIMATES.has(how) && !(how === "javelin" && spearable(foe)) && ["windup", "leap", "strike"].includes(foe.state)) amount = Math.round(amount * 0.35);
+  // In practice no one falls: nearly beaten, they are made whole again.
+  const { practice } = war;
+  if (practice && foe.health - amount < foe.full * 0.1) Object.assign(foe, { health: foe.full + amount, enraged: false, power: foe.calm });
   // A boss is not simply killed: he is brought to his knees first.
   const { finishAt } = ENEMIES[foe.kind];
   if (finishAt && foe.health - amount <= foe.full * finishAt) {
@@ -54,8 +57,9 @@ function wound(war, foe, amount, from, how, head = false) {
   } else if (!steady) [foe.state, foe.t] = [dies ? "dead" : "hurt", 0];
   spurt(war, foe.x, foe.y + (head ? 160 : 112) * size, away, dies ? 26 : 10, dies ? 1.2 : 0.8);
 
-  if (headComesOff({ how, head, headHits: foe.headHits, dies, overkill, tough })) behead(war, foe, away);
-  maybeSever(war, foe, { how, amount, away, head });
+  if (!practice && headComesOff({ how, head, headHits: foe.headHits, dies, overkill, tough })) behead(war, foe, away);
+  if (practice) foe.stuck = foe.stuck.slice(-3);
+  else maybeSever(war, foe, { how, amount, away, head });
   if (!dies) {
     // with no arms left there is nothing to do but reel until he drops
     if (foe.lost.left && foe.lost.right) [foe.state, foe.t] = ["maimed", 0];
@@ -166,7 +170,7 @@ function javelinBlows(war, warrior) {
     if (head) {
       foe.snap = 0.6;
       foe.headHits += 1;
-      if (foe.headHits >= 2 && !tough) amount = Math.max(amount, foe.health); // no one takes two in the head
+      if (foe.headHits >= 2 && !tough && !war.practice) amount = Math.max(amount, foe.health); // no one takes two in the head
     }
     wound(war, foe, amount, j.x - j.vx, "javelin", head);
     return false;
@@ -406,7 +410,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   const dir = facing < 0 ? -1 : 1;
   warrior.hurt = Math.max(0, warrior.hurt - dt);
 
-  if (!warrior.dead) war.heat += heatFromTime(dt);
+  if (!warrior.dead && !war.practice) war.heat += heatFromTime(dt);
   finisher(war, warrior, dt, { x, y });
   impaler(war, warrior, { x, y });
   hurling(war, warrior, dt, { x, y, dir });
@@ -456,7 +460,14 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   const boss = living.some((f) => ENEMIES[f.kind].tough);
   // While the Warlord fights no one new arrives: those already here stay, and that is all.
   const room = !boss && living.length < now.together;
-  if (!warrior.dead && !boss && war.kills >= war.nextBoss) {
+  if (war.practice) {
+    // the chosen one, alone, and another only if they are somehow left behind
+    if (!war.foes.length && (war.wait -= dt) <= 0) {
+      arrive(war, x, dir, viewWidth, 1, war.practice);
+      war.foes[0].calm = war.foes[0].power;
+      war.wait = 1;
+    }
+  } else if (!warrior.dead && !boss && war.kills >= war.nextBoss) {
     // the field is his: anyone not yet in sight never arrives
     war.foes = war.foes.filter((f) => f.state === "dead" || Math.abs(f.x - x) < viewWidth * 0.45);
     arrive(war, x, dir, viewWidth, level, "champion");

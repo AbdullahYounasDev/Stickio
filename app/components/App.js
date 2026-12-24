@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { enterFullscreen } from "./Controls";
 import Game from "./Game";
+import PracticePicker from "./menu/PracticePicker";
 import { readBest } from "./menu/records";
 import { useSettings } from "./menu/settings";
 import SettingsPanel from "./menu/SettingsPanel";
@@ -22,6 +23,8 @@ const guard = spartanPose(makePose({ ...still, spread: STANCE }).pose, { ...stil
 export default function App() {
   const [playing, setPlaying] = useState(false);
   const [journey, setJourney] = useState(0); // a new number starts the game afresh
+  const [practice, setPractice] = useState(null); // whom they are practising against, if anyone
+  const [picking, setPicking] = useState(false);
   const [options, setOptions] = useState(false);
   const [best, setBest] = useState(null);
   const settings = useSettings();
@@ -36,7 +39,8 @@ export default function App() {
     return () => window.removeEventListener("keydown", close);
   }, [options]);
 
-  const start = () => {
+  const start = (against = null) => {
+    setPractice(against);
     world.seed = 1 + Math.floor(Math.random() * 9973); // a new world every journey
     music()?.play(); // this tap is what lets the browser play sound
     sfx.unlock();
@@ -47,11 +51,13 @@ export default function App() {
   return (
     <>
       {playing ? (
-        <Game key={journey} settings={settings} onRestart={start} onMenu={() => setPlaying(false)} />
+        <Game key={journey} practice={practice} settings={settings} onRestart={() => start(practice)} onMenu={() => setPlaying(false)} />
+      ) : picking ? (
+        <PracticePicker onPick={start} onBack={() => setPicking(false)} />
       ) : (
         <div className="select">
           <h1>STICKIO · SPARTA</h1>
-          <button className="card" onClick={start}>
+          <button className="card" onClick={() => start()}>
             <svg viewBox="-90 -168 180 290" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style={{ background: `linear-gradient(${LAND.sky.join(", ")})` }}>
               <rect x="-600" y="106" width="1200" height="40" fill={LAND.soil} />
               <Spartan {...guard} wind={0.25} />
@@ -60,6 +66,7 @@ export default function App() {
             <span>The Hoplite</span>
           </button>
           {best?.kills > 0 && <p>Best: level {best.level} · {best.kills} enemies defeated</p>}
+          <button className="options" onClick={() => setPicking(true)}>Practice</button>
           <button className="options" onClick={() => setOptions(true)}>Settings</button>
           {options && <SettingsPanel settings={settings} onBack={() => setOptions(false)} />}
         </div>

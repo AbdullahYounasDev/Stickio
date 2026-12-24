@@ -7,6 +7,7 @@ import { ceiling, PIT, surface } from "../level";
 import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
 import { drop, updateDrops } from "./drops";
 import { EQUIPMENT } from "./equipment";
+import { KNOCK } from "./knock";
 import { stoneHit, tripOver, TRIPS } from "./trips";
 
 export const RUN_SPEED = 370;
@@ -15,7 +16,7 @@ export const MARCH = 1.08; // how much brisker he walks than the other heroes
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
   health: HEALTH, shield: SHIELD, hurt: 0, blocked: 0, dead: false,
-  trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0,
+  trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0, knock: null,
 };
 
 export const hasItem = (warrior, kind) => !warrior.dropped.some((d) => d.kind === kind);
@@ -24,7 +25,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 
 // keys: what is held. Returns the warrior a moment later.
 export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounded }) {
-  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed } = warrior;
+  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock } = warrior;
   const spear = EQUIPMENT.javelin;
   const dir = facing < 0 ? -1 : 1;
   const has = (kind) => !dropped.some((d) => d.kind === kind);
@@ -33,7 +34,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   if (trip) {
     trip = { ...trip, t: trip.t + dt };
     if (trip.t >= TRIPS[trip.kind]) trip = null;
-  } else if (grounded && crouch < 0.5 && lastX !== null) {
+  } else if (!knock && grounded && crouch < 0.5 && lastX !== null) {
     const stone = stoneHit(lastX, x, spent);
     if (stone) {
       spent = [...spent.slice(-40), stone.id]; // each stone catches him only once
@@ -54,6 +55,9 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   const booted = keys.has("Kick") && !boot;
   boot = keys.has("Kick");
   annoyed = Math.max(0, annoyed - dt);
+  // thrown or driven back by a great blow
+  if (knock && (knock = { ...knock, t: knock.t + dt }).t >= KNOCK[knock.kind].time) knock = null;
+  if (knock) [action, queued, trip] = [null, false, null];
   let leap = 0;
   impact = impact && impact.t < IMPACT_LASTS ? { ...impact, t: impact.t + dt } : null;
 
@@ -78,11 +82,12 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   // Power builds while held and drains when let go. Walking becomes running in between.
   power = Math.min(1, Math.max(0, power + dt * (keys.has("Power") && !trip ? 2.4 : trip ? -3 : -0.7)));
   // The shield comes forward when D is held, whatever else he is doing, and on its own when he sits.
-  const guard = !warrior.dead && has("shield") && trip?.kind !== "fall" && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
+  const guard = !warrior.dead && has("shield") && trip?.kind !== "fall" && knock?.kind !== "roll" && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
   block += ((guard ? 1 : 0) - block) * (1 - Math.exp(-18 * dt));
   const run = smooth(Math.min(1, Math.max(0, (power - 0.3) / 0.45))) * (1 - crouch) * (1 - 0.85 * block);
 
-  if (!action) {
+  if (!action && knock) since += dt;
+  else if (!action) {
     since += dt;
     if (since > CHAIN_WINDOW) {
       chain = 0;
@@ -145,5 +150,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed };
+  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock };
 }

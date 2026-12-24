@@ -22,6 +22,7 @@ export const IMPACT_AT = 0.2; // seconds into his swing that the axe arrives
 export const REACH = 238;
 const SWINGS_FROM = 200;
 const TURN = 0.55; // he is slow to come round: get behind him
+const RUN_FROM = 260, RUN_UNTIL = 40, RUN = 2.4; // from far off he runs you down
 const GUARD_HOLDS = 3; // blocked blows before the guard breaks
 const STUNNED = 1.9;
 export const WAVE = { speed: 430, lasts: 1.5 };
@@ -80,6 +81,8 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   foe.special -= dt;
   foe.snap = Math.max(0, foe.snap - dt);
   foe.walk = 0;
+  const ran = foe.rushing;
+  foe.rushing = false;
   if (!["dead", "leap", "entrance", "yield"].includes(foe.state)) {
     temper(warrior, foe);
     // once he has begun a blow he is committed to it, whichever way you go
@@ -135,10 +138,14 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
       foe.attack = foe.crush ? "crush" : "cleave";
       enter(foe, "windup");
     } else if (far > place + 8) {
-      step += foe.dir * foe.power.speed;
+      foe.rushing = far > (ran ? place + RUN_UNTIL : RUN_FROM);
+      step += foe.dir * foe.power.speed * (foe.rushing ? RUN : 1);
       foe.walk = 1;
       foe.state = "walk";
-    } else foe.state = "stand"; // axe up, watching
+    } else {
+      foe.state = "stand"; // axe up, never still: a pace in, a pace back
+      step += Math.sin(foe.t * 3.2 + foe.seed) * 45;
+    }
   } else if (foe.state === "windup" && foe.t >= windupOf(foe)) {
     foe.swings += 1;
     foe.hit = false;
@@ -156,7 +163,7 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
       war.quake = 0.45;
       dent(war, foe.x, landing, 115);
       foe.slams += 1;
-      if (Math.abs(x - foe.x) < 150 && y - foe.y < 45) blow(war, warrior, foe, him, { heavy: true });
+      if (Math.abs(x - foe.x) < 150 && y - foe.y < 45) blow(war, warrior, foe, him, { heavy: true, great: true });
       Object.assign(foe, { state: "strike", t: IMPACT_AT, hit: true });
     }
     return;
@@ -174,7 +181,7 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
         }
         const reach = REACH + (foe.crush ? 15 : 0);
         // step back or jump high and it cuts only air
-        if ((x - foe.x) * foe.dir > -60 && Math.abs(x - foe.x) <= reach && Math.abs(y - foe.y) < (foe.crush ? 45 : 80)) blow(war, warrior, foe, him, { heavy: foe.crush });
+        if ((x - foe.x) * foe.dir > -60 && Math.abs(x - foe.x) <= reach && Math.abs(y - foe.y) < (foe.crush ? 45 : 80)) blow(war, warrior, foe, him, { heavy: foe.crush, great: foe.crush, driven: true });
       }
     }
     if (foe.t >= 0.34) {
@@ -183,15 +190,18 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
       enter(foe, foe.combo ? "windup" : "recover");
     }
   } else if (foe.state === "recover" && foe.t >= foe.power.recover) {
-    foe.rest = foe.enraged ? 0.45 : 0.9;
+    foe.rest = foe.enraged ? 0.2 : 0.4;
     enter(foe, "stand");
   } else if (foe.state === "hurt" && foe.t >= 0.35) enter(foe, "stand");
 
   // room to be seen: he gives ground when you walk into him
-  if (["walk", "stand", "block", "taunt", "recover"].includes(foe.state) && far < 100 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * 120;
+  if (["walk", "stand", "block", "taunt", "recover"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * 170;
 
   foe.x += step * dt;
-  foe.cycle = (foe.cycle + (foe.walk * foe.power.speed * dt) / 100) % 1;
+  const stride = foe.cycle;
+  foe.cycle = (foe.cycle + foe.walk * dt * foe.power.speed * (foe.rushing ? RUN / 250 : 1 / 107)) % 1;
+  // every running footfall shakes the ground
+  if (foe.rushing && Math.floor(stride * 2) !== Math.floor(foe.cycle * 2)) war.quake = Math.max(war.quake, 0.08);
   if (floor > PIT) foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt));
 }
 
@@ -204,7 +214,7 @@ export function updateWaves(war, warrior, dt, him) {
       if (!wave.spent && passed && !warrior.dead) {
         wave.spent = true;
         const owner = war.foes.find((f) => f.kind === "champion");
-        if (owner && him.y - wave.y < 40) blow(war, warrior, owner, him, { from: w.x - w.dir * 10 });
+        if (owner && him.y - wave.y < 40) blow(war, warrior, owner, him, { from: w.x - w.dir * 10, great: true });
       }
       return wave;
     })

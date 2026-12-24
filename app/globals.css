@@ -653,3 +653,17 @@ main {
   .panel button { padding: 6px 18px; }
   .panel .volume { padding-bottom: 2px; }
 }
+
+/* the three to practise against, side by side */
+.choices {
+  display: flex;
+  gap: 2vw;
+}
+
+.choices .card {
+  width: min(200px, 28vw);
+}
+
+.choices .card svg {
+  height: clamp(110px, 40vh, 260px);
+}

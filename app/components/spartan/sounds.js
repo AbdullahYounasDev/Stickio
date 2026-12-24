@@ -70,6 +70,7 @@ export function spartanSounds(before, after) {
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");
 
   // The fight.
+  if (is.knock && (!was.knock || is.knock.t < was.knock.t)) sounds.push(is.knock.kind === "roll" ? "fall" : "land");
   if (is.blocked > was.blocked || is.annoyed > was.annoyed) sounds.push("clang");
   if (is.health < was.health) sounds.push(is.health === 0 ? "death" : "ouch");
   if (is.dropped.some((d) => d.broken) && !was.dropped.some((d) => d.broken)) sounds.push("break");
@@ -97,6 +98,7 @@ export function warSounds(before, after) {
       continue;
     }
     if (boss) {
+      if (foe.rushing && Math.floor(foe.cycle * 2) !== Math.floor(was.cycle * 2)) sounds.push("land");
       if (was.state === "entrance" && foe.state !== "entrance") sounds.push("slam");
       if (foe.state === "windup" && was.state !== "windup") sounds.push(cueOf(foe) === "block" ? "warnBlock" : "warnDodge");
       if (foe.slams > was.slams || (foe.crush && foe.hit && !was.hit)) sounds.push("slam");

@@ -9,6 +9,7 @@ import { Weather } from "../Scenery";
 import { SWORD } from "../spartan/combos";
 import { ThrownJavelins } from "../spartan/Effects";
 import { DroppedItems, Stones } from "../spartan/Items";
+import { knockPose } from "../spartan/knock";
 import { spartanPose, STANCE } from "../spartan/moves";
 import Spartan from "../spartan/Spartan";
 import { CometFlame, Phalanx, SkySword } from "../spartan/Ultimates";
@@ -23,13 +24,16 @@ export function composeScene(man, width) {
     right: (man.feet.right - man.drawY) / SCALE,
     left: (man.feet.left - man.drawY) / SCALE,
   });
-  const { pose, gear } = spartanPose(stance, man);
+  const stood = spartanPose(stance, man);
+  const { gear } = stood;
+  const thrown = man.warrior.knock && !man.warrior.dead ? knockPose(man.warrior.knock, stood.pose) : null;
+  const pose = thrown?.pose ?? stood.pose;
 
   const view = viewOf(man.zoom ?? 1, width, GROUND);
   const camera = man.camera ?? man.x - view.width / 2;
   const ground = GROUND + man.lift;
   const x = man.x - camera; // where the man is on screen
-  const pelvisY = ground - man.drawY - (height + 6) * SCALE;
+  const pelvisY = ground - man.drawY - (height + 6 - (thrown?.sink ?? 0)) * SCALE;
   let turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
   // A spinning slash turns him right round.
   const spin = gear?.spin ?? 1;
@@ -48,7 +52,7 @@ export function composeScene(man, width) {
   const echoes = !man.lite && (charging || (move === "wheel" && through > 0.12 && through < 0.8)) ? [4, 3, 2, 1] : [];
 
   const hero = (
-    <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${gear?.roll ?? 0} 0 -30)`}>
+    <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${thrown ? thrown.roll : gear?.roll ?? 0} 0 -30)`}>
       <Spartan pose={pose} gear={gear} time={man.time} wind={spin === 1 ? man.pace * (0.45 + 0.55 * man.run) : 1} facingLeft={turn < 0} />
     </g>
   );

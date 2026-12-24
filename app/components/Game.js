@@ -12,8 +12,10 @@ import Gear from "./menu/Gear";
 import { sfx } from "./sfx";
 import { spartanSounds, warSounds } from "./spartan/sounds";
 import { MARCH, RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
+import { KNOCK } from "./spartan/knock";
 import { PowerGauge } from "./spartan/Effects";
 import { BATTLE, updateBattle } from "./enemies/battle";
+import { ENEMIES, HEALTH, SHIELD } from "./enemies/types";
 import { heatAfterFall } from "./enemies/difficulty";
 import { STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
@@ -99,7 +101,7 @@ function stoop(t) {
 }
 
 // The world's seed is already chosen (see App).
-export default function Game({ settings, onRestart, onMenu }) {
+export default function Game({ practice, settings, onRestart, onMenu }) {
   const [man, setMan] = useState(START);
   // The menu showing, if any (see menu/GameMenu). The game stands still while one is up.
   const [screen, setScreen] = useState(null);
@@ -138,7 +140,7 @@ export default function Game({ settings, onRestart, onMenu }) {
 
   useEffect(() => {
     let sceneWidth = 1000;
-    let state = { ...START };
+    let state = { ...START, war: { ...BATTLE, practice } };
     let last = performance.now();
     let frame;
     // A phone starts on the light setting; a slow machine drops to it by itself.
@@ -273,9 +275,15 @@ export default function Game({ settings, onRestart, onMenu }) {
       const impaling = warrior.action?.name === "impale";
       if (executing || impaling) [move, dir] = [0, warrior.action.dir];
       if (warrior.action?.name === "kick" || warrior.annoyed > 0) move = 0; // he stands to do it
+      // A great blow takes him where it will, still facing the one who dealt it.
+      const { knock } = warrior;
+      if (knock) {
+        const left = 1 - (knock.t / KNOCK[knock.kind].time) * 0.7; // slowing as he goes
+        [move, boost, dir] = [knock.dir, KNOCK[knock.kind].speed * left, -knock.dir];
+      }
       // He faces where he walks, and may still turn while a plain stroke is only being drawn back.
       const early = ["cut", "thrust", "spin"].includes(stroke) && phase < SWORD[stroke].at;
-      if (move && !trip && (!stroke || early)) dir = move;
+      if (move && !trip && !knock && (!stroke || early)) dir = move;
       // Behind a raised shield he keeps facing the enemy, and steps back without turning.
       // Calling an ultimate, he first turns to those it is meant for.
       const guarding = held.has("Block") && !trip && !stroke && crouch < 0.5;
@@ -284,7 +292,7 @@ export default function Game({ settings, onRestart, onMenu }) {
       if (foe) dir = Math.sign(foe.x - x) || dir;
       facing = ease(facing, dir, 30, dt); // a quick turn
 
-      if (grounded && !windup && !trip && !ULTIMATES.has(stroke) && !executing && !impaling && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (grounded && !windup && !trip && !knock && !ULTIMATES.has(stroke) && !executing && !impaling && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
       if (windup) {
         windup -= dt;
         if (windup <= 0) {
@@ -393,6 +401,8 @@ export default function Game({ settings, onRestart, onMenu }) {
       warrior = { ...warrior };
       war = { ...war, lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })) };
       updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth, crouch });
+      // no one falls in practice
+      if (practice) Object.assign(warrior, { health: HEALTH, shield: SHIELD });
 
       // The camera follows, showing a little more of what lies ahead.
       const target = x - viewWidth * (0.5 - 0.08 * facing);
@@ -445,7 +455,7 @@ export default function Game({ settings, onRestart, onMenu }) {
       window.removeEventListener("blur", away);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [keys]);
+  }, [keys, practice]);
 
   // in settings it plays on, so that its level can be heard
   useMusic(settings.music && (!screen || screen === "settings") && !upright);
@@ -456,7 +466,7 @@ export default function Game({ settings, onRestart, onMenu }) {
 
   return (
     <>
-    <div className="hud left">Sparta · The Hoplite</div>
+    <div className="hud left">{practice ? `Practice · ${ENEMIES[practice].name}` : "Sparta · The Hoplite"}</div>
     <div className="hud right">
       <span>{Math.floor(man.clock)} s</span>
       <button onClick={(e) => { show("pause"); e.currentTarget.blur(); }}>❚❚ Pause</button>

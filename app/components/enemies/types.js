@@ -23,10 +23,11 @@ export const ENEMIES = {
   // A boss. Light strokes do not move him, nothing comes off him while he lives, and every
   // third swing is a crushing blow that a shield only half stops.
   champion: {
-    name: "Warlord", health: 700, speed: 86,
+    name: "Warlord", health: 700, speed: 110,
     damage: 13, shieldDamage: 9,
     windup: 0.55, strike: 0.18, recover: 0.6,
     size: 1.38, heal: 3, furyKills: false, tough: true, crushEvery: 3,
+    reach: 25, // stands an axe's length off
     // Worn down to this share of his health he drops to his knees. Finish him within
     // yieldFor seconds, or he gets up again with `rises` of his health.
     finishAt: 0.15, yieldFor: 6, rises: 0.3,
