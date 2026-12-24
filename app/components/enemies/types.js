@@ -10,6 +10,16 @@ export const ENEMIES = {
     strike: 0.15, recover: 0.45,
     size: 1, heal: 1, // heal: how many ordinary kills' worth of health he gives back
   },
+  // Longer reach than a sword, a tall shield that turns your blows, and three powers of their own.
+  spearman: {
+    furyKills: true,
+    name: "Spearman", health: 120, speed: 112,
+    damage: 10, shieldDamage: 12,
+    windup: 0.45, strike: 0.18, recover: 0.55,
+    size: 1, heal: 1.3,
+    reach: 50, // stands this much further off than a swordsman
+    blocks: true,
+  },
   // A boss. Light strokes do not move him, nothing comes off him while he lives, and every
   // third swing is a crushing blow that a shield only half stops.
   champion: {
@@ -22,11 +32,10 @@ export const ENEMIES = {
     finishAt: 0.15, yieldFor: 6, rises: 0.3,
     // below this share he is too weak to turn a javelin aside, and takes its full force
     spearAt: 0.4,
-    // who he is: what he says, and how long he stops to say it
-    says: { arrive: "Kneel, Spartan.", rage: "ENOUGH!", victory: "Sparta is weak.", death: "Well... fought.", yield: "Do it...", risen: "Too slow!" },
   },
 };
 
+export const SPEAR_EVERY = 3; // beaten enemies before a spearman comes, and between them
 export const BOSS_AT = 6; // beaten enemies before the first boss
 export const BOSS_EVERY = 12; // and between one boss and the next
 

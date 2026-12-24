@@ -3,14 +3,15 @@
 import { land, surface, terrain, PIT } from "../level";
 import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
 import { HURL, IMPALE } from "../spartan/impale";
-import { blow, dent, mark } from "./blows";
-import { parry, spearable, speak, updateWarlord, updateWaves } from "./warlord";
+import { blow, dent } from "./blows";
+import { parry, spearable, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
+import { LOCKED, spearMoves, updateSpears } from "./spear";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
-import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY } from "./types";
+import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], charge: null, sky: null, trophy: null, flung: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY };
 
 const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
@@ -35,10 +36,8 @@ function wound(war, foe, amount, from, how, head = false) {
   // A boss is not simply killed: he is brought to his knees first.
   const { finishAt } = ENEMIES[foe.kind];
   if (finishAt && foe.health - amount <= foe.full * finishAt) {
-    mark(war, foe.x, foe.y + 190 * ENEMIES[foe.kind].size, `-${Math.round(foe.health - foe.full * finishAt)}`, "#fff3c4");
     spurt(war, foe.x, foe.y + 150, away, 22, 1.1);
     Object.assign(foe, { yieldBy: how, health: foe.full * finishAt, state: "yield", t: 0, push: 0, guard: 0, picked: false, crush: false });
-    speak(foe, "yield");
     return;
   }
   const overkill = (amount - foe.health) / foe.full;
@@ -49,7 +48,6 @@ function wound(war, foe, amount, from, how, head = false) {
   const steady = !dies && (foe.state === "stunned" || (tough ? amount < 80 : foe.state === "windup" && amount < HEAVY));
   foe.push = away * (steady ? 25 : 60 + amount * 3) * (tough ? 0.3 : 1);
   if (!steady) [foe.state, foe.t] = [dies ? "dead" : "hurt", 0];
-  mark(war, foe.x, foe.y + 190 * size, head ? `HEADSHOT -${amount}` : `-${amount}`, head ? "#ff8a5c" : "#fff3c4");
   spurt(war, foe.x, foe.y + (head ? 160 : 112) * size, away, dies ? 26 : 10, dies ? 1.2 : 0.8);
 
   if (headComesOff({ how, head, headHits: foe.headHits, dies, overkill, tough })) behead(war, foe, away);
@@ -64,10 +62,15 @@ function wound(war, foe, amount, from, how, head = false) {
 
 function die(war, foe, away, how) {
   [foe.state, foe.t, foe.health] = ["dead", 0, Math.min(0, foe.health)];
-  if (ENEMIES[foe.kind].says) speak(foe, "death");
-  if (!foe.lost.right && how !== "execute" && how !== "impale") fling(war, "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
+  dropShield(war, foe, away);
+  if (!foe.lost.right && !foe.bare && how !== "execute" && how !== "impale") fling(war, foe.kind === "spearman" ? "spear" : "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
   // Struck from before he goes over backwards; headless or run through, down on his knees.
   foe.fall = foe.beheaded || how === "execute" || how === "impale" || how === "thrust" || how === "comet" ? "forward" : "back";
+}
+
+// A spearman lets go of their shield as they go down.
+function dropShield(war, foe, away) {
+  if (ENEMIES[foe.kind].blocks && !foe.lost.left) fling(war, "wicker", foe.x + foe.dir * 30, foe.y + 80, away * 60, 160, away);
 }
 
 // The sword from the sky picks its mark: the nearest enemy, or the ground ahead.
@@ -196,7 +199,6 @@ function impaler(war, warrior, { x, y }) {
     if (t >= IMPALE.stab && !action.stabbed) {
       done("stabbed");
       spurt(war, boss.x - dir * 24, boss.y + 132, -dir, 30, 1.3);
-      mark(war, boss.x, boss.y + 250, "THROUGH THE NECK", "#ff8a5c");
     }
     if (t >= IMPALE.pierce) {
       // the point takes the head away with it
@@ -205,7 +207,6 @@ function impaler(war, warrior, { x, y }) {
       spurt(war, boss.x - dir * 20, boss.y + 135, -dir, 46, 1.6);
       die(war, boss, dir, "impale");
       warrior.trophy = true; // and keeps it
-      mark(war, boss.x, boss.y + 270, "IMPALED", "#ffd35a");
       war.quake = 0.45;
     }
   }
@@ -271,7 +272,6 @@ function finisher(war, warrior, dt, { x, y }) {
       boss.executed = true; // he stays upright a moment, headless
       die(war, boss, action.dir, "execute");
       dent(war, x + action.dir * 70, y, 55);
-      mark(war, boss.x, boss.y + 260, "EXECUTED", "#ffd35a");
       war.quake = 0.5;
     }
   }
@@ -304,7 +304,7 @@ function places(war, x) {
     war.foes
       .filter((f) => f.state !== "dead" && (Math.sign(f.x - x) || 1) === side)
       .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))
-      .forEach((f, n) => spot.set(f.id, 84 + n * 36 + (ENEMIES[f.kind].size - 1) * 70));
+      .forEach((f, n) => spot.set(f.id, 84 + n * 36 + (ENEMIES[f.kind].size - 1) * 70 + (f.lost.right ? 0 : ENEMIES[f.kind].reach ?? 0)));
   }
   return spot;
 }
@@ -317,12 +317,15 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   const far = Math.abs(dx);
   foe.t += dt;
   foe.snap = Math.max(0, foe.snap - dt);
-  if (foe.state !== "dead") foe.dir = Math.sign(dx) || foe.dir;
+  if (foe.state !== "dead" && !LOCKED.includes(foe.state)) foe.dir = Math.sign(dx) || foe.dir;
   let step = foe.push;
   foe.push *= Math.exp(-9 * dt);
   foe.walk = 0;
+  const own = foe.kind === "spearman" && !["dead", "maimed", "hurt"].includes(foe.state) ? spearMoves(war, warrior, foe, dt, him) : null;
 
-  if (foe.state === "dead") {
+  if (own !== null) {
+    step += own;
+  } else if (foe.state === "dead") {
     // blood keeps coming from the neck for a moment
     if (foe.beheaded && foe.t < 1.1 && Math.random() < dt * 40) spurt(war, foe.x + foe.dir * foe.t * 30, foe.y + 140 - foe.t * 100, foe.dir, 2, 0.8);
   } else if (foe.state === "maimed") {
@@ -352,7 +355,7 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   else if (foe.state === "hurt" && foe.t >= 0.35) [foe.state, foe.t] = ["stand", 0];
 
   // Walk into him and he steps back to a fighting distance, so neither hides the other.
-  if (!["dead", "maimed", "strike"].includes(foe.state) && far < 70 && Math.abs(y - foe.y) < 70) step -= foe.dir * 150;
+  if (!["dead", "maimed", "strike", "charge", "sweep"].includes(foe.state) && far < 70 + (ENEMIES[foe.kind].reach ?? 0) && Math.abs(y - foe.y) < 70) step -= foe.dir * 150;
 
   // Stumps and javelins in a living man go on bleeding.
   const stumps = Object.keys(foe.lost);
@@ -370,7 +373,7 @@ function moveFoe(war, warrior, foe, dt, him, place) {
 
 function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
   const power = stats(level, ENEMIES[kind]);
-  const boss = kind !== "swordsman";
+  const boss = Boolean(ENEMIES[kind].tough);
   const side = !boss && Math.random() < power.fromBehind ? -dir : dir;
   // the Warlord leaps down just in front of him; the others walk in from out of sight
   const at = footing(x + side * (boss ? 260 : viewWidth * 0.5), side);
@@ -378,7 +381,7 @@ function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
     id: war.next++, kind, power, x: at, y: terrain(at) + (boss ? 520 : 0), dir: -side, health: power.health, full: power.health, hit: false,
     state: boss ? "entrance" : "walk", t: 0, push: 0, walk: boss ? 0 : 1, cycle: Math.random(), swings: 0, stuck: [], lost: {}, headHits: 0, snap: 0, crush: false, seed: Math.floor(Math.random() * 1000),
     // the Warlord's own
-    vy: -250, rest: 0, special: 0.5, guard: 0, parries: 0, slams: 0,
+    vy: -250, rest: 0, special: kind === "spearman" ? 1.5 : 0.5, bare: 0, attack: "thrust", guard: 0, parries: 0, slams: 0,
   });
 }
 
@@ -386,7 +389,6 @@ function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
 export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
   const dir = facing < 0 ? -1 : 1;
   warrior.hurt = Math.max(0, warrior.hurt - dt);
-  war.marks = war.marks.map((m) => ({ ...m, t: m.t + dt })).filter((m) => m.t < 0.9);
 
   if (!warrior.dead) war.heat += heatFromTime(dt);
   finisher(war, warrior, dt, { x, y });
@@ -400,6 +402,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
   war.quake = Math.max(0, war.quake - dt);
   if (war.trophy && (war.trophy = { ...war.trophy, t: war.trophy.t + dt }).t > 25) war.trophy = null;
   if (war.planted && (war.planted = { ...war.planted, t: war.planted.t + dt }).t > 20) war.planted = null;
+  updateSpears(war, warrior, dt, { x, y, dir });
   updateGore(war, dt);
 
   for (const foe of war.foes) {
@@ -411,20 +414,18 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
         const share = (warrior.health < HEALTH * HEAL.hurtBelow ? HEAL.hurtShare : HEAL.share) * ENEMIES[foe.kind].heal;
         const gain = Math.min(HEALTH - warrior.health, Math.round(HEALTH * share));
         warrior.health += gain;
-        mark(war, x, y + 215, `+${gain} HEALTH`, "#8fe85a");
       }
     }
   }
   war.foes = war.foes.filter((f) => !(f.state === "dead" && f.t > (war.lite ? CORPSE_LASTS / 2 : CORPSE_LASTS)) && Math.abs(f.x - x) < 2400);
 
   const level = levelOf(war.heat);
-  if (level > war.level && !warrior.dead) mark(war, x, y + 235, `LEVEL ${level}`, "#ffd35a");
   war.level = level;
 
   // Reinforcements. A badly hurt man gets a little longer to breathe.
   const now = stats(level, ENEMIES.swordsman);
   const living = war.foes.filter((f) => f.state !== "dead");
-  const boss = living.some((f) => f.kind !== "swordsman");
+  const boss = living.some((f) => ENEMIES[f.kind].tough);
   // While the Warlord fights no one new arrives: those already here stay, and that is all.
   const room = !boss && living.length < now.together;
   if (!warrior.dead && !boss && war.kills >= war.nextBoss) {
@@ -436,7 +437,10 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
   } else if (!warrior.dead && room) {
     war.wait -= dt;
     if (war.wait <= 0) {
-      arrive(war, x, dir, viewWidth, level);
+      // one spearman at a time, among the swordsmen
+      const spear = war.kills >= war.nextSpear && !living.some((f) => f.kind === "spearman");
+      if (spear) war.nextSpear = war.kills + SPEAR_EVERY;
+      arrive(war, x, dir, viewWidth, level, spear ? "spearman" : "swordsman");
       war.wait = now.wait + Math.random() * 1.5 + (warrior.health < 30 ? 2 : 0);
     }
   }

@@ -11,7 +11,7 @@
 // recovers, and while his guard is broken.
 import { PIT, surface } from "../level";
 import { ULTIMATES } from "../spartan/combos";
-import { blow, dent, mark } from "./blows";
+import { blow, dent } from "./blows";
 import { spurt } from "./gore";
 import { ENEMIES } from "./types";
 
@@ -26,7 +26,6 @@ const GUARD_HOLDS = 3; // blocked blows before the guard breaks
 const STUNNED = 1.9;
 export const WAVE = { speed: 430, lasts: 1.5 };
 
-export const speak = (foe, key) => (foe.say = { text: ENEMIES[foe.kind].says[key], t: 0 });
 const enter = (foe, state) => Object.assign(foe, { state, t: 0 });
 const boast = (foe, lasts) => Object.assign(foe, { state: "taunt", t: 0, lasts });
 const windupOf = (foe) => (foe.combo ? 0.26 : foe.attack === "leap" ? 0.5 : foe.attack === "wave" ? 0.75 : foe.power.windup * (foe.crush ? 1.7 : 1));
@@ -36,10 +35,12 @@ export const spearable = (foe) => foe.health <= foe.full * (ENEMIES[foe.kind].sp
 
 // Does he turn this blow aside? how: the stroke, or "javelin".
 export function parry(war, warrior, foe, how, from) {
-  if (!ENEMIES[foe.kind].tough || ULTIMATES.has(how)) return false;
+  const { tough, blocks } = ENEMIES[foe.kind];
+  if (!(tough || blocks) || ULTIMATES.has(how)) return false;
   if (how === "javelin" && spearable(foe)) return false;
   const proud = foe.state === "taunt" || foe.state === "entrance";
-  const ready = ["walk", "stand", "block"].includes(foe.state) && Math.sign(from - foe.x) === foe.dir;
+  // a shield turns only what comes from the front, and only while there is an arm to hold it
+  const ready = ["walk", "stand", "block"].includes(foe.state) && Math.sign(from - foe.x) === foe.dir && !foe.lost.left;
   if (!proud && !ready) return false;
   foe.parries += 1;
   if (proud) return true; // no one interrupts his challenge
@@ -48,10 +49,8 @@ export function parry(war, warrior, foe, how, from) {
   if (foe.guard >= GUARD_HOLDS) {
     foe.guard = 0;
     enter(foe, "stunned");
-    mark(war, foe.x, foe.y + 260, "GUARD BROKEN", "#ffd35a");
   } else {
     enter(foe, "block");
-    mark(war, foe.x, foe.y + 250, "BLOCKED", "#cfd8e6");
   }
   return true;
 }
@@ -62,14 +61,12 @@ function temper(warrior, foe) {
     if (!foe.gloated) {
       foe.gloated = true;
       boast(foe, 2.2);
-      speak(foe, "victory");
     }
   } else if (!foe.enraged && foe.health <= foe.full / 2 && ["walk", "stand", "recover", "block", "hurt"].includes(foe.state)) {
     // half beaten, he fights like a cornered bull
     foe.enraged = true;
     foe.power = { ...foe.power, speed: foe.power.speed * 1.35, windup: foe.power.windup * 0.8, recover: foe.power.recover * 0.75 };
     boast(foe, 0.9);
-    speak(foe, "rage");
   }
 }
 
@@ -83,7 +80,6 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   foe.special -= dt;
   foe.snap = Math.max(0, foe.snap - dt);
   foe.walk = 0;
-  if (foe.say && (foe.say = { ...foe.say, t: foe.say.t + dt }).t > 2.4) foe.say = null;
   if (!["dead", "leap", "entrance", "yield"].includes(foe.state)) {
     temper(warrior, foe);
     // once he has begun a blow he is committed to it, whichever way you go
@@ -103,7 +99,6 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
       war.quake = 0.6;
       dent(war, foe.x, foe.y, 105);
       boast(foe, 1.8);
-      speak(foe, "arrive");
     }
     return;
   }
@@ -122,7 +117,6 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
       foe.health = foe.full * ENEMIES[foe.kind].rises;
       foe.special = 3;
       boast(foe, 1.2);
-      speak(foe, "risen");
     }
   } else if (foe.state === "stunned") {
     if (foe.t >= STUNNED) enter(foe, "stand");

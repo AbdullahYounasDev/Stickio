@@ -6,6 +6,7 @@ import Javelin from "../spartan/equipment/Javelin";
 import { swordsmanPose } from "./animation";
 import { Axe, Breastplate, CHAMPION_OUTFIT, ChampionHead, Cloak, Pauldron } from "./ChampionLooks";
 import { Blade, BLOOD, GOLD, Head, INK, LEATHER, outfitOf, SKIN, SKIN_FAR, WOUND } from "./Looks";
+import { Coat, Spear, SPEAR_OUTFIT, SpearmanHead, WickerShield } from "./SpearmanLooks";
 import { ENEMIES } from "./types";
 
 const SCALE = 0.75;
@@ -85,10 +86,13 @@ export function Stuck({ tilt }) {
 export default function Swordsman({ foe, time }) {
   const { pose, height, blade = 40 } = swordsmanPose(foe, time);
   const boss = foe.kind === "champion";
-  const outfit = boss ? CHAMPION_OUTFIT : outfitOf(foe.seed);
+  const spearman = foe.kind === "spearman";
+  const outfit = boss ? CHAMPION_OUTFIT : spearman ? SPEAR_OUTFIT : outfitOf(foe.seed);
   const size = SCALE * (ENEMIES[foe.kind]?.size ?? 1);
   const dead = foe.state === "dead";
-  const armed = !dead && foe.state !== "yield" && !foe.lost.right && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : <Blade />}</g>;
+  const armed = !dead && foe.state !== "yield" && !foe.lost.right && !(spearman && foe.bare) && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : spearman ? <Spear /> : <Blade />}</g>;
+  // the spearman's shield arm is drawn over the body, so that the shield is plainly before them
+  const shield = spearman && !dead && !foe.lost.left;
   // the shoulders sit at the top of the back
   const shoulders = `rotate(${pose.spine}) translate(0 64)`;
 
@@ -99,26 +103,32 @@ export default function Swordsman({ foe, time }) {
           <g transform="translate(0 64) rotate(180)"><Cloak time={time} lift={dead ? 0 : Math.max(foe.walk, foe.state === "taunt" ? 0.8 : 0)} /></g>
         </g>
       )}
-      <g transform={shoulders}>
-        <Arm side="left" pose={pose} outfit={outfit} far lost={foe.lost.left} armour={boss} />
-      </g>
+      {!shield && (
+        <g transform={shoulders}>
+          <Arm side="left" pose={pose} outfit={outfit} far lost={foe.lost.left} armour={boss} />
+        </g>
+      )}
       <Leg side="left" pose={pose} outfit={outfit} far />
       <Leg side="right" pose={pose} outfit={outfit} />
       <g transform={`rotate(${pose.spine})`}>
         {/* tunic, drawn from the shoulders down to its hem */}
         <g transform="translate(0 64) rotate(180)" strokeLinejoin="round" stroke={INK}>
-          <path d="M-15 -1 Q0 -8 15 -1 L12 36 L14 60 L-14 60 L-12 36 Z" fill={outfit.tunic} strokeWidth="2.5" />
-          <path d="M-5 -4 L8 30 L12 -3" fill={SKIN} strokeWidth="1.8" />
-          <path d="M-6 -4 L11 40 M14 -1 L6 24" fill="none" stroke={GOLD} strokeWidth="2.5" />
-          <path d="M-14 6 L13 46" fill="none" stroke={LEATHER} strokeWidth="6" />
-          <circle cx="1" cy="28" r="4" fill={GOLD} strokeWidth="1.5" />
-          {/* skirts of the tunic */}
-          <path d="M-14 58 L14 58 L20 92 L9 86 L2 96 L-4 86 L-19 92 Z" fill={outfit.tunic} strokeWidth="2.2" />
-          <path d="M-18 88 L-9 83 M19 88 L10 83" fill="none" stroke={GOLD} strokeWidth="2.5" />
-          {/* sash and its hanging end */}
-          <path d="M-14 50 Q0 55 14 50 L14 62 Q0 68 -14 62 Z" fill={outfit.sash} strokeWidth="2" />
-          <path d="M-10 62 L-17 86 L-9 89 L-4 66 Z" fill={outfit.sash} strokeWidth="1.8" />
-          {boss && <Breastplate />}
+          {spearman ? <Coat /> : (
+            <g>
+              <path d="M-15 -1 Q0 -8 15 -1 L12 36 L14 60 L-14 60 L-12 36 Z" fill={outfit.tunic} strokeWidth="2.5" />
+              <path d="M-5 -4 L8 30 L12 -3" fill={SKIN} strokeWidth="1.8" />
+              <path d="M-6 -4 L11 40 M14 -1 L6 24" fill="none" stroke={GOLD} strokeWidth="2.5" />
+              <path d="M-14 6 L13 46" fill="none" stroke={LEATHER} strokeWidth="6" />
+              <circle cx="1" cy="28" r="4" fill={GOLD} strokeWidth="1.5" />
+              {/* skirts of the tunic */}
+              <path d="M-14 58 L14 58 L20 92 L9 86 L2 96 L-4 86 L-19 92 Z" fill={outfit.tunic} strokeWidth="2.2" />
+              <path d="M-18 88 L-9 83 M19 88 L10 83" fill="none" stroke={GOLD} strokeWidth="2.5" />
+              {/* sash and its hanging end */}
+              <path d="M-14 50 Q0 55 14 50 L14 62 Q0 68 -14 62 Z" fill={outfit.sash} strokeWidth="2" />
+              <path d="M-10 62 L-17 86 L-9 89 L-4 66 Z" fill={outfit.sash} strokeWidth="1.8" />
+              {boss && <Breastplate />}
+            </g>
+          )}
           {foe.stuck.filter((s) => s.at === "body").map((s, n) => (
             <g key={n} transform={`translate(0 ${64 - s.depth})`}><Stuck tilt={s.tilt} /></g>
           ))}
@@ -130,12 +140,17 @@ export default function Swordsman({ foe, time }) {
             <Stump at={16} />
           ) : (
             <g transform={`translate(0 14) rotate(${pose.head}) translate(0 22) rotate(180)`}>
-              {boss ? <ChampionHead dead={dead} time={time} /> : <Head dead={dead} seed={foe.seed} time={time} />}
+              {boss ? <ChampionHead dead={dead} time={time} /> : spearman ? <SpearmanHead dead={dead} time={time} /> : <Head dead={dead} seed={foe.seed} time={time} />}
               {foe.stuck.filter((s) => s.at === "head").map((s, n) => <Stuck key={n} tilt={s.tilt} />)}
             </g>
           )}
         </g>
       </g>
+      {shield && (
+        <g transform={shoulders}>
+          <Arm side="left" pose={pose} outfit={outfit} far held={<WickerShield />} />
+        </g>
+      )}
       <g transform={shoulders}>
         <Arm side="right" pose={pose} outfit={outfit} held={armed} lost={foe.lost.right} armour={boss} />
       </g>

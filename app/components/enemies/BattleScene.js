@@ -1,10 +1,11 @@
 // Draws the battle: blood on the ground, enemies with their health bars and warnings,
-// and the numbers that fly up.
+// and the spears in flight.
 import { Loose, Stains } from "./GoreScene";
 import Swordsman from "./Swordsman";
 import { land } from "../level";
 import Trophy from "./Trophy";
 import { Axe } from "./ChampionLooks";
+import { Spear } from "./SpearmanLooks";
 import { ENEMIES } from "./types";
 import { cueOf } from "./cues";
 import { spearable } from "./warlord";
@@ -111,17 +112,9 @@ export default function BattleScene({ war, camera, width, ground, time }) {
             {boss && foe.state !== "yield" && foe.state !== "dead" && spearable(foe) && (
               <text y={-178 * size + 36} textAnchor="middle" fontSize="15" fontWeight="bold" fontFamily="Georgia, serif" letterSpacing="1" fill="#ffd35a" stroke="#1c0704" strokeWidth="4" paintOrder="stroke">WEAK: SPEAR HIM!</text>
             )}
-            {/* what a boss has to say */}
-            {foe.say && (
-              <g transform={`translate(0 ${-188 * size - 56})`} opacity={Math.min(1, foe.say.t * 8, (2.4 - foe.say.t) * 3)}>
-                <rect x={-foe.say.text.length * 4.9 - 14} y="-21" width={foe.say.text.length * 9.8 + 28} height="32" rx="12" fill="#1c0b0a" opacity="0.85" stroke="#d9a441" strokeWidth="1.5" />
-                <path d="M-7 10 L0 22 L7 10 Z" fill="#1c0b0a" opacity="0.85" />
-                <text textAnchor="middle" y="1" fontSize="18" fontStyle="italic" fontFamily="Georgia, serif" fill="#ffe7bf">{foe.say.text}</text>
-              </g>
-            )}
             {/* what to do about the blow that is coming */}
-            {foe.state === "windup" && <Warning cue={cueOf(foe)} y={-188 * size - (boss ? 34 : 4)} time={time} word={boss} />}
-            {foe.state === "leap" && <Warning cue="move" y={-188 * size - 34} time={time} word />}
+            {foe.state === "windup" && <Warning cue={cueOf(foe)} y={-188 * size - (boss ? 34 : 4)} time={time} />}
+            {foe.state === "leap" && <Warning cue="move" y={-188 * size - 34} time={time} />}
           </g>
         );
       })}
@@ -133,12 +126,12 @@ export default function BattleScene({ war, camera, width, ground, time }) {
           <g transform={`rotate(${war.reaper.turn}) translate(0 40)`}><Axe /></g>
         </g>
       )}
-      <Loose debris={war.debris.filter(seen)} blood={war.blood.filter(seen)} camera={camera} ground={ground} />
-      {war.marks.map((m) => (
-        <text key={m.id} x={m.x - camera} y={ground - m.y - m.t * 46} opacity={Math.min(1, (0.9 - m.t) * 3)} textAnchor="middle" fontSize="17" fontWeight="bold" fontFamily="Georgia, serif" fill={m.color} stroke="#1c120c" strokeWidth="4" paintOrder="stroke">
-          {m.text}
-        </text>
+      {war.spears.map((s) => (
+        <g key={s.id} transform={`translate(${s.x - camera} ${ground - s.y - 100}) rotate(${s.dir * 90}) scale(0.75)`}>
+          <Spear />
+        </g>
       ))}
+      <Loose debris={war.debris.filter(seen)} blood={war.blood.filter(seen)} camera={camera} ground={ground} />
     </g>
   );
 }

@@ -1,6 +1,7 @@
 // Draws the blood, and the heads and swords that have been knocked loose. Rules in gore.js.
 import { STAIN_LASTS } from "./gore";
 import { Axe, ChampionHead } from "./ChampionLooks";
+import { Spear, SPEAR_OUTFIT, SpearmanHead, WickerShield } from "./SpearmanLooks";
 import { Blade, Head, INK, LEATHER, outfitOf, SKIN, SKIN_FAR, WOUND } from "./Looks";
 import { FOREARM, Stuck, UPPER_ARM } from "./Swordsman";
 
@@ -11,9 +12,9 @@ export function Stains({ stains, camera, ground }) {
 }
 
 // A severed arm, or just the forearm, still crooked at the elbow.
-function Arm({ whole, near, seed }) {
+function Arm({ whole, near, seed, who }) {
   const skin = near ? SKIN : SKIN_FAR;
-  const cloth = outfitOf(seed)[near ? "tunic" : "far"];
+  const cloth = (who === "spearman" ? SPEAR_OUTFIT : outfitOf(seed))[near ? "tunic" : "far"];
   const path = whole ? `M0 ${-UPPER_ARM} L0 0 L14 ${FOREARM - 4}` : `M0 ${-FOREARM / 2} L0 ${FOREARM / 2}`;
   const end = whole ? [14, FOREARM - 4] : [0, FOREARM / 2];
   return (
@@ -35,12 +36,14 @@ export function Loose({ debris, blood, camera, ground }) {
           {d.kind === "head" && (
             <g transform={`scale(${-d.dir} 1)`}>
               <ellipse cy="20" rx="10" ry="5" fill={WOUND} stroke={INK} strokeWidth="1.5" />
-              {d.boss ? <ChampionHead dead /> : <Head dead seed={d.seed} />}
+              {d.boss ? <ChampionHead dead /> : d.who === "spearman" ? <SpearmanHead dead /> : <Head dead seed={d.seed} />}
               {d.spear !== undefined && <Stuck tilt={d.spear} />}
             </g>
           )}
-          {d.kind === "arm" && <Arm whole={d.whole} near={d.near} seed={d.seed} />}
+          {d.kind === "arm" && <Arm whole={d.whole} near={d.near} seed={d.seed} who={d.who} />}
           {d.kind === "sword" && (d.boss ? <Axe /> : <Blade />)}
+          {d.kind === "spear" && <Spear />}
+          {d.kind === "wicker" && <WickerShield />}
         </g>
       ))}
       {blood.map((d, i) => (

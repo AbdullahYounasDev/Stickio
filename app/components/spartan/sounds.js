@@ -103,6 +103,11 @@ export function warSounds(before, after) {
       // the clock ticking away
       if (foe.state === "yield" && !foe.doomed && Math.floor(foe.t) !== Math.floor(was.t)) sounds.push("tap");
     }
+    if (foe.kind === "spearman") {
+      if (foe.state === "windup" && was.state !== "windup" && foe.attack !== "thrust") sounds.push(cueOf(foe) === "block" ? "warnBlock" : "warnDodge");
+      if (foe.state === "hurl" && was.state !== "hurl") sounds.push("throw");
+      if (foe.parries > was.parries) sounds.push("clang");
+    }
     if (boss && foe.state === "dead" && was.state !== "dead") sounds.push("slam");
     if (foe.swings > was.swings) sounds.push("enemySwing");
     if (foe.headHits > was.headHits) sounds.push("headshot");

@@ -268,10 +268,8 @@ export function direct(fx, before, after, dt) {
     if (foe.kind !== "champion") continue;
     const old = before.war.foes.find((f) => f.id === foe.id);
     if (!old) {
-      shout(fx, "THE WARLORD", "#ff5a3a");
       [fx.dark, fx.darkLasts] = [1.2, 1.2];
     } else if (foe.state === "dead" && old.state !== "dead") {
-      shout(fx, "WARLORD FALLEN", "#ffd35a");
       flash(fx, 0.55, "#ffe9b0");
       fx.freeze = Math.max(fx.freeze, 0.14);
       burst(fx, foe.x, foe.y + 150, { count: 80, color: "#ffc94a", speed: 520, size: 5, life: 0.9 });
@@ -279,13 +277,11 @@ export function direct(fx, before, after, dt) {
     } else if (old.state === "entrance" && foe.state !== "entrance") {
       smash(fx, foe.x, foe.y, 1.3);
     } else if (foe.state === "yield" && old.state !== "yield") {
-      shout(fx, "FINISH HIM", "#ffd35a");
       [fx.dark, fx.darkLasts] = [1, 1];
       burst(fx, foe.x, foe.y + 150, { count: 40, color: "#ffc94a", speed: 420 });
     } else if (old.state === "yield" && foe.state === "dead") {
       flash(fx, 0.75, "#ffe9b0");
       fx.freeze = Math.max(fx.freeze, 0.16);
-      shout(fx, "EXECUTED", "#ff4a3a");
       smash(fx, foe.x, foe.y, 1.2);
       burst(fx, foe.x, foe.y + 200, { count: 90, color: "#ff4a3a", speed: 520, life: 0.9 });
     } else if (foe.parries > old.parries) {
@@ -293,14 +289,12 @@ export function direct(fx, before, after, dt) {
       burst(fx, hx, foe.y + 150, { count: 30, color: "#dbe8ff", speed: 430, angle: foe.dir > 0 ? 0 : Math.PI, fan: 2.6 });
       ring(fx, hx, foe.y + 150, { radius: 60, color: "#fff", width: 7, life: 0.22 });
       if (foe.state === "stunned" && old.state !== "stunned") {
-        shout(fx, "GUARD BROKEN", "#ffd35a");
         flash(fx, 0.35, "#ffe9b0");
         fx.freeze = Math.max(fx.freeze, 0.1);
       }
     } else if (foe.slams > old.slams) {
       smash(fx, foe.x + (foe.attack === "wave" ? foe.dir * 80 : 0), foe.y, 1);
     } else if (foe.enraged && !old.enraged) {
-      shout(fx, "ENRAGED", "#ff3b2a");
       flash(fx, 0.3, "#ff3b2a");
       ring(fx, foe.x, foe.y + 130, { radius: 190, color: "#ff3b2a", width: 10, life: 0.5 });
     } else if (foe.state === "strike" && old.state === "windup" && foe.attack !== "wave") {
