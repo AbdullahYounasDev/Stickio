@@ -2,7 +2,7 @@
 // javelins in flight, tripping, and losing and regaining his equipment.
 import { HEALTH, NEW_SHIELD_AFTER, SHIELD } from "../enemies/types";
 import { ceiling, PIT, surface } from "../level";
-import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_LEAP, FURY_NEEDS, SWORD, TAUNT } from "./combos";
+import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
 import { drop, updateDrops } from "./drops";
 import { EQUIPMENT } from "./equipment";
 import { stoneHit, tripOver, TRIPS } from "./trips";
@@ -85,11 +85,11 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     }
     if (trip) queued = false;
     else if ((queued || down) && has("sword")) {
-      const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain });
+      const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0 });
       action = { name: "sword", move, t: 0, struck: false };
       queued = false;
       [chain, since] = [move === "cut" || move === "thrust" || move === "spin" ? chain + 1 : 0, 0];
-      fury = move === "fury" ? 0 : Math.min(FURY_NEEDS, fury + 1);
+      fury = ULTIMATES.has(move) ? 0 : Math.min(FURY_NEEDS, fury + 1);
     } else if (keys.has("Throw") && has("case") && javelins > 0) action = { name: "javelin", t: 0 };
   } else {
     const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : spear.time;
@@ -100,11 +100,11 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       javelins -= 1;
       flying = [...flying.slice(-7), { id: performance.now(), x: x + dir * 34, y: y + 150, vx: dir * (spear.speed + warrior.run * 220), vy: spear.loft, stuck: 0 }];
     }
-    if (action.move === "fury" && before < 0.08 && after >= 0.08) leap = FURY_LEAP;
-    // The blow lands when he does: a slam for Spartan Fury, a smaller one from a dive.
-    if ((action.move === "fury" || action.move === "dive") && !action.struck && grounded && after >= (action.move === "fury" ? 0.45 : 0.3)) {
+    if (action.move === "wheel" && grounded && before < 0.06 && after >= 0.06) leap = WHEEL_LEAP;
+    // A dive ends in a blow to the ground.
+    if (action.move === "dive" && !action.struck && grounded && after >= 0.3) {
       action = { ...action, struck: true };
-      impact = { x: x + dir * 62, y, t: 0, big: action.move === "fury" };
+      impact = { x: x + dir * 62, y, t: 0 };
     }
     if (after >= 1) action = null;
   }

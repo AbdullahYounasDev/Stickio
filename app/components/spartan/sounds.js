@@ -1,5 +1,5 @@
 // Which sounds the Spartan makes between one frame of the game and the next.
-import { EXECUTE, SWORD, TAUNT } from "./combos";
+import { EXECUTE, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { EQUIPMENT } from "./equipment";
 
 export function spartanSounds(before, after) {
@@ -35,7 +35,10 @@ export function spartanSounds(before, after) {
     const then = same ? was.action.t / time : -1;
     const passed = (moment) => then < moment && now >= moment;
     if (name === "sword") {
-      if (move === "fury" && passed(0)) sounds.push("warcry");
+      if (ULTIMATES.has(move) && passed(0)) sounds.push("warHorn", "warcry");
+      if (move === "comet" && passed(0.64)) sounds.push("slam");
+      if (move === "phalanx" && passed(0.25)) sounds.push("slam");
+      if (move === "judgement" && passed(0.55)) sounds.push("slam", "break");
       if (passed(SWORD[move].at)) sounds.push(SWORD[move].sound);
     } else if (name === "javelin") {
       if (passed(0.12)) sounds.push("draw");

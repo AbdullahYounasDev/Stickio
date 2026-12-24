@@ -10,6 +10,7 @@
 // them break his guard. Mid-swing he shrugs off most of a blow. His real openings are as he
 // recovers, and while his guard is broken.
 import { PIT, surface } from "../level";
+import { ULTIMATES } from "../spartan/combos";
 import { blow, dent, mark } from "./blows";
 import { spurt } from "./gore";
 import { ENEMIES } from "./types";
@@ -31,7 +32,7 @@ const windupOf = (foe) => (foe.combo ? 0.26 : foe.attack === "leap" ? 0.5 : foe.
 
 // Does he turn this blow aside? how: the stroke, or "javelin".
 export function parry(war, warrior, foe, how, from) {
-  if (!ENEMIES[foe.kind].tough || how === "fury") return false;
+  if (!ENEMIES[foe.kind].tough || ULTIMATES.has(how)) return false;
   const proud = foe.state === "taunt" || foe.state === "entrance";
   const ready = ["walk", "stand", "block"].includes(foe.state) && Math.sign(from - foe.x) === foe.dir;
   if (!proud && !ready) return false;

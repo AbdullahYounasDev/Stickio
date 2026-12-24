@@ -1,7 +1,7 @@
 // Watches the game from one frame to the next and sets off the effects. A run of sword
 // strokes builds up step by step: white, gold, fire, lightning, then crimson and gold,
 // and Spartan Fury at the end.
-import { EXECUTE, FURY_NEEDS, SWORD } from "../spartan/combos";
+import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES } from "../spartan/combos";
 import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout } from "./particles";
 
 const between = (a, b) => a + Math.random() * (b - a);
@@ -17,7 +17,7 @@ const STEPS = [
 const stepOf = (count) => STEPS[Math.max(1, Math.min(FURY_NEEDS, count)) - 1];
 
 // The blade's path for each kind of stroke, as angles (0 forwards, a quarter turn = down).
-const SWEEPS = { cut: [-2.3, 0.9], thrust: [-0.25, 0.2], spin: [-3.3, 2.9], lunge: [-0.2, 0.25], dive: [-1.9, 1.4] };
+const SWEEPS = { cut: [-2.3, 0.9], thrust: [-0.25, 0.2], spin: [-3.3, 2.9], wheel: [-3.1, 3.1], dive: [-1.9, 1.4] };
 
 function stroke(fx, move, count, x, y, dir) {
   const step = stepOf(count);
@@ -41,7 +41,6 @@ function stroke(fx, move, count, x, y, dir) {
 function slam(fx, x, y) {
   flash(fx, 0.75, "#ffe9b0");
   fx.freeze = Math.max(fx.freeze, 0.09);
-  fx.cracks.push({ x, y, size: 1, t: 0, life: 2 });
   [0, 0.08, 0.17].forEach((delay, n) => ring(fx, x, y, { radius: 190 + n * 70, color: n ? "#ff7a2a" : "#ffe08a", flat: 0.22, width: 16 - n * 3, life: 0.55, delay }));
   const bolts = fx.low ? 3 : 6;
   for (let i = 0; i < bolts; i++) {
@@ -107,6 +106,61 @@ function execution(fx, state, was, dt) {
   if (at(EXECUTE.lands) && state.war.planted) smash(fx, state.war.planted.x, state.war.planted.y, 1.5);
 }
 
+// The three ultimates, each with its own light.
+function ultimate(fx, move, { now, passed, x, y, dir, dt, state }) {
+  const gather = (count, color) => {
+    // power drawn in from all around him
+    for (let i = 0; i < amount(fx, count); i++) {
+      const a = between(0, Math.PI * 2), r = between(100, 190), life = between(0.25, 0.4);
+      mote(fx, { x: x + Math.cos(a) * r, y: y + 100 + Math.sin(a) * r, vx: (-Math.cos(a) * r) / life, vy: (-Math.sin(a) * r) / life, life, size: between(2, 4), color: i % 3 ? color : "#ffe9b0" });
+    }
+  };
+  if (passed(0)) {
+    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT" }[move], "#ffd35a");
+    if (move !== "judgement") [fx.dark, fx.darkLasts] = [1.6, 1.6];
+    ring(fx, x, y + 6, { radius: 170, color: "#ffc94a", flat: 0.24, width: 12, life: 0.6 });
+  }
+  if (now < SWORD[move].at) gather(move === "comet" ? 4 : 3, move === "judgement" ? "#9ad0ff" : "#ffc94a");
+
+  if (move === "comet") {
+    if (passed(0.16)) {
+      flash(fx, 0.4, "#ffe9b0");
+      ring(fx, x, y + 100, { radius: 160, color: "#fff", width: 12, life: 0.3 });
+    }
+    if (now > 0.16 && now < 0.64) {
+      burst(fx, x - dir * 40, y + 90, { count: 16, color: Math.random() < 0.5 ? "#ff5a1f" : "#ffc94a", speed: 320, size: 6, life: 0.55, angle: dir > 0 ? Math.PI : 0, fan: 1.4 });
+      if (Math.random() < dt * (fx.low ? 10 : 30)) pillar(fx, x - dir * 60, y, { height: between(100, 220), color: "#ff6a1f", delay: 0, life: 0.45 });
+      if (Math.random() < dt * (fx.low ? 6 : 20)) bolt(fx, [x, y + 110], [x - dir * between(60, 220), y + between(0, 220)], { color: "#ffd35a", width: 3, life: 0.12 });
+    }
+    if (passed(0.64)) slam(fx, x + dir * 40, y);
+  } else if (move === "phalanx") {
+    if (passed(SWORD.phalanx.at)) {
+      slam(fx, x, y);
+      shout(fx, "FOR SPARTA", "#ffd35a");
+    }
+    const charge = state.war.charge;
+    if (charge) {
+      for (const side of [-1, 1]) {
+        burst(fx, charge.x + side * charge.front, y + 14, { count: 5, color: "#ffc94a", speed: 240, size: 5, life: 0.4, angle: Math.PI / 2, fan: 2 });
+        mote(fx, { x: charge.x + side * between(0, charge.front), y: y + between(10, 160), vy: between(60, 160), life: 0.5, size: between(2, 5), color: "#ffe08a" });
+      }
+    }
+  } else {
+    const sky = state.war.sky;
+    if (!sky) return;
+    if (now > 0.12 && now < 0.52 && Math.random() < dt * (fx.low ? 8 : 26)) bolt(fx, [sky.x + between(-260, 260), sky.y + between(520, 760)], [sky.x + between(-30, 30), sky.y + between(330, 500)], { color: "#bfe3ff", width: 4, life: 0.15 });
+    if (now > 0.12 && now < 0.5) ring(fx, sky.x, sky.y + 4, { radius: 120 * (1 - now), color: "#ffd35a", flat: 0.22, width: 3, life: 0.08 });
+    if (passed(SWORD.judgement.at)) {
+      slam(fx, sky.x, sky.y);
+      flash(fx, 0.65, "#fff6d0");
+      fx.freeze = Math.max(fx.freeze, 0.18);
+      pillar(fx, sky.x, sky.y, { height: 900, color: "#ffd35a", delay: 0, life: 0.8 });
+      [0.05, 0.16, 0.28].forEach((delay, n) => ring(fx, sky.x, sky.y + 90, { radius: 200 + n * 130, color: n % 2 ? "#9ad0ff" : "#ffe08a", width: 14 - n * 3, life: 0.6, delay }));
+      burst(fx, sky.x, sky.y + 60, { count: 120, color: "#ffe08a", speed: 800, size: 6, life: 0.9, gravity: 600 });
+    }
+  }
+}
+
 // Something very heavy hitting the ground.
 function smash(fx, x, y, power) {
   ring(fx, x, y, { radius: 170 * power, color: "#ff8a3a", flat: 0.22, width: 13 * power });
@@ -128,34 +182,24 @@ export function direct(fx, before, after, dt) {
     const now = t / SWORD[move].time;
     const then = same ? was.action.t / SWORD[move].time : -1;
 
-    if (move === "fury") {
-      if (!same) {
-        shout(fx, "SPARTAN FURY", "#ffd35a");
-        [fx.dark, fx.darkLasts] = [1.4, 1.4];
-      }
-      if (now < 0.3) {
-        // power drawn in from all around him
-        for (let i = 0; i < amount(fx, 9); i++) {
-          const a = between(0, Math.PI * 2), r = between(90, 170);
-          const life = between(0.2, 0.3);
-          mote(fx, { x: x + Math.cos(a) * r, y: y + 100 + Math.sin(a) * r, vx: (-Math.cos(a) * r) / life, vy: (-Math.sin(a) * r) / life, life, size: between(3, 6), color: i % 3 ? "#ffc94a" : "#ff5a1f", streak: true });
-        }
-      } else if (!is.action.struck) burst(fx, x, y + 90, { count: 7, color: "#ff8a2a", speed: 90, size: 7, life: 0.4, gravity: -120, streak: false });
-    } else if (then < SWORD[move].at && now >= SWORD[move].at) stroke(fx, move, is.fury, x, y, dir);
+    const passed = (moment) => then < moment && now >= moment;
 
-    if (move === "lunge" && now > 0.2 && now < 0.65) {
-      mote(fx, { x: x - dir * between(10, 40), y: y + between(30, 170), vx: -dir * 900, life: 0.14, size: 5, color: "#ffe9c0", streak: true });
+    if (ULTIMATES.has(move)) ultimate(fx, move, { now, passed, x, y, dir, dt, state: after });
+    else if (passed(SWORD[move].at)) stroke(fx, move, is.fury, x, y, dir);
+
+    if (move === "wheel") {
+      // the blade draws rings around him as he turns over
+      [0.3, 0.45, 0.6].forEach((moment, n) => passed(moment) && arc(fx, x, after.drawY + 100, { dir, radius: 105 + n * 14, color: ["#fff", "#ffc94a", "#ff7a2a"][n], from: -3.1, to: 3.1, width: 18 - n * 3, life: 0.3 }));
+      if (passed(0.78)) ring(fx, x + dir * 40, y + 6, { radius: 130, color: "#ffc94a", flat: 0.22, width: 10 });
+      if (now > 0.1 && now < 0.8) burst(fx, x, y + 90, { count: 3, color: "#ffc94a", speed: 140, size: 4, life: 0.35, gravity: -60 });
     }
     if (move === "dive" && !is.action.struck && now > 0.3) burst(fx, x, y + 120, { count: 5, color: "#ffc94a", speed: 80, size: 6, life: 0.3, gravity: -200, streak: false });
   }
 
   if (is.impact && is.impact.t === 0) {
-    if (is.impact.big) slam(fx, is.impact.x, is.impact.y);
-    else {
-      ring(fx, is.impact.x, is.impact.y, { radius: 120, color: "#ffe08a", flat: 0.24, width: 10 });
-      fx.cracks.push({ x: is.impact.x, y: is.impact.y, size: 0.5, t: 0, life: 1.2 });
-      burst(fx, is.impact.x, is.impact.y + 6, { count: 24, color: "#ffc94a", speed: 330, angle: Math.PI / 2, fan: 2.6 });
-    }
+    ring(fx, is.impact.x, is.impact.y, { radius: 120, color: "#ffe08a", flat: 0.24, width: 10 });
+    fx.cracks.push({ x: is.impact.x, y: is.impact.y, size: 0.5, t: 0, life: 1.2 });
+    burst(fx, is.impact.x, is.impact.y + 6, { count: 24, color: "#ffc94a", speed: 330, angle: Math.PI / 2, fan: 2.6 });
   }
 
   // With Fury ready he burns with it.

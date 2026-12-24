@@ -1,4 +1,5 @@
 // What an enemy's blow does to him, and the words and numbers that fly up.
+import { ULTIMATES } from "../spartan/combos";
 import { drop } from "../spartan/drops";
 import { spurt } from "./gore";
 
@@ -7,7 +8,8 @@ export const mark = (war, x, y, text, color) => war.marks.push({ id: war.next++,
 // An enemy's blow lands on him, or on his shield. from: where it comes from.
 // heavy: twice as hard, and half of it comes through the shield.
 export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = foe.x } = {}) {
-  if (warrior.action?.name === "execute") return; // nothing touches him as he finishes a boss
+  // nothing touches him as he finishes a boss or looses an ultimate
+  if (warrior.action?.name === "execute" || ULTIMATES.has(warrior.action?.move)) return;
   const facing = Math.sign(from - x) === dir;
   // without his sword a man only has a fist to hit with
   const weight = (foe.lost.right ? 0.5 : 1) * (heavy ? 2 : 1);
@@ -29,7 +31,7 @@ export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = f
   warrior.hurt = 0.35;
   mark(war, x, y + 200, `-${harm}`, "#ff6a5c");
   spurt(war, x, y + 115, -Math.sign(from - x) || -dir, warrior.health ? 9 : 30);
-  if (warrior.action?.move !== "fury") warrior.action = null; // a hit breaks his stroke
+  warrior.action = null; // a hit breaks his stroke
   if (warrior.health === 0) Object.assign(warrior, { dead: true, action: null, trip: null, block: 0 });
 }
 

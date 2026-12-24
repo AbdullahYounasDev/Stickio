@@ -1,7 +1,7 @@
 // How the Spartan carries himself. The legs come from the shared gait (pose.js);
 // here the arms take up sword and shield, strike, block, throw and boast.
 // Angles are in the world: 0 hangs down, negative reaches forwards, -180 is straight up.
-import { EXECUTE, FURY_NEEDS, SWORD, TAUNT } from "./combos";
+import { EXECUTE, FURY_NEEDS, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { hasItem } from "./controller";
 import { EQUIPMENT } from "./equipment";
 import { SWORD_LENGTH } from "./equipment/Sword";
@@ -42,9 +42,11 @@ const LEAN = {
   cut: (t) => 11 * Math.max(0, Math.sin(Math.PI * (t - 0.3) * 1.6)),
   thrust: (t) => 11 * Math.max(0, Math.sin(Math.PI * (t - 0.3) * 1.6)),
   spin: () => 4,
-  lunge: (t) => 30 * ramp(t, 0.15, 0.4) * (1 - ramp(t, 0.75, 1)),
   dive: (t) => 34 * ramp(t, 0.2, 0.5) * (1 - ramp(t, 0.8, 1)),
-  fury: (t) => -16 * ramp(t, 0.1, 0.3) * (1 - ramp(t, 0.46, 0.6)) + 42 * ramp(t, 0.46, 0.6) * (1 - ramp(t, 0.82, 1)),
+  wheel: (t) => 34 * ramp(t, 0.05, 0.2) * (1 - ramp(t, 0.78, 1)),
+  comet: (t) => 46 * ramp(t, 0.08, 0.2) * (1 - ramp(t, 0.62, 0.76)) - 14 * ramp(t, 0.76, 0.86) * (1 - ramp(t, 0.94, 1)),
+  phalanx: (t) => -16 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.22, 0.28)) + 24 * ramp(t, 0.22, 0.3) * (1 - ramp(t, 0.85, 1)),
+  judgement: (t) => -16 * ramp(t, 0.1, 0.3) * (1 - ramp(t, 0.45, 0.55)) + 42 * ramp(t, 0.45, 0.56) * (1 - ramp(t, 0.86, 1)),
 };
 
 // man: the game's state. Returns the finished pose and what his hands are doing.
@@ -76,6 +78,7 @@ export function spartanPose(base, man) {
   let weapon = "sword";
   let trail = null;
   let spin = 1; // -1 while his back is turned in a spinning slash
+  let roll = 0; // degrees he has somersaulted
 
   if (action?.name === "sword") {
     const move = SWORD[action.move];
@@ -86,15 +89,18 @@ export function spartanPose(base, man) {
     spine = lean(t);
 
     if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
-    else if (action.move === "fury") {
-      const up = ramp(t, 0.08, 0.3) * (1 - ramp(t, 0.82, 1));
-      shield = [mix(shield[0], -104, up), mix(shield[1], -14, up)];
+    else if (action.move === "wheel") roll = 360 * ramp(t, 0.1, 0.8);
+    else if (ULTIMATES.has(action.move)) {
+      // the shield leads the comet, is flung wide to loose the phalanx, and calls the sky
+      const up = ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.86, 1));
+      const [high, bent] = action.move === "comet" ? [-78, -30] : [-104, -14];
+      shield = [mix(shield[0], high, up), mix(shield[1], bent, up)];
     } else shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
 
     if (t > move.at - 0.04 && t < 0.86) {
       const past = Array.from({ length: 7 }, (_, n) => Math.max(move.at - 0.08, t - 0.16 * (1 - n / 6)));
       const points = (reach) => past.map((at) => bladeAt(along(move.keys, at, rest), lean(at), reach));
-      const straight = action.move === "thrust" || action.move === "lunge";
+      const straight = action.move === "thrust" || action.move === "comet";
       trail = { tips: points(SWORD_LENGTH), middles: points(straight ? SWORD_LENGTH - 14 : 42), strength: Math.min(1, (0.86 - t) / 0.2) };
       // a spinning blade leaves a wide band level with his shoulders
       if (action.move === "spin") {
@@ -185,5 +191,5 @@ export function spartanPose(base, man) {
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.
-  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
+  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, roll, wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

@@ -19,7 +19,8 @@ import { spartanPose, STANCE } from "./spartan/moves";
 import { viewOf, zoomFor } from "./camera/zoom";
 import Spartan from "./spartan/Spartan";
 import { DroppedItems, Stones } from "./spartan/Items";
-import { EXECUTE, leapOf, SWORD } from "./spartan/combos";
+import { EXECUTE, leapOf, SWORD, ULTIMATES } from "./spartan/combos";
+import { CometFlame, Phalanx, SkySword } from "./spartan/Ultimates";
 import { direct } from "./effects/director";
 import { drawFx } from "./effects/draw";
 import { busy, createFx, updateFx } from "./effects/particles";
@@ -71,6 +72,13 @@ const nameOf = (e) => (e.key.startsWith("Arrow") ? e.key : ACTIONS[e.code]);
 const ease = (value, target, rate, dt) => value + (target - value) * (1 - Math.exp(-rate * dt));
 
 // mod: the chosen age, or OVERALL. The world is already set up for it (see App).
+// How low he gets in the powerful strokes. phase: 0..1 through the stroke.
+function braced(stroke, phase) {
+  if (stroke === "comet") return phase < 0.16 || (phase > 0.62 && phase < 0.76) ? 0.9 : 0;
+  if (stroke === "phalanx") return phase > 0.22 && phase < 0.45 ? 0.85 : 0;
+  return stroke === "judgement" && phase > 0.54 && phase < 0.84 ? 0.9 : 0;
+}
+
 // How low he gets at each part of the finisher.
 function stoop(t) {
   const { grab, pull, jump, down, pose } = EXECUTE;
@@ -170,6 +178,9 @@ export default function Game({ mod, onMenu }) {
       // Time itself slows as the boss's axe comes down on him.
       const doing = warrior.action?.name === "execute" ? warrior.action.t : null;
       if (doing !== null && doing > EXECUTE.chop - 0.22 && doing < EXECUTE.chop + 0.16) dt *= 0.3;
+      // and as the sword from the sky falls
+      const falling = warrior.action?.move === "judgement" ? warrior.action.t / SWORD.judgement.time : 0;
+      if (falling > 0.43 && falling < 0.56) dt *= 0.45;
       // Rising again after a defeat.
       if (spartan && warrior.dead && keys.delete("Revive")) {
         warrior = { ...WARRIOR, spent: warrior.spent };
@@ -181,7 +192,7 @@ export default function Game({ mod, onMenu }) {
       const near = war.foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 700);
 
       if (spartan) {
-        warrior = updateWarrior({ ...warrior, foesNear: near.length > 0 }, held, dt, { x, y: drawY, facing, crouch, grounded });
+        warrior = updateWarrior({ ...warrior, foesNear: near.length }, held, dt, { x, y: drawY, facing, crouch, grounded });
         run = warrior.run;
       }
       const trip = spartan ? warrior.trip : null;
@@ -190,8 +201,9 @@ export default function Game({ mod, onMenu }) {
       const stroke = spartan && warrior.action?.name === "sword" ? warrior.action.move : null;
       const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
       let boost = 0; // a speed that overrides his own
-      if (stroke === "lunge" && phase > 0.2 && phase < 0.6 && surface(x + dir * 40) >= y - STEP_UP) [move, boost] = [dir, 520];
-      if (stroke === "fury") [move, boost] = [grounded ? 0 : dir, 70];
+      if (stroke === "wheel" && phase > 0.08 && phase < 0.78) [move, boost] = [dir, 520];
+      if (stroke === "comet" && phase > 0.16 && phase < 0.62) [move, boost] = [dir, 1250];
+      else if (ULTIMATES.has(stroke)) move = 0; // he stands to call it
       if (stroke === "dive" && phase > 0.3 && !grounded) vy = Math.min(vy, -640);
       if (spartan && warrior.leap && grounded && !barrierAt(x, y, 280)) [vy, grounded] = [warrior.leap, false];
       // A stumble slows him; a fall leaves only the slide of a runner.
@@ -207,7 +219,7 @@ export default function Game({ mod, onMenu }) {
       if (move && !trip && !stroke) dir = move;
       facing = ease(facing, dir, 30, dt); // a quick turn
 
-      if (grounded && !windup && !trip && stroke !== "fury" && !executing && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (grounded && !windup && !trip && !ULTIMATES.has(stroke) && !executing && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
       if (windup) {
         windup -= dt;
         if (windup <= 0) {
@@ -232,7 +244,8 @@ export default function Game({ mod, onMenu }) {
       const next = x + vx * dt;
       const front = next + Math.sign(vx) * 15;
       // He cannot walk through an enemy, only jump over.
-      if (vx && grounded && war.foes.some((f) => f.state !== "dead" && (f.x - x) * vx > 0 && Math.abs(f.x - next) < (f.kind === "champion" ? 70 : 52) && Math.abs(f.y - y) < 60)) vx = 0;
+      if (stroke === "comet" || stroke === "wheel") x = next;
+      else if (vx && grounded && war.foes.some((f) => f.state !== "dead" && (f.x - x) * vx > 0 && Math.abs(f.x - next) < (f.kind === "champion" ? 70 : 52) && Math.abs(f.y - y) < 60)) vx = 0;
       else if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
       else x = next;
 
@@ -285,7 +298,7 @@ export default function Game({ mod, onMenu }) {
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
       const down = warrior.dead || (trip?.kind === "fall" && trip.t < 1.15); // on the ground after a fall
-      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, executing ? stoop(warrior.action.t) : 0, stroke === "fury" && warrior.action.struck && phase < 0.82 ? 0.9 : 0, windup ? 0.55 : 0, land * 0.6);
+      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, executing ? stoop(warrior.action.t) : 0, stroke ? braced(stroke, phase) : 0, windup ? 0.55 : 0, land * 0.6);
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
       time += dt;
@@ -405,6 +418,12 @@ export default function Game({ mod, onMenu }) {
   const rim = hole ? terrain(here.centre + hole.to + 1) : null;
   const inTrench = rim !== null && man.y < rim;
 
+  const move = spartan && man.warrior.action?.name === "sword" ? man.warrior.action.move : null;
+  const through = move ? man.warrior.action.t / SWORD[move].time : 0;
+  const charging = move === "comet" && through > 0.16 && through < 0.66;
+  // the wheel and the comet leave copies of him hanging in the air behind
+  const echoes = charging || (move === "wheel" && through > 0.12 && through < 0.8) ? (man.lite ? [2, 1] : [4, 3, 2, 1]) : [];
+
   return (
     <>
     <div className="hud left">{mod === OVERALL ? biome.name : `${hero.title} · ${hero.hero}`}</div>
@@ -432,7 +451,9 @@ export default function Game({ mod, onMenu }) {
         </clipPath>
       )}
       <g clipPath={inTrench ? "url(#trench)" : undefined}>
-      <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE})`} opacity={visible ? 1 : 0.25}>
+      {echoes.map((n) => <use key={n} href="#hero" transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09} />)}
+      {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
+      <g id="hero" transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${gear?.roll ?? 0} 0 -30)`} opacity={visible ? 1 : 0.25}>
         {spartan ? (
           <Spartan pose={pose} gear={gear} time={man.time} wind={spin === 1 ? man.pace * (0.45 + 0.55 * man.run) : 1} facingLeft={turn < 0} />
         ) : (
@@ -443,6 +464,8 @@ export default function Game({ mod, onMenu }) {
       {spartan && <Stones camera={camera} width={view.width} ground={GROUND + man.lift} />}
       {spartan && <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={GROUND + man.lift} time={man.time} />}
       {spartan && <BattleScene war={man.war} camera={camera} ground={GROUND + man.lift} time={man.time} />}
+      {spartan && man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={GROUND + man.lift} time={man.time} scale={SCALE} lite={man.lite} />}
+      {spartan && man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={GROUND + man.lift} />}
       {spartan && <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={GROUND + man.lift} />}
       <Weather lite={man.lite} kind={biome.weather} width={view.width} top={view.top} time={man.time} camera={camera} />
     </svg>

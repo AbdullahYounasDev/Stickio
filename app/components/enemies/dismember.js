@@ -7,7 +7,7 @@
 import { fling, spurt } from "./gore";
 import { BEHEADS, ENEMIES } from "./types";
 
-const STABS = ["thrust", "lunge"];
+const STABS = ["thrust", "comet"];
 const ARM_FROM = 0.4; // share of his health gone before a limb can come off
 const HEAVY_CUT = 0.3; // a blow this share of his health takes the arm at the shoulder
 

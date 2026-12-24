@@ -1,7 +1,7 @@
 // The rules of battle: enemies arrive, close in and strike; his blows and javelins land;
 // health and shield wear down. No drawing here (see Swordsman.js and BattleScene.js).
 import { land, surface, terrain, PIT } from "../level";
-import { EXECUTE, SWORD } from "../spartan/combos";
+import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
 import { blow, dent, mark } from "./blows";
 import { parry, speak, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
@@ -9,7 +9,7 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [] };
+export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], charge: null, sky: null };
 
 const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
@@ -30,7 +30,7 @@ function wound(war, foe, amount, from, how, head = false) {
   const away = Math.sign(foe.x - from) || 1;
   if (foe.state === "stunned") amount = Math.round(amount * 1.3); // his guard is down
   // Mid-swing the Warlord shrugs most of it off; hit him as he recovers.
-  if (ENEMIES[foe.kind].tough && how !== "fury" && ["windup", "leap", "strike"].includes(foe.state)) amount = Math.round(amount * 0.35);
+  if (ENEMIES[foe.kind].tough && !ULTIMATES.has(how) && ["windup", "leap", "strike"].includes(foe.state)) amount = Math.round(amount * 0.35);
   // A boss is not simply killed: he is brought to his knees first.
   const { finishAt } = ENEMIES[foe.kind];
   if (finishAt && foe.health - amount <= foe.full * finishAt) {
@@ -66,38 +66,74 @@ function die(war, foe, away, how) {
   if (ENEMIES[foe.kind].says) speak(foe, "death");
   if (!foe.lost.right && how !== "execute") fling(war, "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
   // Struck from before he goes over backwards; headless or run through, down on his knees.
-  foe.fall = foe.beheaded || how === "execute" || how === "thrust" || how === "lunge" ? "forward" : "back";
+  foe.fall = foe.beheaded || how === "execute" || how === "thrust" || how === "comet" ? "forward" : "back";
+}
+
+// The sword from the sky picks its mark: the nearest enemy, or the ground ahead.
+function aimAt(war, x, dir) {
+  const near = war.foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 600).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
+  return near ? { id: near.id, x: near.x } : { x: x + dir * 220 };
 }
 
 // His sword: who does this stroke reach, at this moment? Each enemy is hit once per stroke.
 function swordBlows(war, warrior, x, y, dir) {
   const action = warrior.action;
+  war.charge = war.sky = null;
   if (action?.name !== "sword") return;
   const { move, t, struck } = action;
   const at = t / SWORD[move].time;
   const hits = action.hits ?? [];
   let low = -20, high = 145; // how far behind and ahead the blade reaches
+  let centre = x, facing = dir;
 
-  if (move === "lunge") {
-    if (at < 0.3 || at > 0.75) return;
-    high = 155;
-  } else if (move === "dive" || move === "fury") {
+  if (move === "wheel") {
+    if (at < 0.2 || at > 0.85) return;
+    [low, high] = [-60, 180];
+  } else if (move === "comet") {
+    if (at < 0.16 || at > 0.8) return;
+    [low, high] = at > 0.62 ? [-300, 300] : [-70, 150]; // and it ends in a blast
+    if (at > 0.63 && !action.landed) {
+      warrior.action = { ...action, landed: true };
+      dent(war, x + dir * 40, y, 80);
+      war.quake = 0.45;
+    }
+  } else if (move === "phalanx") {
+    if (at < SWORD.phalanx.at) return;
+    const front = Math.min(1, (at - SWORD.phalanx.at) / 0.6) * 760;
+    war.charge = { x, y, front, at };
+    [low, high] = [-front, front];
+  } else if (move === "judgement") {
+    // the mark is followed until the sword starts to fall
+    let aim = action.aim ?? aimAt(war, x, dir);
+    const target = at < 0.44 && war.foes.find((f) => f.id === aim.id && f.state !== "dead");
+    if (target) aim = { ...aim, x: target.x };
+    const landed = action.landed || at >= SWORD.judgement.at;
+    warrior.action = { ...action, aim, landed };
+    war.sky = { x: aim.x, y: surface(aim.x) > PIT ? surface(aim.x) : y, at };
+    if (!landed || at > 0.68) return;
+    if (!action.landed) {
+      dent(war, aim.x, war.sky.y, 110);
+      war.quake = 0.6;
+    }
+    [centre, facing, low, high] = [aim.x, 1, -170, 170];
+  } else if (move === "dive") {
     if (!struck) return;
-    [low, high] = move === "fury" ? [-320, 320] : [-60, 148]; // Fury reaches as far as its fire
+    [low, high] = [-60, 148];
   } else {
     if (at < SWORD[move].at || at > SWORD[move].at + 0.3) return;
     if (move === "spin") [low, high] = [-130, 148];
   }
 
+  const ultimate = ULTIMATES.has(move);
   const reached = war.foes.filter((f) => {
-    const ahead = (f.x - x) * dir;
-    return f.state !== "dead" && !hits.includes(f.id) && ahead > low && ahead < high && Math.abs(f.y - y) < 110;
+    const ahead = (f.x - centre) * facing;
+    return f.state !== "dead" && !hits.includes(f.id) && ahead > low && ahead < high && (ultimate || Math.abs(f.y - y) < 110);
   });
   if (!reached.length) return;
-  const power = move === "fury" ? 1 : BUILD_UP[warrior.fury] ?? 1;
-  // Spartan Fury finishes the kinds marked for it, however strong they have grown.
-  reached.forEach((f) => !parry(war, warrior, f, move, x) && wound(war, f, move === "fury" && ENEMIES[f.kind].furyKills ? Math.max(DAMAGE.fury, f.health) : Math.round(DAMAGE[move] * power), x, move));
-  warrior.action = { ...action, hits: [...hits, ...reached.map((f) => f.id)] };
+  const power = ultimate ? 1 : BUILD_UP[warrior.fury] ?? 1;
+  // An ultimate finishes the kinds marked for it, however strong they have grown.
+  reached.forEach((f) => !parry(war, warrior, f, move, centre) && wound(war, f, ultimate && ENEMIES[f.kind].furyKills ? Math.max(DAMAGE[move], f.health) : Math.round(DAMAGE[move] * power), move === "judgement" ? centre - dir : x, move));
+  warrior.action = { ...warrior.action, hits: [...hits, ...reached.map((f) => f.id)] };
 }
 
 // Javelins in flight strike the first enemy in their path, and stay in him.
