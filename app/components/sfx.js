@@ -134,6 +134,9 @@ export const SOUNDS = {
   headshot: () => { tone({ length: 0.07, from: 900, to: 200, level: 0.45, type: "square" }); air({ length: 0.1, from: 3500, to: 700, level: 0.5 }); air({ at: 0.06, length: 0.2, from: 800, to: 200, level: 0.4, type: "lowpass" }); },
   levelUp: () => { [220, 294, 440].forEach((pitch, n) => tone({ at: n * 0.14, length: 0.45, from: pitch, level: 0.13, type: "sawtooth" })); },
   // the Warlord: a low horn as he comes, and a bellow before he crushes
+  warnBlock: () => { tone({ length: 0.12, from: 330, level: 0.16, type: "square" }); },
+  warnDodge: () => { [0, 0.11].forEach((at, n) => tone({ at, length: 0.1, from: n ? 990 : 660, level: 0.15, type: "square" })); },
+  rumble: () => { air({ length: 1.3, from: 260, to: 90, level: 0.7, q: 1, attack: 0.05 }); tone({ length: 1.2, from: 70, to: 38, level: 0.4, type: "sawtooth" }); },
   warHorn: () => { [0, 0.55].forEach((at) => [73.4, 110, 146.8].forEach((pitch) => tone({ at, length: at ? 1.3 : 0.45, from: pitch, to: pitch * 0.98, level: 0.14, type: "sawtooth" }))); tone({ length: 0.5, from: 90, to: 35, level: 0.6 }); },
   roar: () => { cry(150, 85, 0.7, 0.22); cry(101, 60, 0.7, 0.18); },
   shield: () => { ring(520, 0.13, 0.5); air({ length: 0.07, from: 3000, to: 1200, level: 0.18 }); tone({ length: 0.12, from: 140, to: 80, level: 0.2 }); },

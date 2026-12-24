@@ -55,7 +55,7 @@ export function drawFx(ctx, fx, view) {
     const u = p.t / p.life;
     const tall = p.height * s * Math.sin(Math.PI * Math.min(1, u * 1.2 + 0.1));
     ctx.globalAlpha = 1 - u;
-    stamp(ctx, p.color, x, y - tall / 2, 46 * s * (1 - u * 0.5), Math.max(1, tall * 1.5));
+    stamp(ctx, p.color, x, y - tall / 2, 32 * s * (1 - u * 0.5), Math.max(1, tall * 1.5));
     stamp(ctx, "#ffd35a", x, y - tall / 3, 22 * s, Math.max(1, tall));
   }
 
@@ -131,7 +131,7 @@ export function drawFx(ctx, fx, view) {
   }
 
   if (fx.flash > 0) {
-    ctx.globalAlpha = Math.min(0.75, fx.flash);
+    ctx.globalAlpha = Math.min(0.4, fx.flash * 0.6);
     ctx.fillStyle = fx.flashColor;
     ctx.fillRect(0, 0, width, height);
   }
@@ -140,16 +140,16 @@ export function drawFx(ctx, fx, view) {
   if (fx.title) {
     const { text, color, t } = fx.title;
     const grow = 1 + Math.max(0, 0.18 - t) * 4; // slams in
-    const size = Math.min(width / 11, height / 7) * grow;
+    const size = Math.min(width / 19, height / 12) * grow;
     ctx.globalAlpha = Math.min(1, t * 12, (1.3 - t) * 3);
     ctx.font = `bold ${size}px Georgia, serif`;
     ctx.textAlign = "center";
     ctx.lineJoin = "round";
     ctx.lineWidth = size / 8;
     ctx.strokeStyle = "#1c0704";
-    ctx.strokeText(text, width / 2, height * 0.27);
+    ctx.strokeText(text, width / 2, height * 0.2);
     ctx.fillStyle = color;
-    ctx.fillText(text, width / 2, height * 0.27);
+    ctx.fillText(text, width / 2, height * 0.2);
   }
   ctx.globalAlpha = 1;
 }

@@ -24,7 +24,7 @@ const SWINGS_FROM = 200;
 const TURN = 0.55; // he is slow to come round: get behind him
 const GUARD_HOLDS = 3; // blocked blows before the guard breaks
 const STUNNED = 1.9;
-const WAVE = { speed: 430, lasts: 1.5 };
+export const WAVE = { speed: 430, lasts: 1.5 };
 
 export const speak = (foe, key) => (foe.say = { text: ENEMIES[foe.kind].says[key], t: 0 });
 const enter = (foe, state) => Object.assign(foe, { state, t: 0 });

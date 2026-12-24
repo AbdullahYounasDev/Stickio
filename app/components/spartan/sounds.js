@@ -1,4 +1,5 @@
 // Which sounds the Spartan makes between one frame of the game and the next.
+import { cueOf } from "../enemies/cues";
 import { EXECUTE, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { EQUIPMENT } from "./equipment";
 
@@ -71,6 +72,7 @@ export function spartanSounds(before, after) {
 // The sounds his enemies make.
 export function warSounds(before, after) {
   const sounds = [];
+  if (after.waves.some((w) => !before.waves.some((old) => old.id === w.id))) sounds.push("rumble");
     for (const foe of after.foes) {
     const was = before.foes.find((f) => f.id === foe.id);
     const boss = foe.kind === "champion";
@@ -80,7 +82,7 @@ export function warSounds(before, after) {
     }
     if (boss) {
       if (was.state === "entrance" && foe.state !== "entrance") sounds.push("slam");
-      if (foe.state === "windup" && was.state !== "windup" && foe.attack !== "cleave") sounds.push("roar");
+      if (foe.state === "windup" && was.state !== "windup") sounds.push(cueOf(foe) === "block" ? "warnBlock" : "warnDodge");
       if (foe.slams > was.slams || (foe.crush && foe.hit && !was.hit)) sounds.push("slam");
       if (foe.parries > was.parries) sounds.push("clang");
       if (foe.state === "stunned" && was.state !== "stunned") sounds.push("break");

@@ -11,7 +11,7 @@ export const createFx = (low = false) => ({
 });
 
 const most = (fx) => (fx.low ? 110 : 420);
-export const amount = (fx, count) => Math.max(1, Math.round(count * (fx.low ? 0.35 : 1)));
+export const amount = (fx, count) => Math.max(1, Math.round(count * (fx.low ? 0.35 : 0.65)));
 
 // A spray of sparks or embers. angle: which way (radians, 0 = forwards, up = +); fan: how wide.
 export function burst(fx, x, y, { count, color, speed = 300, size = 4, life = 0.45, gravity = 500, angle = 0, fan = Math.PI * 2, streak = true }) {

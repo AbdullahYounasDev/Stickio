@@ -5,6 +5,9 @@ import Swordsman from "./Swordsman";
 import { land } from "../level";
 import { Axe } from "./ChampionLooks";
 import { ENEMIES } from "./types";
+import { cueOf } from "./cues";
+import Warning from "./Warning";
+import Wave, { Crack } from "./Wave";
 
 // Ground broken in by something very heavy: a hollow that follows the lie of the land, broken
 // earth thrown up at its edges and cracks running down from it.
@@ -70,13 +73,7 @@ export default function BattleScene({ war, camera, ground, time }) {
           <Axe />
         </g>
       )}
-      {/* the ground breaking as the Warlord's wave runs along it */}
-      {war.waves.map((w) => (
-        <g key={w.id} transform={`translate(${w.x - camera} ${ground - w.y}) scale(${w.dir} 1)`} opacity={Math.min(1, (1.5 - w.t) * 4)} strokeLinejoin="round">
-          <path d="M-70 0 L-46 -18 L-36 -6 L-18 -40 L-6 -16 L12 -58 L22 -20 L40 0 Z" fill="#6b4226" stroke="#1c0b06" strokeWidth="3" />
-          <path d="M-30 0 L-14 -22 L-4 -8 L12 -40 L20 -12 L28 0 Z" fill="#ff7a2a" />
-        </g>
-      ))}
+      {war.foes.filter((f) => f.attack === "wave" && f.state === "windup").map((f) => <Crack key={f.id} foe={f} camera={camera} ground={ground} time={time} />)}
       {foes.map((foe) => {
         const left = Math.max(0, foe.health) / foe.full;
         const { size, name } = ENEMIES[foe.kind];
@@ -105,13 +102,13 @@ export default function BattleScene({ war, camera, ground, time }) {
                 <text textAnchor="middle" y="1" fontSize="18" fontStyle="italic" fontFamily="Georgia, serif" fill="#ffe7bf">{foe.say.text}</text>
               </g>
             )}
-            {/* the warning that a blow is coming; two marks for a crushing one */}
-            {foe.state === "windup" && (
-              <text y={-188 * size - (boss ? 22 : 0)} textAnchor="middle" fontSize={foe.crush || foe.attack === "leap" ? 40 : 28} fontWeight="bold" fontFamily="Georgia, serif" fill="#ff4a3a" stroke="#fff" strokeWidth="4" paintOrder="stroke">{foe.attack === "wave" ? "JUMP!" : foe.crush || foe.attack === "leap" ? "!!" : "!"}</text>
-            )}
+            {/* what to do about the blow that is coming */}
+            {foe.state === "windup" && <Warning cue={cueOf(foe)} y={-188 * size - (boss ? 34 : 4)} time={time} word={boss} />}
+            {foe.state === "leap" && <Warning cue="move" y={-188 * size - 34} time={time} word />}
           </g>
         );
       })}
+      {war.waves.map((w) => <Wave key={w.id} wave={w} camera={camera} ground={ground} time={time} />)}
       {/* his own axe, whirling out through whoever is left */}
       {war.reaper && (
         <g transform={`translate(${war.reaper.x - camera} ${ground - war.reaper.y})`}>
@@ -121,7 +118,7 @@ export default function BattleScene({ war, camera, ground, time }) {
       )}
       <Loose debris={war.debris} blood={war.blood} camera={camera} ground={ground} />
       {war.marks.map((m) => (
-        <text key={m.id} x={m.x - camera} y={ground - m.y - m.t * 46} opacity={Math.min(1, (0.9 - m.t) * 3)} textAnchor="middle" fontSize="20" fontWeight="bold" fontFamily="Georgia, serif" fill={m.color} stroke="#1c120c" strokeWidth="4" paintOrder="stroke">
+        <text key={m.id} x={m.x - camera} y={ground - m.y - m.t * 46} opacity={Math.min(1, (0.9 - m.t) * 3)} textAnchor="middle" fontSize="17" fontWeight="bold" fontFamily="Georgia, serif" fill={m.color} stroke="#1c120c" strokeWidth="4" paintOrder="stroke">
           {m.text}
         </text>
       ))}
