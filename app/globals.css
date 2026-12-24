@@ -432,6 +432,11 @@ main {
   top: 0;
 }
 
+.arms .kick {
+  left: 0;
+  top: 0;
+}
+
 .arms .block {
   left: 0;
   bottom: 0;

@@ -3,6 +3,7 @@
 //   middle distance: they hurl their spear, and have none for a while (block it, or jump)
 //   close: they sweep at the ankles (jump, or be thrown down)
 import { ceiling, surface } from "../level";
+import { drop } from "../spartan/drops";
 import { blow } from "./blows";
 
 export const TELL = { charge: 0.55, throw: 0.65, sweep: 0.5 }; // how long each is shown coming
@@ -75,7 +76,7 @@ export function spearMoves(war, warrior, foe, dt, him) {
     if (!foe.hit && foe.t >= 0.08) {
       foe.hit = true;
       foe.bare = BARE;
-      war.spears = [...war.spears, hurled(war.next++, foe, him)].slice(-MOST);
+      war.spears = [...war.spears, hurled(war.next++, foe, warrior, him)].slice(-MOST);
     }
     if (foe.t >= 0.3) go(foe, "recover");
     return 0;
@@ -92,10 +93,12 @@ export function spearMoves(war, warrior, foe, dt, him) {
 }
 
 // Thrown where the man is now, so that it arcs down on him: move, and it flies on into the ground.
-function hurled(id, foe, him) {
+function hurled(id, foe, warrior, him) {
   const x = foe.x + foe.dir * 40, y = foe.y + HAND;
   const flight = Math.max(0.35, Math.min(0.85, Math.abs(him.x - x) / SPEAR_SPEED));
-  return { id, x, y, vx: (him.x - x) / flight, vy: (him.y + 72 - y + (GRAVITY * flight ** 2) / 2) / flight, t: 0, in: null, power: foe.power };
+  // now and then they go for the head, if there is a helmet on it
+  const aim = !warrior.dropped.some((d) => d.kind === "helmet") && Math.random() < 0.4 ? 152 : 72;
+  return { id, x, y, vx: (him.x - x) / flight, vy: (him.y + aim - y + (GRAVITY * flight ** 2) / 2) / flight, t: 0, in: null, power: foe.power };
 }
 
 // What a spear's point has struck, if anything. His own side it passes by.
@@ -105,6 +108,16 @@ function struck(warrior, him, x, y) {
   const under = ceiling(x);
   if (y >= under && y <= under + 46) return "wood"; // a trap hanging over the road
   return y <= surface(x) ? "ground" : null;
+}
+
+// High on the head it only takes the helmet off, and he is furious.
+function knocksHelmet(warrior, spear, him, y) {
+  const worn = !warrior.dropped.some((d) => d.kind === "helmet");
+  if (!worn || him.crouch > 0.5 || warrior.block > 0.6 || y - him.y < 128 || warrior.dead) return false;
+  warrior.dropped = [...warrior.dropped, drop("helmet", { x: him.x, y: him.y, dir: -Math.sign(spear.vx) })];
+  warrior.annoyed = 1.6;
+  warrior.health = Math.max(1, warrior.health - 4);
+  return true;
 }
 
 // Where it lodges in him, or in his shield: kept relative to him, so that it goes where he goes.
@@ -139,10 +152,14 @@ export function updateSpears(war, warrior, dt, him) {
       y += (vy * dt) / steps;
       const what = struck(warrior, him, x, y);
       const angle = (Math.atan2(s.vx, vy) * 180) / Math.PI;
-      if (what === "him") {
+      if (what === "him" && !s.spent && knocksHelmet(warrior, s, him, y)) {
+        // off the bronze and tumbling away
+        return [{ ...s, x, y, vx: s.vx * 0.3, vy: 260, spent: true, angle }];
+      }
+      if (what === "him" && !s.spent) {
         const lodged = lodge(war, warrior, { ...s, vy }, him, x, y);
         if (lodged) return [{ ...lodged, x, y, angle: lodged.in.angle * him.dir }];
-      } else if (what) return [{ ...s, x, y, vy, angle, stuck: true, t: 0 }];
+      } else if (what && what !== "him") return [{ ...s, x, y, vy, angle, stuck: true, t: 0 }];
     }
     return s.t > 4 ? [] : [{ ...s, x, y, vy, angle: (Math.atan2(s.vx, vy) * 180) / Math.PI }];
   });

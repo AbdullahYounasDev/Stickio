@@ -5,6 +5,7 @@ import { RETURN_AFTER } from "./equipment";
 import { BrokenShield, ShieldFront } from "./equipment/Shield";
 import Sword from "./equipment/Sword";
 import { INK } from "./palette";
+import { STONE_LOOKS } from "./StoneLooks";
 import { stonesBetween } from "./stones";
 
 const LOOK = {
@@ -42,9 +43,7 @@ export function DroppedItems({ dropped, javelins, camera, ground, time }) {
 export function Stones({ camera, width, ground }) {
   return stonesBetween(camera - 40, camera + width + 40).map((s) => (
     <g key={s.id} transform={`translate(${s.x - camera} ${ground - s.y})`} stroke={INK} strokeWidth="2" strokeLinejoin="round">
-      <path d="M-13 1 L-10 -8 L-2 -13 L8 -9 L13 1 Z" fill="#8f877a" />
-      <path d="M-10 -8 L-2 -13 L8 -9 L-1 -6 Z" fill="#b9b1a2" stroke="none" />
-      <path d="M12 1 L15 -4 L20 -3 L22 1 Z" fill="#7a7266" />
+      {STONE_LOOKS[(((s.id * 7) % STONE_LOOKS.length) + STONE_LOOKS.length) % STONE_LOOKS.length]}
     </g>
   ));
 }

@@ -110,10 +110,11 @@ const ICONS = {
   ArrowLeft: chevron(-90), ArrowRight: chevron(90), ArrowUp: chevron(0), ArrowDown: chevron(180),
   Power: <path d="M2 -10 L-6 2 H0 L-2 10 L7 -2 H1 Z" />,
   Strike: <path d="M-8 8 L7 -7 L9 -9 M-7 1 L-1 7" />,
+  Kick: <path d="M-7 -10 V2 L-2 4 L8 4 Q11 9 6 10 H-9 V-10 Z" />,
   Throw: <path d="M-9 9 L8 -8 M2 -9 H9 V-2" />,
   Block: <path d="M0 -10 L8 -6 Q8 6 0 10 Q-8 6 -8 -6 Z" />,
 };
-const NAMES = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Jump", ArrowDown: "Sit", Power: "Power", Strike: "Sword", Throw: "Javelin", Block: "Shield" };
+const NAMES = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Jump", ArrowDown: "Sit", Power: "Power", Strike: "Sword", Throw: "Javelin", Block: "Shield", Kick: "Kick" };
 
 // Holding a button is the same as holding that arrow key. Several can be held at once.
 // badge: a small count on the button. state: "ready" makes it glow, "broken" dims it.
@@ -156,6 +157,7 @@ export const Pad = ({ keys, warrior }) =>
       <div className="pad arms">
         <Key code="Strike" keys={keys} state={warrior.fury >= FURY_NEEDS ? "ready" : undefined} />
         <Key code="Throw" keys={keys} badge={warrior.javelins} state={warrior.javelins ? undefined : "broken"} />
+        <Key code="Kick" keys={keys} />
         <Key code="Block" keys={keys} state={warrior.dropped.some((d) => d.kind === "shield") ? "broken" : undefined} />
       </div>
     </>

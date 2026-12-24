@@ -160,6 +160,26 @@ export function spartanPose(base, man) {
     tilt = -18 * cry;
   }
 
+  // The boot: knee up, drive the heel through, and back.
+  const legs = {};
+  if (action?.name === "kick") {
+    const up = ramp(action.t, 0, 0.1) * (1 - ramp(action.t, 0.3, 0.45));
+    const out = ramp(action.t, 0.09, 0.16) * (1 - ramp(action.t, 0.26, 0.36));
+    legs.rightHip = mix(base.rightHip, mix(-74, -92, out), up);
+    legs.rightKnee = mix(base.rightKnee, mix(112, 6, out), up);
+    legs.rightAnkle = mix(base.rightAnkle, -88, up);
+    spine -= 16 * up;
+    sword = [mix(sword[0], 34, up), mix(sword[1], -60, up), sword[2]];
+  }
+  // His helmet knocked off: he shakes his fist and will not have it.
+  if (man.warrior.annoyed > 0 && !action && !trip && !dead) {
+    const cross = ramp(man.warrior.annoyed, 0, 0.3);
+    const shake = Math.sin(time * 26);
+    sword = [mix(sword[0], -128 + 16 * shake, cross), mix(sword[1], -62 - 14 * shake, cross), mix(sword[2], 10, cross)];
+    spine += 9 * cross;
+    tilt = -10 * cross + 6 * shake * cross;
+  }
+
   if (trip) {
     const t = trip.t / TRIPS[trip.kind];
     if (trip.kind === "stumble") {
@@ -196,6 +216,7 @@ export function spartanPose(base, man) {
     head: base.head - (spine - base.spine) * 0.4 + tilt, // keeps his eyes up as he pitches over
     rightShoulder: sword[0] - spine, rightElbow: sword[1],
     leftShoulder: shield[0] - spine, leftElbow: shield[1],
+    ...legs,
   };
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };

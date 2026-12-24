@@ -61,6 +61,12 @@ export function composeScene(man, width) {
       {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09}>{hero}</g>)}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
       {hero}
+      {man.warrior.annoyed > 0 && !man.warrior.dead && (
+        <g transform={`translate(${x + forward * 26} ${pelvisY - 98}) scale(${1 + Math.sin(man.time * 20) * 0.14})`} fill="none" strokeLinecap="round">
+          <path d="M-10 -3 Q-3 -3 -3 -10 M3 -10 Q3 -3 10 -3 M10 3 Q3 3 3 10 M-3 10 Q-3 3 -10 3" stroke="#3a0a08" strokeWidth="6" />
+          <path d="M-10 -3 Q-3 -3 -3 -10 M3 -10 Q3 -3 10 -3 M10 3 Q3 3 3 10 M-3 10 Q-3 3 -10 3" stroke="#ff4a3a" strokeWidth="3" />
+        </g>
+      )}
       {/* those that have found him are drawn over him */}
       <Spears spears={man.war.spears.filter((s) => s.in)} camera={camera} ground={ground} />
       <Stones camera={camera} width={view.width} ground={ground} />

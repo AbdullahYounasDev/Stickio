@@ -64,7 +64,7 @@ const START = {
 };
 
 // The game's name for a key: the arrows, and the Spartan's power, sword, javelin and shield.
-const ACTIONS = { ShiftLeft: "Power", ShiftRight: "Power", KeyA: "Strike", KeyS: "Throw", KeyD: "Block" };
+const ACTIONS = { ShiftLeft: "Power", ShiftRight: "Power", KeyA: "Strike", KeyS: "Throw", KeyD: "Block", KeyF: "Kick" };
 const nameOf = (e) => (e.key.startsWith("Arrow") ? e.key : ACTIONS[e.code]);
 
 // Move `value` smoothly towards `target`. A higher rate is snappier.
@@ -272,6 +272,7 @@ export default function Game({ settings, onRestart, onMenu }) {
       const executing = warrior.action?.name === "execute";
       const impaling = warrior.action?.name === "impale";
       if (executing || impaling) [move, dir] = [0, warrior.action.dir];
+      if (warrior.action?.name === "kick" || warrior.annoyed > 0) move = 0; // he stands to do it
       // He faces where he walks, and may still turn while a plain stroke is only being drawn back.
       const early = ["cut", "thrust", "spin"].includes(stroke) && phase < SWORD[stroke].at;
       if (move && !trip && (!stroke || early)) dir = move;

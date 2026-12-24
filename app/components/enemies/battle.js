@@ -4,6 +4,7 @@ import { land, surface, terrain, PIT } from "../level";
 import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
 import { HURL, IMPALE } from "../spartan/impale";
 import { blow, dent } from "./blows";
+import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumbling } from "./antics";
 import { parry, spearable, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
 import { CHARGE_SPEED, LOCKED, spearMoves, updateSpears } from "./spear";
@@ -46,8 +47,11 @@ function wound(war, foe, amount, from, how, head = false) {
   // A raised sword is not put off by a light stroke: block it, or hit him hard.
   const { size, tough } = ENEMIES[foe.kind];
   const steady = !dies && (foe.state === "stunned" || (tough ? amount < 80 : foe.state === "windup" && amount < HEAVY));
-  foe.push = away * (steady ? 25 : 60 + amount * 3) * (tough ? 0.3 : 1);
-  if (!steady) [foe.state, foe.t] = [dies ? "dead" : "hurt", 0];
+  if (foe.state !== "tumble") foe.push = away * (steady ? 25 : 60 + amount * 3) * (tough ? 0.3 : 1); // a man in the air flies on
+  // one already on the ground stays there
+  if (foe.state === "tumble") {
+    if (dies) [foe.state, foe.t] = ["dead", 0];
+  } else if (!steady) [foe.state, foe.t] = [dies ? "dead" : "hurt", 0];
   spurt(war, foe.x, foe.y + (head ? 160 : 112) * size, away, dies ? 26 : 10, dies ? 1.2 : 0.8);
 
   if (headComesOff({ how, head, headHits: foe.headHits, dies, overkill, tough })) behead(war, foe, away);
@@ -62,15 +66,16 @@ function wound(war, foe, amount, from, how, head = false) {
 
 function die(war, foe, away, how) {
   [foe.state, foe.t, foe.health] = ["dead", 0, Math.min(0, foe.health)];
+  foe.rushing = false;
   dropShield(war, foe, away);
-  if (!foe.lost.right && !foe.bare && how !== "execute" && how !== "impale") fling(war, foe.kind === "spearman" ? "spear" : "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
+  if (!foe.lost.right && !foe.bare && !foe.unarmed && how !== "execute" && how !== "impale") fling(war, foe.kind === "spearman" ? "spear" : "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
   // Struck from before he goes over backwards; headless or run through, down on his knees.
   foe.fall = foe.beheaded || how === "execute" || how === "impale" || how === "thrust" || how === "comet" ? "forward" : "back";
 }
 
 // A spearman lets go of their shield as they go down.
 function dropShield(war, foe, away) {
-  if (ENEMIES[foe.kind].blocks && !foe.lost.left) fling(war, "wicker", foe.x + foe.dir * 30, foe.y + 80, away * 60, 160, away);
+  if (ENEMIES[foe.kind].blocks && !foe.lost.left && !foe.unarmed) fling(war, "wicker", foe.x + foe.dir * 30, foe.y + 80, away * 60, 160, away);
 }
 
 // The sword from the sky picks its mark: the nearest enemy, or the ground ahead.
@@ -302,7 +307,7 @@ function places(war, x) {
   const spot = new Map();
   for (const side of [1, -1]) {
     war.foes
-      .filter((f) => f.state !== "dead" && (Math.sign(f.x - x) || 1) === side)
+      .filter((f) => f.state !== "dead" && f.state !== "flee" && (Math.sign(f.x - x) || 1) === side)
       .sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))
       .forEach((f, n) => spot.set(f.id, 84 + n * 36 + (ENEMIES[f.kind].size - 1) * 70 + (f.lost.right ? 0 : ENEMIES[f.kind].reach ?? 0)));
   }
@@ -317,14 +322,20 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   const far = Math.abs(dx);
   foe.t += dt;
   foe.snap = Math.max(0, foe.snap - dt);
-  if (foe.state !== "dead" && !LOCKED.includes(foe.state)) foe.dir = Math.sign(dx) || foe.dir;
+  if (foe.state !== "dead" && foe.state !== "tumble" && !LOCKED.includes(foe.state)) foe.dir = Math.sign(dx) || foe.dir;
   let step = foe.push;
-  foe.push *= Math.exp(-9 * dt);
+  foe.push *= Math.exp((foe.state === "tumble" ? -3.2 : -9) * dt); // one sent flying slides on
   foe.walk = 0;
-  const own = foe.kind === "spearman" && !["dead", "maimed", "hurt"].includes(foe.state) ? spearMoves(war, warrior, foe, dt, him) : null;
+  const hurt = (who, amount, from) => wound(war, who, amount, from, "kick");
+  const from = foe.x;
+  const ran = fleeing(war, foe, him);
+  const own = ran ?? (foe.kind === "spearman" && !["dead", "maimed", "hurt", "tumble"].includes(foe.state) ? spearMoves(war, warrior, foe, dt, him) : null);
+  if (foe.state !== "walk") foe.rushing = false;
 
   if (own !== null) {
     step += own;
+  } else if (foe.state === "tumble") {
+    tumbling(war, foe, dt, hurt);
   } else if (foe.state === "dead") {
     // blood keeps coming from the neck for a moment
     if (foe.beheaded && foe.t < 1.1 && Math.random() < dt * 40) spurt(war, foe.x + foe.dir * foe.t * 30, foe.y + 140 - foe.t * 100, foe.dir, 2, 0.8);
@@ -336,7 +347,8 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "walk" || foe.state === "stand") {
     if (far <= place + 8 && Math.abs(y - foe.y) < 70) [foe.state, foe.t] = ["windup", 0];
     else if (far > place + 8) {
-      step += foe.dir * foe.power.speed;
+      foe.rushing = foe.kind === "swordsman" && far > (foe.rushing ? place + 45 : RUSH_FROM);
+      step += foe.dir * foe.power.speed * (foe.rushing ? RUSH : 1);
       foe.walk = 1;
       foe.state = "walk";
     } else foe.state = "stand";
@@ -355,7 +367,7 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   else if (foe.state === "hurt" && foe.t >= 0.35) [foe.state, foe.t] = ["stand", 0];
 
   // Walk into him and he steps back to a fighting distance, so neither hides the other.
-  if (!["dead", "maimed", "strike", "charge", "sweep"].includes(foe.state) && far < 70 + (ENEMIES[foe.kind].reach ?? 0) && Math.abs(y - foe.y) < 70) step -= foe.dir * 150;
+  if (!["dead", "maimed", "strike", "charge", "sweep", "tumble", "flee"].includes(foe.state) && far < 70 + (ENEMIES[foe.kind].reach ?? 0) && Math.abs(y - foe.y) < 70) step -= foe.dir * 150;
 
   // Stumps and javelins in a living man go on bleeding.
   const stumps = Object.keys(foe.lost);
@@ -366,9 +378,13 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   }
 
   foe.x += step * dt;
-  foe.cycle = (foe.cycle + foe.walk * dt * (foe.state === "charge" ? CHARGE_SPEED / 182 : foe.power.speed / 78)) % 1;
+  const running = foe.state === "charge" ? CHARGE_SPEED : foe.state === "flee" ? 270 : foe.rushing ? foe.power.speed * RUSH : 0;
+  foe.cycle = (foe.cycle + foe.walk * dt * (running ? running / 182 : foe.power.speed / 78)) % 1;
+  tripsOnStone(war, foe, from, hurt);
   const floor = surface(foe.x);
   if (floor > PIT) foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt)); // hops ledges and trenches
+  // thrown through the air before he lands
+  if (foe.state === "tumble" && foe.t < 0.45) foe.y = floor + Math.sin((Math.PI * foe.t) / 0.45) * foe.hop;
 }
 
 function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
@@ -395,6 +411,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   impaler(war, warrior, { x, y });
   hurling(war, warrior, dt, { x, y, dir });
   swordBlows(war, warrior, x, y, dir);
+  kicks(war, warrior, { x, y, dir }, (who, amount, from) => wound(war, who, amount, from, "kick"));
   javelinBlows(war, warrior);
   const spot = places(war, x);
   for (const foe of war.foes) moveFoe(war, warrior, foe, dt, { x, y, dir }, spot.get(foe.id));
@@ -405,9 +422,11 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   updateSpears(war, warrior, dt, { x, y, dir, crouch });
   updateGore(war, dt);
 
+  let fell = false;
   for (const foe of war.foes) {
     if (foe.state === "dead" && !foe.counted) {
       foe.counted = true;
+      fell = true;
       war.kills += 1;
       war.heat += heatFromKill;
       if (!warrior.dead && warrior.health < HEALTH) {
@@ -417,14 +436,23 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
       }
     }
   }
-  war.foes = war.foes.filter((f) => !(f.state === "dead" && f.t > (war.lite ? CORPSE_LASTS / 2 : CORPSE_LASTS)) && Math.abs(f.x - x) < 2400);
+  loseNerve(war, fell, { x });
+  // one who got away counts as beaten
+  for (const f of war.foes) {
+    if (f.state === "flee" && Math.abs(f.x - x) > viewWidth * 0.75) {
+      f.gone = true;
+      war.kills += 1;
+      war.heat += heatFromKill;
+    }
+  }
+  war.foes = war.foes.filter((f) => !f.gone && !(f.state === "dead" && f.t > (war.lite ? CORPSE_LASTS / 2 : CORPSE_LASTS)) && Math.abs(f.x - x) < 2400);
 
   const level = levelOf(war.heat);
   war.level = level;
 
   // Reinforcements. A badly hurt man gets a little longer to breathe.
   const now = stats(level, ENEMIES.swordsman);
-  const living = war.foes.filter((f) => f.state !== "dead");
+  const living = war.foes.filter((f) => f.state !== "dead" && !f.scared);
   const boss = living.some((f) => ENEMIES[f.kind].tough);
   // While the Warlord fights no one new arrives: those already here stay, and that is all.
   const room = !boss && living.length < now.together;

@@ -90,9 +90,9 @@ export default function Swordsman({ foe, time }) {
   const outfit = boss ? CHAMPION_OUTFIT : spearman ? SPEAR_OUTFIT : outfitOf(foe.seed);
   const size = SCALE * (ENEMIES[foe.kind]?.size ?? 1);
   const dead = foe.state === "dead";
-  const armed = !dead && foe.state !== "yield" && !foe.lost.right && !(spearman && foe.bare) && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : spearman ? <Spear /> : <Blade />}</g>;
+  const armed = !dead && !foe.unarmed && foe.state !== "yield" && !foe.lost.right && !(spearman && foe.bare) && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : spearman ? <Spear /> : <Blade />}</g>;
   // the spearman's shield arm is drawn over the body, so that the shield is plainly before them
-  const shield = spearman && !dead && !foe.lost.left;
+  const shield = spearman && !dead && !foe.lost.left && !foe.unarmed;
   // the shoulders sit at the top of the back
   const shoulders = `rotate(${pose.spine}) translate(0 64)`;
 
@@ -149,7 +149,7 @@ export default function Swordsman({ foe, time }) {
             <Stump at={16} />
           ) : (
             <g transform={`translate(0 14) rotate(${pose.head}) translate(0 22) rotate(180)`}>
-              {boss ? <ChampionHead dead={dead} time={time} /> : spearman ? <SpearmanHead dead={dead} time={time} /> : <Head dead={dead} seed={foe.seed} time={time} />}
+              {boss ? <ChampionHead dead={dead} time={time} /> : spearman ? <SpearmanHead dead={dead} time={time} bare={foe.bareheaded} /> : <Head dead={dead} seed={foe.seed} time={time} bare={foe.bareheaded} />}
               {foe.stuck.filter((s) => s.at === "head").map((s, n) => <Stuck key={n} tilt={s.tilt} />)}
             </g>
           )}

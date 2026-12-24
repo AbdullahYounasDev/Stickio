@@ -44,14 +44,14 @@ export function updateGore(war, dt) {
       item.x += item.vx * dt;
       item.y += item.vy * dt;
       item.turn += item.spin * dt;
-      const floor = surface(item.x) + (item.kind === "head" ? 16 : 5);
+      const floor = surface(item.x) + (item.kind === "head" || item.kind === "hat" ? 16 : 5);
       if (floor > PIT + 20 && item.y <= floor && item.vy < 0) {
         item.y = floor;
         [item.vy, item.vx, item.spin] = [-item.vy * 0.35, item.vx * 0.55, item.spin * 0.5];
         if (item.kind === "head") spurt(war, item.x, item.y - 8, Math.sign(item.vx) || 1, 4, 0.4);
         if (item.vy < 60) {
           item.rest = true;
-          item.turn = item.kind === "head" ? item.turn : 90 * item.dir; // swords and arms lie flat
+          item.turn = item.kind === "head" ? item.turn : item.kind === "hat" ? 25 * item.dir : 90 * item.dir; // swords and arms lie flat
         }
       }
       return item;

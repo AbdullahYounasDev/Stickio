@@ -48,12 +48,18 @@ export function WickerShield() {
 }
 
 // A pointed bronze cap with a tassel, a cloth over the neck and a short beard. Face to the right.
-export function SpearmanHead({ dead, time = 0 }) {
+export function SpearmanHead({ dead, time = 0, bare = false, hatOnly = false }) {
   const stir = Math.sin(time * 7) * 4;
   return (
     <g stroke={INK} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
+      {!bare && (
+        <g>
       {/* cloth falling behind the neck */}
       <path d={`M-16 -8 C-30 0 -34 ${16 + stir} -40 ${30 + stir} L-20 26 C-16 18 -12 12 -8 8 Z`} fill={SPEAR_OUTFIT.sash} />
+        </g>
+      )}
+      {!hatOnly && (
+        <g>
       <circle r="20" fill={SKIN} />
       {/* beard along the jaw */}
       <path d="M-8 10 Q4 14 20 6 Q20 22 8 28 Q-4 26 -8 10 Z" fill="#2a1a14" />
@@ -65,12 +71,20 @@ export function SpearmanHead({ dead, time = 0 }) {
           <circle cx="13" cy="2" r="2.4" fill={INK} stroke="none" />
         </g>
       )}
+        </g>
+      )}
+      {bare ? (
+        <path d="M-20 2 C-26 -18 -8 -29 8 -23 L4 -18 L14 -18 L10 -14 C-4 -16 -12 -8 -12 6 Z" fill="#2a1a14" />
+      ) : (
+        <g>
       {/* the cap */}
       <path d="M-22 -4 C-22 -24 -8 -30 0 -46 C8 -30 22 -24 24 -8 Q0 -16 -22 -4 Z" fill={BRONZE} />
       <path d="M-2 -40 C-8 -28 -16 -22 -18 -9" fill="none" stroke={BRONZE_LIGHT} strokeWidth="3" />
       <path d="M-22 -5 Q0 -17 24 -9" fill="none" stroke={BRONZE_DARK} strokeWidth="5" />
       <circle cy="-47" r="3.5" fill={GOLD} strokeWidth="1.5" />
       <path d={`M0 -48 C-14 -56 -26 ${-48 + stir} -34 ${-36 + stir} C-24 -42 -12 -42 0 -48 Z`} fill="#b3263a" />
+        </g>
+      )}
     </g>
   );
 }

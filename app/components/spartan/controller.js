@@ -1,6 +1,7 @@
 // The Spartan's own rules, run every frame: power and running, striking, throwing,
 // javelins in flight, tripping, and losing and regaining his equipment.
 import { HEALTH, NEW_SHIELD_AFTER, SHIELD } from "../enemies/types";
+import { KICK } from "../enemies/antics";
 import { HURL, IMPALE } from "./impale";
 import { ceiling, PIT, surface } from "../level";
 import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
@@ -14,7 +15,7 @@ export const MARCH = 1.08; // how much brisker he walks than the other heroes
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
   health: HEALTH, shield: SHIELD, hurt: 0, blocked: 0, dead: false,
-  trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null,
+  trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0,
 };
 
 export const hasItem = (warrior, kind) => !warrior.dropped.some((d) => d.kind === kind);
@@ -23,7 +24,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 
 // keys: what is held. Returns the warrior a moment later.
 export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounded }) {
-  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX } = warrior;
+  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed } = warrior;
   const spear = EQUIPMENT.javelin;
   const dir = facing < 0 ? -1 : 1;
   const has = (kind) => !dropped.some((d) => d.kind === kind);
@@ -50,6 +51,9 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   const pressed = keys.has("Strike") && !down;
   down = keys.has("Strike");
   if (pressed) queued = true;
+  const booted = keys.has("Kick") && !boot;
+  boot = keys.has("Kick");
+  annoyed = Math.max(0, annoyed - dt);
   let leap = 0;
   impact = impact && impact.t < IMPACT_LASTS ? { ...impact, t: impact.t + dt } : null;
 
@@ -90,6 +94,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       action = { name: "hurl", t: 0 };
       queued = false;
     }
+    else if (booted && grounded && crouch < 0.5) action = { name: "kick", t: 0 };
     else if ((queued || down) && has("sword")) {
       const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0 });
       action = { name: "sword", move, t: 0, struck: false };
@@ -98,7 +103,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       fury = ULTIMATES.has(move) ? 0 : Math.min(FURY_NEEDS, fury + 1);
     } else if (keys.has("Throw") && ((has("case") && javelins > 0) || warrior.canImpale)) action = { name: "javelin", t: 0 };
   } else {
-    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : spear.time;
+    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : action.name === "kick" ? KICK.time : spear.time;
     const before = action.t / time;
     action = { ...action, t: action.t + dt };
     const after = action.t / time;
@@ -140,5 +145,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX };
+  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed };
 }

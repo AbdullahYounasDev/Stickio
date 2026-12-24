@@ -36,13 +36,14 @@ export function Loose({ debris, blood, camera, ground }) {
           {d.kind === "head" && (
             <g transform={`scale(${-d.dir} 1)`}>
               <ellipse cy="20" rx="10" ry="5" fill={WOUND} stroke={INK} strokeWidth="1.5" />
-              {d.boss ? <ChampionHead dead /> : d.who === "spearman" ? <SpearmanHead dead /> : <Head dead seed={d.seed} />}
+              {d.boss ? <ChampionHead dead /> : d.who === "spearman" ? <SpearmanHead dead bare={d.bare} /> : <Head dead seed={d.seed} bare={d.bare} />}
               {d.spear !== undefined && <Stuck tilt={d.spear} />}
             </g>
           )}
           {d.kind === "arm" && <Arm whole={d.whole} near={d.near} seed={d.seed} who={d.who} />}
           {d.kind === "sword" && (d.boss ? <Axe /> : <Blade />)}
           {d.kind === "spear" && <Spear />}
+          {d.kind === "hat" && (d.who === "spearman" ? <SpearmanHead hatOnly /> : <Head hatOnly seed={d.seed} />)}
           {d.kind === "wicker" && <WickerShield />}
         </g>
       ))}

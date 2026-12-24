@@ -9,6 +9,7 @@ const CONTROLS = [
   ["Sword", "A", "Sword button"],
   ["Javelin", "S", "Javelin button"],
   ["Shield", "D", "Shield button"],
+  ["Kick", "F", "Boot button"],
   ["Pause", "P or Esc", "Pause button"],
 ];
 

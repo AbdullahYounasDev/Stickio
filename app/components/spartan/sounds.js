@@ -54,6 +54,8 @@ export function spartanSounds(before, after) {
       if (move === "phalanx" && passed(0.25)) sounds.push("slam");
       if (move === "judgement" && passed(0.55)) sounds.push("slam", "break");
       if (passed(SWORD[move].at)) sounds.push(SWORD[move].sound);
+    } else if (name === "kick") {
+      if (passed(0.2)) sounds.push("throw");
     } else if (name === "javelin") {
       if (passed(0.12)) sounds.push("draw");
       if (passed(EQUIPMENT.javelin.release)) sounds.push("throw");
@@ -68,7 +70,7 @@ export function spartanSounds(before, after) {
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");
 
   // The fight.
-  if (is.blocked > was.blocked) sounds.push("clang");
+  if (is.blocked > was.blocked || is.annoyed > was.annoyed) sounds.push("clang");
   if (is.health < was.health) sounds.push(is.health === 0 ? "death" : "ouch");
   if (is.dropped.some((d) => d.broken) && !was.dropped.some((d) => d.broken)) sounds.push("break");
 
@@ -85,6 +87,7 @@ export function spartanSounds(before, after) {
 // The sounds his enemies make.
 export function warSounds(before, after) {
   const sounds = [];
+  if ((after.booted ?? 0) > (before.booted ?? 0)) sounds.push("land", "strikeHit");
   if (after.waves.some((w) => !before.waves.some((old) => old.id === w.id))) sounds.push("rumble");
     for (const foe of after.foes) {
     const was = before.foes.find((f) => f.id === foe.id);

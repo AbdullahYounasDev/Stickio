@@ -22,7 +22,7 @@ export function behead(war, foe, away, { height = 160, up = 330 } = {}) {
   foe.beheaded = true;
   foe.stuck = foe.stuck.filter((s) => s.at !== "head");
   const size = ENEMIES[foe.kind].size;
-  fling(war, "head", foe.x, foe.y + height * size, away * (spear ? 260 : 170), up, away, { spear: spear?.tilt, seed: foe.seed, boss: size > 1, who: foe.kind });
+  fling(war, "head", foe.x, foe.y + height * size, away * (spear ? 260 : 170), up, away, { spear: spear?.tilt, seed: foe.seed, boss: size > 1, who: foe.kind, bare: foe.bareheaded });
   spurt(war, foe.x, foe.y + (height - 20) * size, away, 34, 1.4);
 }
 
@@ -40,7 +40,7 @@ export function maybeSever(war, foe, { how, amount, away, head }) {
   foe.lost = { ...foe.lost, [side]: where };
   const y = foe.y + (where === "shoulder" ? 132 : 104);
   fling(war, "arm", foe.x, y, away * 130, 260, away, { whole: where === "shoulder", near: side === "right", seed: foe.seed, who: foe.kind });
-  if (side === "left" && ENEMIES[foe.kind].blocks) fling(war, "wicker", foe.x, foe.y + 80, away * 60, 160, away);
-  if (side === "right" && !foe.bare) fling(war, foe.kind === "spearman" ? "spear" : "sword", foe.x + foe.dir * 24, foe.y + 96, away * 70, 180, away);
+  if (side === "left" && ENEMIES[foe.kind].blocks && !foe.unarmed) fling(war, "wicker", foe.x, foe.y + 80, away * 60, 160, away);
+  if (side === "right" && !foe.bare && !foe.unarmed) fling(war, foe.kind === "spearman" ? "spear" : "sword", foe.x + foe.dir * 24, foe.y + 96, away * 70, 180, away);
   spurt(war, foe.x, y, away, 22, 1.1);
 }

@@ -29,8 +29,19 @@ const FALL = {
   ],
 };
 
+// Thrown off his feet, lying a moment, then pushing himself up again.
+function tumblePose(foe, time) {
+  const down = swordsmanPose({ ...foe, state: "dead", executed: false, t: foe.fall === "forward" ? Math.min(foe.t * 2.6, 1.5) : Math.min(foe.t, 1.3) }, time);
+  const up = ease((foe.t - 1.2) / 0.5);
+  if (!up) return down;
+  const stand = swordsmanPose({ ...foe, state: "stand", t: 1 }, time);
+  const pose = Object.fromEntries(Object.keys(stand.pose).map((k) => [k, mix(down.pose[k] ?? stand.pose[k], stand.pose[k], up)]));
+  return { pose, height: mix(down.height, stand.height, up), blade: stand.blade };
+}
+
 // Returns the pose, the pelvis height and the angle of the sword or spear.
 export function swordsmanPose(foe, time) {
+  if (foe.state === "tumble") return tumblePose(foe, time);
   // Beheaded by the finisher, he stays kneeling a moment before he topples.
   const kneeling = foe.state === "yield" || (foe.executed && foe.t < 0.8);
   if (foe.state === "dead" && !kneeling) {
@@ -66,8 +77,8 @@ export function swordsmanPose(foe, time) {
   const boss = foe.kind === "champion";
   const flying = foe.state === "leap" || foe.state === "entrance";
   const gather = boss && foe.state === "windup" && foe.attack === "leap" ? clamp(foe.t / 0.3) : 0; // crouching to spring
-  const spear = foe.kind === "spearman" ? spearMotion(foe, time) : null;
-  const run = foe.state === "charge" ? 1 : 0;
+  const spear = foe.kind === "spearman" && !foe.unarmed ? spearMotion(foe, time) : null;
+  const run = foe.state === "charge" || foe.state === "flee" || foe.rushing ? 1 : 0;
   const { pose, height } = makePose({ walk: foe.walk, crouch: spear ? 0.14 : 0.14 + gather * 0.6, air: flying ? 1 : 0, cycle: foe.cycle, time: time + foe.seed, run, spread: spear ? 12 : 10 });
   const swing = Math.cos(foe.cycle * Math.PI * 2) * foe.walk;
   const { recover } = foe.power;
@@ -113,6 +124,12 @@ export function swordsmanPose(foe, time) {
     const reach = (hip, knee) => 56 * Math.cos((hip * Math.PI) / 180) + 54 * Math.cos(((hip + knee) * Math.PI) / 180);
     tall = Math.max(reach(rHip, rKnee), reach(lHip, lKnee));
     Object.assign(pose, { rightHip: rHip, rightKnee: rKnee, rightAnkle: -90 - rHip - rKnee, leftHip: lHip, leftKnee: lKnee, leftAnkle: -90 - lHip - lKnee, spine: 180, neck: -4, head: -4 });
+  }
+
+  // Fled: both arms thrown up and flapping.
+  if (foe.state === "flee") {
+    const flap = Math.sin(time * 19 + foe.seed) * 34;
+    [shoulder, elbow, free, freeElbow, lean] = [-168 + flap, -26, -196 - flap, -30, 6];
   }
 
   // Reeling: chest thrown back, arms flung, one knee giving.
