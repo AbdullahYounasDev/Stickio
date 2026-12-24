@@ -123,6 +123,7 @@ export default function Game({ mod, onMenu }) {
 
   const togglePause = () => {
     pausedRef.current = !pausedRef.current;
+    if (pausedRef.current) sfx.hush(); // a line half spoken stops with the game
     setPaused(pausedRef.current);
   };
 

@@ -106,10 +106,19 @@ export const useSoundSetting = () => useSaved("stickio-sound", () => true);
 export function useSound(on) {
   sfx.on = on;
   useEffect(() => {
+    if (!on) sfx.hush();
+  }, [on]);
+  useEffect(() => {
     const unlock = () => sfx.unlock();
     const events = ["pointerdown", "pointerup", "touchend", "keydown"];
     events.forEach((name) => window.addEventListener(name, unlock));
-    return () => events.forEach((name) => window.removeEventListener(name, unlock));
+    const hidden = () => document.hidden && sfx.hush();
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      events.forEach((name) => window.removeEventListener(name, unlock));
+      document.removeEventListener("visibilitychange", hidden);
+      sfx.hush();
+    };
   }, []);
 }
 

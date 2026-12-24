@@ -1,3 +1,6 @@
+import { renderArmy } from "./crowd";
+import { duckMusic } from "./music";
+import { voice } from "./voice";
 import { gainFor, NORMAL } from "./volume";
 
 // Sound effects, made by the browser as they are needed, so there are no recordings
@@ -5,6 +8,7 @@ import { gainFor, NORMAL } from "./volume";
 let ctx = null;
 let out = null;
 let grain = null; // one second of noise, the raw material of swishes and thuds
+let army = null; // the roar of the phalanx, made ready ahead of time
 let volume = NORMAL;
 const level = () => 0.8 * gainFor(volume);
 
@@ -21,6 +25,7 @@ function engine() {
       n = (n * 16807) % 2147483647;
       data[i] = (n / 2147483647) * 2 - 1;
     }
+    renderArmy().then((made) => (army = made));
   }
   return ctx;
 }
@@ -76,7 +81,35 @@ const cry = (from, to, length, level, at = 0) => {
   air({ at, length, from: 900, to: 450, level: level * 1.6, q: 5, attack: 0.03 });
 };
 
+// The rumble in a great man's chest, under his spoken words.
+const growl = (length) => {
+  const t = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const rasp = ctx.createOscillator();
+  const depth = ctx.createGain();
+  const gain = ctx.createGain();
+  const filter = ctx.createBiquadFilter();
+  [osc.type, osc.frequency.value, rasp.frequency.value, depth.gain.value] = ["sawtooth", 52, 27, 0.07];
+  [filter.type, filter.frequency.value] = ["lowpass", 420];
+  gain.gain.setValueAtTime(0.001, t);
+  gain.gain.linearRampToValueAtTime(0.13, t + 0.12);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + length);
+  rasp.connect(depth).connect(gain.gain);
+  osc.connect(filter).connect(gain).connect(out);
+  for (const node of [osc, rasp]) {
+    node.start(t);
+    node.stop(t + length);
+  }
+};
+
 export const SOUNDS = {
+  armyCry: () => {
+    if (!army) return;
+    const source = ctx.createBufferSource();
+    source.buffer = army;
+    source.connect(out);
+    source.start();
+  },
   step: () => { tone({ length: 0.09, from: 105, to: 55, level: 0.16 }); air({ length: 0.07, from: 1400, to: 700, level: 0.07 }); },
   runStep: () => { tone({ length: 0.11, from: 130, to: 50, level: 0.3 }); air({ length: 0.1, from: 2000, to: 800, level: 0.13 }); ring(1900, 0.012, 0.08); },
   swing: () => { air({ length: 0.26, from: 500, to: 3800, level: 0.55, q: 2.5, attack: 0.09 }); ring(2600, 0.025, 0.3, 0.05); grunt(150, 0.07); },
@@ -150,9 +183,20 @@ export const sfx = {
   },
   // Call from a tap or key press: browsers allow sound only after one.
   unlock() {
+    voice.unlock();
     if (engine()?.state === "suspended" && !document.hidden) ctx.resume();
   },
+  // name: one of SOUNDS, or "say:" and a line to be spoken.
   play(name) {
-    if (this.on && ctx?.state === "running") SOUNDS[name]();
+    if (!this.on || ctx?.state !== "running") return;
+    if (!name.startsWith("say:")) return SOUNDS[name]();
+    const words = name.slice(4);
+    const length = 0.8 + words.length * 0.07;
+    growl(length);
+    duckMusic(length); // the music makes way for him
+    voice.say(words, volume / NORMAL);
+  },
+  hush() {
+    voice.hush();
   },
 };
