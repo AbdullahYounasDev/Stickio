@@ -7,6 +7,7 @@ import Trophy from "./Trophy";
 import { Axe } from "./ChampionLooks";
 import { ENEMIES } from "./types";
 import { cueOf } from "./cues";
+import { spearable } from "./warlord";
 import Warning from "./Warning";
 import Wave, { Crack } from "./Wave";
 
@@ -106,6 +107,9 @@ export default function BattleScene({ war, camera, ground, time }) {
               <rect key={n} x={-18 + n * 13} y={-178 * size + 14} width="11" height="5" rx="2" fill={n < 3 - foe.guard && foe.state !== "stunned" ? "#cfd8e6" : "#3a3f4a"} />
             ))}
             {foe.state === "yield" && <Yield foe={foe} />}
+            {boss && foe.state !== "yield" && foe.state !== "dead" && spearable(foe) && (
+              <text y={-178 * size + 36} textAnchor="middle" fontSize="15" fontWeight="bold" fontFamily="Georgia, serif" letterSpacing="1" fill="#ffd35a" stroke="#1c0704" strokeWidth="4" paintOrder="stroke">WEAK: SPEAR HIM!</text>
+            )}
             {/* what a boss has to say */}
             {foe.say && (
               <g transform={`translate(0 ${-188 * size - 56})`} opacity={Math.min(1, foe.say.t * 8, (2.4 - foe.say.t) * 3)}>

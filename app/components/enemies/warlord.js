@@ -31,9 +31,13 @@ const enter = (foe, state) => Object.assign(foe, { state, t: 0 });
 const boast = (foe, lasts) => Object.assign(foe, { state: "taunt", t: 0, lasts });
 const windupOf = (foe) => (foe.combo ? 0.26 : foe.attack === "leap" ? 0.5 : foe.attack === "wave" ? 0.75 : foe.power.windup * (foe.crush ? 1.7 : 1));
 
+// Badly hurt, he can no longer stop a javelin, so that one can bring him to his knees.
+export const spearable = (foe) => foe.health <= foe.full * (ENEMIES[foe.kind].spearAt ?? 0);
+
 // Does he turn this blow aside? how: the stroke, or "javelin".
 export function parry(war, warrior, foe, how, from) {
   if (!ENEMIES[foe.kind].tough || ULTIMATES.has(how)) return false;
+  if (how === "javelin" && spearable(foe)) return false;
   const proud = foe.state === "taunt" || foe.state === "entrance";
   const ready = ["walk", "stand", "block"].includes(foe.state) && Math.sign(from - foe.x) === foe.dir;
   if (!proud && !ready) return false;

@@ -20,6 +20,8 @@ export const ENEMIES = {
     // Worn down to this share of his health he drops to his knees. Finish him within
     // yieldFor seconds, or he gets up again with `rises` of his health.
     finishAt: 0.15, yieldFor: 6, rises: 0.3,
+    // below this share he is too weak to turn a javelin aside, and takes its full force
+    spearAt: 0.4,
     // who he is: what he says, and how long he stops to say it
     says: { arrive: "Kneel, Spartan.", rage: "ENOUGH!", victory: "Sparta is weak.", death: "Well... fought.", yield: "Do it...", risen: "Too slow!" },
   },

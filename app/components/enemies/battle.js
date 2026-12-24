@@ -4,7 +4,7 @@ import { land, surface, terrain, PIT } from "../level";
 import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
 import { HURL, IMPALE } from "../spartan/impale";
 import { blow, dent, mark } from "./blows";
-import { parry, speak, updateWarlord, updateWaves } from "./warlord";
+import { parry, spearable, speak, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
@@ -31,7 +31,7 @@ function wound(war, foe, amount, from, how, head = false) {
   const away = Math.sign(foe.x - from) || 1;
   if (foe.state === "stunned") amount = Math.round(amount * 1.3); // his guard is down
   // Mid-swing the Warlord shrugs most of it off; hit him as he recovers.
-  if (ENEMIES[foe.kind].tough && !ULTIMATES.has(how) && ["windup", "leap", "strike"].includes(foe.state)) amount = Math.round(amount * 0.35);
+  if (ENEMIES[foe.kind].tough && !ULTIMATES.has(how) && !(how === "javelin" && spearable(foe)) && ["windup", "leap", "strike"].includes(foe.state)) amount = Math.round(amount * 0.35);
   // A boss is not simply killed: he is brought to his knees first.
   const { finishAt } = ENEMIES[foe.kind];
   if (finishAt && foe.health - amount <= foe.full * finishAt) {
