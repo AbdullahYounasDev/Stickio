@@ -3,6 +3,7 @@
 import { Loose, Stains } from "./GoreScene";
 import Swordsman from "./Swordsman";
 import { land } from "../level";
+import Trophy from "./Trophy";
 import { Axe } from "./ChampionLooks";
 import { ENEMIES } from "./types";
 import { cueOf } from "./cues";
@@ -52,7 +53,7 @@ function Yield({ foe }) {
           <circle r="25" fill="#1c0b0a" stroke="none" opacity="0.85" />
           <circle r="25" fill="none" stroke="#ffd35a" strokeWidth="6" strokeDasharray={`${157 * left} 157`} transform="rotate(-90)" />
           <text y="10" fontSize="29" fill="#fff" strokeWidth="3">{Math.ceil(yieldFor * left)}</text>
-          <text y="50" fontSize="19" fill="#ffd35a" strokeWidth="4">CLOSE IN + SWORD</text>
+          <text y="50" fontSize="19" fill="#ffd35a" strokeWidth="4">{foe.yieldBy === "javelin" ? "CLOSE IN + SWORD OR JAVELIN" : "CLOSE IN + SWORD"}</text>
         </g>
       )}
     </g>
@@ -67,6 +68,17 @@ export default function BattleScene({ war, camera, ground, time }) {
     <g>
       <Stains stains={war.stains} camera={camera} ground={ground} />
       {war.dents.map((d) => <Dent key={d.id} dent={d} camera={camera} ground={ground} />)}
+      {/* the javelin planted with its trophy */}
+      {war.trophy && (
+        <g transform={`translate(${war.trophy.x - camera} ${ground - war.trophy.y - 45}) scale(0.82)`} opacity={Math.min(1, (25 - war.trophy.t) / 2)}>
+          <Trophy />
+        </g>
+      )}
+      {war.flung && (
+        <g transform={`translate(${war.flung.x - camera} ${ground - war.flung.y}) scale(0.82)`}>
+          <Trophy angle={war.flung.angle} />
+        </g>
+      )}
       {/* the hurled axe, standing where it struck */}
       {war.planted && (
         <g transform={`translate(${war.planted.x - camera} ${ground - war.planted.y - 88}) rotate(${war.planted.dir * 196})`} opacity={Math.min(1, (20 - war.planted.t) / 2)}>

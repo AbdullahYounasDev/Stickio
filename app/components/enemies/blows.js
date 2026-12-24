@@ -9,7 +9,7 @@ export const mark = (war, x, y, text, color) => war.marks.push({ id: war.next++,
 // heavy: twice as hard, and half of it comes through the shield.
 export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = foe.x } = {}) {
   // nothing touches him as he finishes a boss or looses an ultimate
-  if (warrior.action?.name === "execute" || ULTIMATES.has(warrior.action?.move)) return;
+  if (warrior.action?.name === "execute" || warrior.action?.name === "impale" || ULTIMATES.has(warrior.action?.move)) return;
   const facing = Math.sign(from - x) === dir;
   // without his sword a man only has a fist to hit with
   const weight = (foe.lost.right ? 0.5 : 1) * (heavy ? 2 : 1);

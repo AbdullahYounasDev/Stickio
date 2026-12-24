@@ -2,6 +2,7 @@
 // Each limb is drawn twice: first as a dark outline, then filled, so that the near and
 // far limbs stay clearly apart.
 import { Axe } from "../enemies/ChampionLooks";
+import Trophy from "../enemies/Trophy";
 import { Bracer, Greave, Pauldron, Sandal } from "./armour/Guards";
 import Javelin from "./equipment/Javelin";
 import { ArmStrap, Cracks, ShieldFront, ShieldInside } from "./equipment/Shield";
@@ -92,6 +93,7 @@ export function SwordArm({ pose, color, weapon, angle, ready, time = 0 }) {
         <Sword />
       </g>
     )
+    : weapon === "trophy" ? <Trophy angle={angle} />
     : weapon === "axe" ? <g transform={`rotate(${angle}) scale(1.15)`}><Axe /></g>
     : weapon === "javelin" ? <g transform={`rotate(${angle - 90})`}><Javelin /></g>
     : null;

@@ -2,6 +2,7 @@
 // health and shield wear down. No drawing here (see Swordsman.js and BattleScene.js).
 import { land, surface, terrain, PIT } from "../level";
 import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
+import { HURL, IMPALE } from "../spartan/impale";
 import { blow, dent, mark } from "./blows";
 import { parry, speak, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
@@ -9,7 +10,7 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], charge: null, sky: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, marks: [], next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], charge: null, sky: null, trophy: null, flung: null };
 
 const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
@@ -36,7 +37,7 @@ function wound(war, foe, amount, from, how, head = false) {
   if (finishAt && foe.health - amount <= foe.full * finishAt) {
     mark(war, foe.x, foe.y + 190 * ENEMIES[foe.kind].size, `-${Math.round(foe.health - foe.full * finishAt)}`, "#fff3c4");
     spurt(war, foe.x, foe.y + 150, away, 22, 1.1);
-    Object.assign(foe, { health: foe.full * finishAt, state: "yield", t: 0, push: 0, guard: 0, picked: false, crush: false });
+    Object.assign(foe, { yieldBy: how, health: foe.full * finishAt, state: "yield", t: 0, push: 0, guard: 0, picked: false, crush: false });
     speak(foe, "yield");
     return;
   }
@@ -64,9 +65,9 @@ function wound(war, foe, amount, from, how, head = false) {
 function die(war, foe, away, how) {
   [foe.state, foe.t, foe.health] = ["dead", 0, Math.min(0, foe.health)];
   if (ENEMIES[foe.kind].says) speak(foe, "death");
-  if (!foe.lost.right && how !== "execute") fling(war, "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
+  if (!foe.lost.right && how !== "execute" && how !== "impale") fling(war, "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
   // Struck from before he goes over backwards; headless or run through, down on his knees.
-  foe.fall = foe.beheaded || how === "execute" || how === "thrust" || how === "comet" ? "forward" : "back";
+  foe.fall = foe.beheaded || how === "execute" || how === "impale" || how === "thrust" || how === "comet" ? "forward" : "back";
 }
 
 // The sword from the sky picks its mark: the nearest enemy, or the ground ahead.
@@ -162,6 +163,84 @@ function javelinBlows(war, warrior) {
     wound(war, foe, amount, j.x - j.vx, "javelin", head);
     return false;
   });
+}
+
+// The javelin's own finisher, for a boss whose last wound was a javelin (spartan/impale.js).
+function impaler(war, warrior, { x, y }) {
+  const action = warrior.action;
+  const ready = (f) => f.state === "yield" && f.yieldBy === "javelin" && f.t > 0.7 && Math.abs(f.x - x) < IMPALE.reach && Math.abs(f.y - y) < 80;
+  warrior.canImpale = war.foes.some(ready); // so that he may press it with an empty case
+  if (action?.name === "javelin" && action.t < 0.1) {
+    const boss = war.foes.find(ready);
+    if (boss) {
+      boss.doomed = true;
+      const fromBody = boss.stuck.some((s) => s.at === "body");
+      warrior.action = { name: "impale", t: 0, foe: boss.id, dir: -boss.dir, at: boss.x, fromBody };
+    }
+    return;
+  }
+  if (action?.name !== "impale") return;
+  const { t, dir } = action;
+  let next = action;
+  const boss = war.foes.find((f) => f.id === action.foe);
+  const done = (step) => (next = { ...next, [step]: true });
+  if (boss?.state === "yield") {
+    if (t >= IMPALE.grab && !action.took) {
+      done("took");
+      const spear = boss.stuck.findIndex((s) => s.at === "body");
+      if (spear >= 0) {
+        boss.stuck = boss.stuck.filter((_, n) => n !== spear);
+        spurt(war, boss.x - dir * 10, boss.y + 120, -dir, 18, 1);
+      } else warrior.javelins = Math.max(0, warrior.javelins - 1);
+    }
+    if (t >= IMPALE.stab && !action.stabbed) {
+      done("stabbed");
+      spurt(war, boss.x - dir * 24, boss.y + 132, -dir, 30, 1.3);
+      mark(war, boss.x, boss.y + 250, "THROUGH THE NECK", "#ff8a5c");
+    }
+    if (t >= IMPALE.pierce) {
+      // the point takes the head away with it
+      [boss.beheaded, boss.executed] = [true, true];
+      boss.stuck = boss.stuck.filter((s) => s.at !== "head");
+      spurt(war, boss.x - dir * 20, boss.y + 135, -dir, 46, 1.6);
+      die(war, boss, dir, "impale");
+      warrior.trophy = true; // and keeps it
+      mark(war, boss.x, boss.y + 270, "IMPALED", "#ffd35a");
+      war.quake = 0.45;
+    }
+  }
+  warrior.action = next;
+}
+
+// The trophy thrown: it cuts down all in its path, and where it lands, head and all, the
+// blast takes whoever is left.
+function hurling(war, warrior, dt, { x, y, dir }) {
+  const crowd = war.foes.filter((f) => f.state !== "dead" && !ENEMIES[f.kind].tough && Math.abs(f.x - x) < HURL.near).length;
+  warrior.hurlNow = Boolean(warrior.trophy) && !warrior.action && crowd >= HURL.crowd;
+  const action = warrior.action;
+  if (action?.name === "hurl" && action.t >= HURL.release && !action.thrown) {
+    warrior.action = { ...action, thrown: true };
+    warrior.trophy = false;
+    war.flung = { from: x + dir * 40, height: y + 150, to: x + dir * HURL.flight, dir, t: 0, x: x + dir * 40, y: y + 150, angle: 70 * dir };
+  }
+  if (!war.flung) return;
+  const flung = { ...war.flung, t: war.flung.t + dt };
+  const u = Math.min(1, flung.t / HURL.lasts);
+  const floor = surface(flung.to) > PIT ? surface(flung.to) : y;
+  flung.x = flung.from + (flung.to - flung.from) * u;
+  flung.y = flung.height + (floor + 60 - flung.height) * u + Math.sin(Math.PI * u) * 110;
+  flung.angle = flung.dir * (68 + 62 * u);
+  const landed = u >= 1;
+  for (const f of war.foes) {
+    const passed = (f.x - flung.from) * flung.dir > -60 && (f.x - flung.x) * flung.dir < 40;
+    if (f.state !== "dead" && !ENEMIES[f.kind].tough && (passed || (landed && Math.abs(f.x - flung.from) < 900))) wound(war, f, f.health, flung.from, "reap");
+  }
+  if (landed) {
+    war.trophy = { x: flung.to, y: floor, t: 0 };
+    war.quake = 0.5;
+    dent(war, flung.to, floor, 65);
+  }
+  war.flung = landed ? null : flung;
 }
 
 // A sword stroke begun beside a kneeling boss becomes the finishing blow: he takes up the
@@ -311,12 +390,15 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth }) {
 
   if (!warrior.dead) war.heat += heatFromTime(dt);
   finisher(war, warrior, dt, { x, y });
+  impaler(war, warrior, { x, y });
+  hurling(war, warrior, dt, { x, y, dir });
   swordBlows(war, warrior, x, y, dir);
   javelinBlows(war, warrior);
   const spot = places(war, x);
   for (const foe of war.foes) moveFoe(war, warrior, foe, dt, { x, y, dir }, spot.get(foe.id));
   updateWaves(war, warrior, dt, { x, y, dir });
   war.quake = Math.max(0, war.quake - dt);
+  if (war.trophy && (war.trophy = { ...war.trophy, t: war.trophy.t + dt }).t > 25) war.trophy = null;
   if (war.planted && (war.planted = { ...war.planted, t: war.planted.t + dt }).t > 20) war.planted = null;
   updateGore(war, dt);
 

@@ -1,6 +1,7 @@
 // Which sounds the Spartan makes between one frame of the game and the next.
 import { cueOf } from "../enemies/cues";
 import { EXECUTE, SWORD, TAUNT, ULTIMATES } from "./combos";
+import { HURL, IMPALE } from "./impale";
 import { EQUIPMENT } from "./equipment";
 
 export function spartanSounds(before, after) {
@@ -28,6 +29,18 @@ export function spartanSounds(before, after) {
     if (passed(pose)) sounds.push("warcry");
     if (passed(hurl)) sounds.push("throw", "spin");
     if (passed(lands)) sounds.push("slam");
+  } else if (is.action?.name === "impale") {
+    const last = was.action?.name === "impale" ? was.action.t : -1;
+    const passed = (moment) => last < moment && is.action.t >= moment;
+    if (passed(0)) sounds.push("warHorn");
+    if (passed(IMPALE.grab)) sounds.push("draw");
+    if (passed(IMPALE.stab)) sounds.push("thrust", "headshot");
+    if (passed(IMPALE.jump)) sounds.push("jump", "warcry");
+    if (passed(IMPALE.pierce)) sounds.push("behead", "slam");
+    if (passed(IMPALE.down)) sounds.push("land");
+    if (passed(IMPALE.pose)) sounds.push("armyCry");
+  } else if (is.action?.name === "hurl") {
+    if ((was.action?.name !== "hurl" || was.action.t < HURL.release) && is.action.t >= HURL.release) sounds.push("throw", "warcry");
   } else if (is.action) {
     const { name, move } = is.action;
     const time = name === "sword" ? SWORD[move].time : name === "taunt" ? TAUNT.time : EQUIPMENT.javelin.time;
@@ -99,6 +112,7 @@ export function warSounds(before, after) {
     if ((foe.beheaded && !was.beheaded) || Object.keys(foe.lost).length > Object.keys(was.lost).length) sounds.push("behead");
   }
   if (after.charge && !before.charge) sounds.push("armyCry"); // the phalanx is loosed
+  if (after.trophy && !before.trophy) sounds.push("slam");
   if (after.level > before.level) sounds.push("levelUp");
   return sounds;
 }

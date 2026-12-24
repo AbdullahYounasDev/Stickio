@@ -1,6 +1,7 @@
 // The Spartan's own rules, run every frame: power and running, striking, throwing,
 // javelins in flight, tripping, and losing and regaining his equipment.
 import { HEALTH, NEW_SHIELD_AFTER, SHIELD } from "../enemies/types";
+import { HURL, IMPALE } from "./impale";
 import { ceiling, PIT, surface } from "../level";
 import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
 import { drop, updateDrops } from "./drops";
@@ -53,7 +54,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   impact = impact && impact.t < IMPACT_LASTS ? { ...impact, t: impact.t + dt } : null;
 
   // Left alone for a while he beats his shield and roars. Any key ends it.
-  const still = !keys.size && !warrior.dead && !warrior.foesNear && grounded && !trip && (!action || action.name === "taunt");
+  const still = !warrior.trophy && !keys.size && !warrior.dead && !warrior.foesNear && grounded && !trip && (!action || action.name === "taunt");
   idle = still ? idle + dt : 0;
   if (action?.name === "taunt" && !still) action = null;
   else if (!action && idle > TAUNT.after && has("sword")) [action, idle] = [{ name: "taunt", t: 0 }, -TAUNT.time];
@@ -84,15 +85,20 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       if (fury < FURY_NEEDS) fury = 0; // too slow: the count starts again
     }
     if (trip) queued = false;
+    // With the trophy in his hand, any attack throws it; so does a crowd coming on.
+    else if (warrior.trophy && (queued || keys.has("Throw") || warrior.hurlNow)) {
+      action = { name: "hurl", t: 0 };
+      queued = false;
+    }
     else if ((queued || down) && has("sword")) {
       const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0 });
       action = { name: "sword", move, t: 0, struck: false };
       queued = false;
       [chain, since] = [move === "cut" || move === "thrust" || move === "spin" ? chain + 1 : 0, 0];
       fury = ULTIMATES.has(move) ? 0 : Math.min(FURY_NEEDS, fury + 1);
-    } else if (keys.has("Throw") && has("case") && javelins > 0) action = { name: "javelin", t: 0 };
+    } else if (keys.has("Throw") && ((has("case") && javelins > 0) || warrior.canImpale)) action = { name: "javelin", t: 0 };
   } else {
-    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : spear.time;
+    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : spear.time;
     const before = action.t / time;
     action = { ...action, t: action.t + dt };
     const after = action.t / time;

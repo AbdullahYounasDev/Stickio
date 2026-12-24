@@ -2,6 +2,7 @@
 // strokes builds up step by step: white, gold, fire, lightning, then crimson and gold,
 // and Spartan Fury at the end.
 import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES } from "../spartan/combos";
+import { IMPALE } from "../spartan/impale";
 import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout } from "./particles";
 
 const between = (a, b) => a + Math.random() * (b - a);
@@ -162,6 +163,41 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state }) {
   }
 }
 
+// The javelin finisher, beat by beat.
+function impaling(fx, state, was, dt) {
+  const act = state.warrior.action;
+  if (act?.name !== "impale") return;
+  const t = act.t;
+  const last = was.warrior.action?.name === "impale" ? was.warrior.action.t : -1;
+  const at = (moment) => last < moment && t >= moment;
+  const { x, y, drawY } = state;
+  const dir = act.dir;
+  if (at(0)) {
+    shout(fx, "SPEAR OF SPARTA", "#ffd35a");
+    [fx.dark, fx.darkLasts] = [1.5, 1.5];
+    ring(fx, x, y + 6, { radius: 150, color: "#ffc94a", flat: 0.25, width: 10, life: 0.5 });
+  }
+  if (at(IMPALE.stab)) {
+    flash(fx, 0.35, "#ff3b2a");
+    fx.freeze = Math.max(fx.freeze, 0.12);
+    burst(fx, x + dir * 120, drawY + 132, { count: 40, color: "#ff3b2a", speed: 420, angle: dir > 0 ? 0 : Math.PI, fan: 2 });
+    ring(fx, x + dir * 118, drawY + 132, { radius: 60, color: "#fff", width: 8, life: 0.22 });
+  }
+  if (at(IMPALE.jump)) {
+    ring(fx, x, y + 4, { radius: 130, color: "#ffe08a", flat: 0.22, width: 12 });
+    burst(fx, x, y + 6, { count: 30, color: "#c9a271", speed: 280, size: 6, life: 0.55, angle: Math.PI / 2, fan: 2.6, streak: false });
+    pillar(fx, x + dir * 60, y, { height: 380, color: "#ffd35a", delay: 0, life: 0.45 });
+  }
+  if (t > IMPALE.jump && t < IMPALE.down && Math.random() < dt * (fx.low ? 14 : 40)) {
+    mote(fx, { x: x + between(-24, 24), y: drawY + between(0, 70), vy: between(-140, -40), life: 0.4, size: between(2, 5), color: Math.random() < 0.5 ? "#ffc94a" : "#ff5a1f" });
+  }
+  if (at(IMPALE.pose)) {
+    shout(fx, "FOR SPARTA", "#ffd35a");
+    ring(fx, x, y + 6, { radius: 220, color: "#ffc94a", flat: 0.24, width: 12, life: 0.7 });
+    for (let i = 0; i < (fx.low ? 3 : 7); i++) bolt(fx, [x + between(-220, 220), y + 700], [x + dir * 20, y + 300], { color: "#ffd35a", width: 3, life: 0.3, delay: i * 0.05 });
+  }
+}
+
 // Something very heavy hitting the ground.
 function smash(fx, x, y, power) {
   ring(fx, x, y, { radius: 170 * power, color: "#ff8a3a", flat: 0.22, width: 13 * power });
@@ -177,6 +213,14 @@ export function direct(fx, before, after, dt) {
   const dir = after.facing < 0 ? -1 : 1;
 
   execution(fx, after, before, dt);
+  // the thrown trophy trails fire, and breaks the ground where it lands
+  const flung = after.war.flung;
+  if (flung) {
+    burst(fx, flung.x, flung.y, { count: 7, color: "#ff3b2a", speed: 140, size: 5, life: 0.35, gravity: 0 });
+    mote(fx, { x: flung.x, y: flung.y, life: 0.18, size: 20, color: "#ffc94a" });
+  }
+  if (after.war.trophy && !before.war.trophy) smash(fx, after.war.trophy.x, after.war.trophy.y, 1.3);
+  impaling(fx, after, before, dt);
   if (is.action?.name === "sword") {
     const { move, t } = is.action;
     const same = was.action?.name === "sword" && was.action.t < t;

@@ -3,6 +3,7 @@
 // Angles are in the world: 0 hangs down, negative reaches forwards, -180 is straight up.
 import { EXECUTE, FURY_NEEDS, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { hasItem } from "./controller";
+import { armOf, CARRY, heldAt, hurlOf } from "./impale";
 import { EQUIPMENT } from "./equipment";
 import { SWORD_LENGTH } from "./equipment/Sword";
 import { TRIPS } from "./trips";
@@ -80,6 +81,9 @@ export function spartanPose(base, man) {
   let spin = 1; // -1 while his back is turned in a spinning slash
   let roll = 0; // degrees he has somersaulted
 
+  // The trophy is carried until he throws it.
+  if (man.warrior.trophy && !action) [sword, weapon] = [[CARRY[0] + 6 * swing * walk, CARRY[1], CARRY[2]], "trophy"];
+
   if (action?.name === "sword") {
     const move = SWORD[action.move];
     const t = Math.min(1, action.t / move.time);
@@ -130,6 +134,12 @@ export function spartanPose(base, man) {
       - 12 * bend(stood - 0.1, stood + 0.2, hurl - 0.25, hurl - 0.1) // chest out
       - 20 * bend(hurl - 0.3, hurl - 0.06, hurl - 0.05, hurl + 0.08) + 26 * bend(hurl - 0.04, hurl + 0.12, all - 0.6, all - 0.2);
     weapon = action.t < grab ? "none" : action.t < hurl + 0.04 ? "axe" : action.t < all - 0.35 ? "none" : "sword";
+  } else if (action?.name === "impale") {
+    const { arm, bend } = armOf(action.t, action.fromBody);
+    [sword, spine, weapon] = [arm, spine + bend, heldAt(action.t)];
+  } else if (action?.name === "hurl") {
+    const { arm, bend, held } = hurlOf(action.t);
+    [sword, spine, weapon] = [arm, spine + bend, held];
   } else if (action?.name === "javelin") {
     // Sheathe, draw a javelin over the shoulder, throw, and take up the sword again.
     const t = Math.min(1, action.t / EQUIPMENT.javelin.time);
@@ -192,5 +202,5 @@ export function spartanPose(base, man) {
   // While a javelin is in his hand it is no longer in the case.
   return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
-    front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
+    front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

@@ -20,6 +20,7 @@ import { viewOf, zoomFor } from "./camera/zoom";
 import Spartan from "./spartan/Spartan";
 import { DroppedItems, Stones } from "./spartan/Items";
 import { EXECUTE, leapOf, SWORD, ULTIMATES } from "./spartan/combos";
+import { distanceOf, IMPALE, riseOf, stoopOf } from "./spartan/impale";
 import { CometFlame, Phalanx, SkySword } from "./spartan/Ultimates";
 import { direct } from "./effects/director";
 import { drawFx } from "./effects/draw";
@@ -193,6 +194,8 @@ export default function Game({ mod, onMenu }) {
       // and as the sword from the sky falls
       const falling = warrior.action?.move === "judgement" ? warrior.action.t / SWORD.judgement.time : 0;
       if (falling > 0.43 && falling < 0.56) dt *= 0.45;
+      const spearing = warrior.action?.name === "impale" ? warrior.action.t : null;
+      if (spearing !== null && spearing > IMPALE.jump - 0.04 && spearing < IMPALE.pierce + 0.14) dt *= 0.3;
       // Rising again after a defeat.
       if (spartan && warrior.dead && keys.delete("Revive")) {
         warrior = { ...WARRIOR, spent: warrior.spent };
@@ -228,19 +231,20 @@ export default function Game({ mod, onMenu }) {
 
       // Finishing a boss, he faces him and does not wander.
       const executing = spartan && warrior.action?.name === "execute";
-      if (executing) [move, dir] = [0, warrior.action.dir];
+      const impaling = spartan && warrior.action?.name === "impale";
+      if (executing || impaling) [move, dir] = [0, warrior.action.dir];
       // He faces where he walks, and may still turn while a plain stroke is only being drawn back.
       const early = ["cut", "thrust", "spin"].includes(stroke) && phase < SWORD[stroke].at;
       if (move && !trip && (!stroke || early)) dir = move;
       // Behind a raised shield he keeps facing the enemy, and steps back without turning.
       // Calling an ultimate, he first turns to those it is meant for.
       const guarding = spartan && held.has("Block") && !trip && !stroke && crouch < 0.5;
-      const calling = (stroke === "judgement" || stroke === "phalanx") && warrior.action.t < 0.05;
+      const calling = ((stroke === "judgement" || stroke === "phalanx") && warrior.action.t < 0.05) || (warrior.action?.name === "hurl" && warrior.action.t < 0.05);
       const foe = (guarding || calling) && nearest(war.foes, x);
       if (foe) dir = Math.sign(foe.x - x) || dir;
       facing = ease(facing, dir, 30, dt); // a quick turn
 
-      if (grounded && !windup && !trip && !ULTIMATES.has(stroke) && !executing && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (grounded && !windup && !trip && !ULTIMATES.has(stroke) && !executing && !impaling && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
       if (windup) {
         windup -= dt;
         if (windup <= 0) {
@@ -278,6 +282,12 @@ export default function Game({ mod, onMenu }) {
         x = u > 0 ? act.stand - act.dir * (EXECUTE.strike - EXECUTE.stand) * u : ease(x, act.stand, 14, dt);
       }
 
+      const spear = impaling ? warrior.action : null;
+      if (spear) {
+        const mark = spear.at - spear.dir * distanceOf(spear.t);
+        x = spear.t > IMPALE.jump ? mark : ease(x, mark, 14, dt);
+      }
+
       // Up and down.
       const floor = floorAt(x);
       if (grounded && floor >= y - STEP_UP) {
@@ -296,6 +306,12 @@ export default function Game({ mod, onMenu }) {
       land = ease(land, 0, 9, dt);
       if (act && act.t >= EXECUTE.jump && act.t < EXECUTE.down + 0.1) {
         const { height } = leapOf(act.t);
+        [y, vy] = [floorAt(x) + height, 0];
+        if (grounded && height > 2) grounded = false;
+        else if (!grounded && height <= 2) [grounded, land] = [true, 1];
+      }
+      if (spear && spear.t >= IMPALE.jump && spear.t < IMPALE.down + 0.1) {
+        const height = riseOf(spear.t);
         [y, vy] = [floorAt(x) + height, 0];
         if (grounded && height > 2) grounded = false;
         else if (!grounded && height <= 2) [grounded, land] = [true, 1];
@@ -321,7 +337,7 @@ export default function Game({ mod, onMenu }) {
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
       const down = warrior.dead || (trip?.kind === "fall" && trip.t < 1.15); // on the ground after a fall
-      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, executing ? stoop(warrior.action.t) : 0, stroke ? braced(stroke, phase) : 0, windup ? 0.55 : 0, land * 0.6);
+      const dip = Math.max(crouching || down ? 1 : 0, spartan && warrior.pickup > 0 ? 0.8 : 0, executing ? stoop(warrior.action.t) : 0, impaling ? stoopOf(warrior.action.t) : 0, stroke ? braced(stroke, phase) : 0, windup ? 0.55 : 0, land * 0.6);
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
       time += dt;
