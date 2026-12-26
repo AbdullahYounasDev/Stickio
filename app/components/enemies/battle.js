@@ -41,7 +41,9 @@ function wound(war, foe, amount, from, how, head = false) {
   const { finishAt } = ENEMIES[foe.kind];
   if (finishAt && foe.health - amount <= foe.full * finishAt) {
     spurt(war, foe.x, foe.y + 150, away, 22, 1.1);
-    Object.assign(foe, { yieldBy: how, health: foe.full * finishAt, state: "yield", t: 0, push: 0, guard: 0, picked: false, crush: false });
+    Object.assign(foe, { yieldBy: how, health: foe.full * finishAt, state: "yield", t: 0, push: 0, guard: 0, picked: false, crush: false,
+      // and whatever he was in the middle of is over
+      combo: false, cuts: 0, chain: 0, spam: 0, thrown: false, rushing: false, doomed: false, settled: false, spot: null });
     return;
   }
   const overkill = (amount - foe.health) / foe.full;
@@ -259,6 +261,7 @@ function hurling(war, warrior, dt, { x, y, dir }) {
 function finisher(war, warrior, dt, { x, y }) {
   const action = warrior.action;
   war.reaper = null;
+  warrior.canExecute = war.foes.some((f) => f.state === "yield" && f.t > 0.7 && Math.abs(f.x - x) < EXECUTE.reach && Math.abs(f.y - y) < 80);
   // a sword press saved from the fight must not spend the finishing blow unseen
   if (war.foes.some((f) => f.state === "yield" && f.t < 0.7)) warrior.queued = false;
   if (action?.name === "sword" && action.t < 0.1) {
@@ -420,6 +423,10 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   javelinBlows(war, warrior);
   const spot = places(war, x);
   for (const foe of war.foes) moveFoe(war, warrior, foe, dt, { x, y, dir }, spot.get(foe.id));
+  // a finishing blow that never came leaves him free to rise again
+  if (!["execute", "impale"].includes(warrior.action?.name)) for (const f of war.foes) f.doomed = false;
+  // nobody holding him: he drops out of the empty air and staggers clear
+  if (warrior.knock?.kind === "held" && !war.foes.some((f) => f.state === "hold")) warrior.knock = { kind: "stagger", t: 0, dir: warrior.knock.dir };
   updateWaves(war, warrior, dt, { x, y, dir });
   updateAxe(war, warrior, dt, { x, y, dir, crouch });
   war.quake = Math.max(0, war.quake - dt);

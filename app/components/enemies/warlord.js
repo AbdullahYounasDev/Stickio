@@ -165,6 +165,17 @@ function think(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "yield") {
     // on his knees; the clock stops while the finishing blow is on its way
     if (foe.doomed) foe.t = Math.min(foe.t, ENEMIES[foe.kind].yieldFor - 0.01);
+    // He is finished from the side he faces, on level ground: he staggers to some if need
+    // be, and kneels facing it.
+    else if (!foe.settled && foe.y <= floor + 4) {
+      foe.spot ??= kneelingSpot(foe);
+      const gap = foe.spot - foe.x;
+      foe.x += Math.sign(gap) * Math.min(Math.abs(gap), 260 * dt);
+      if (Math.abs(foe.spot - foe.x) < 1) {
+        foe.settled = true;
+        if (!level(foe.x, foe.y, foe.dir) && level(foe.x, foe.y, -foe.dir)) foe.dir = -foe.dir;
+      }
+    }
     if (foe.t >= ENEMIES[foe.kind].yieldFor) {
       foe.health = foe.full * ENEMIES[foe.kind].rises;
       foe.special = 3;
@@ -345,7 +356,33 @@ function think(war, warrior, foe, dt, him, place) {
   if (["walk", "stand", "block", "taunt", "recover", "hurt", "stunned", "winded", "windup", "strike"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * (foe.state === "stunned" || foe.state === "winded" ? 90 : 230); // quicker than you walk
 
   foe.x += step * dt;
-  if (floor > PIT) foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt));
+  if (floor <= PIT) return;
+  if (foe.y > floor + 40) {
+    // caught in the air, or walked off a ledge: he falls like the weight he is
+    foe.drop = (foe.drop ?? 0) - 2200 * dt;
+    foe.y = Math.max(floor, foe.y + foe.drop * dt);
+    if (foe.y === floor) war.quake = Math.max(war.quake, 0.25);
+  } else {
+    foe.drop = 0;
+    foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt));
+  }
+}
+
+// Is the ground on that side as high as this, where the one finishing him must stand?
+export const level = (x, y, side) => [138, 160, 182].every((d) => Math.abs(surface(x + side * d) - y) <= 40);
+
+// The nearest place with level ground beside it, a few steps away at most.
+export function kneelingSpot(foe) {
+  for (let step = 0; step <= 200; step += 20) {
+    for (const way of step ? [-foe.dir, foe.dir] : [1]) {
+      const x = foe.x + way * step;
+      const y = surface(x);
+      const firm = [-30, 30].every((d) => surface(x + d) === y);
+      const road = [0.25, 0.5, 0.75].every((u) => surface(foe.x + way * step * u) > PIT);
+      if (y > PIT && firm && road && Math.abs(y - foe.y) <= 40 && (level(x, y, 1) || level(x, y, -1))) return x;
+    }
+  }
+  return foe.x;
 }
 
 // Cornered and not yet weak enough to be speared, he jumps a javelin now and then.

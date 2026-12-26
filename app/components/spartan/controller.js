@@ -34,7 +34,8 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   if (trip) {
     trip = { ...trip, t: trip.t + dt };
     if (trip.t >= TRIPS[trip.kind]) trip = null;
-  } else if (!knock && grounded && crouch < 0.5 && lastX !== null) {
+    // (no stone can trip him in the middle of finishing a boss)
+  } else if (!knock && action?.name !== "execute" && action?.name !== "impale" && grounded && crouch < 0.5 && lastX !== null) {
     const stone = stoneHit(lastX, x, spent);
     if (stone) {
       spent = [...spent.slice(-40), stone.id]; // each stone catches him only once
@@ -105,7 +106,8 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       queued = false;
     }
     else if (booted && grounded && crouch < 0.5) action = { name: "kick", t: 0 };
-    else if ((queued || down) && has("sword")) {
+    // (he finishes a boss with the boss's own axe, so then he needs no sword of his own)
+    else if ((queued || down) && (has("sword") || warrior.canExecute)) {
       const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0 });
       action = { name: "sword", move, t: 0, struck: false };
       queued = false;
