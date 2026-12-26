@@ -78,7 +78,7 @@ export function swordsmanPose(foe, time) {
   const boss = foe.kind === "champion";
   const flying = foe.state === "leap" || foe.state === "entrance";
   const gather = boss && foe.state === "windup" && foe.attack === "leap" ? clamp(foe.t / 0.3) : 0; // crouching to spring
-  const spear = foe.kind === "spearman" && !foe.unarmed ? spearMotion(foe, time) : foe.kind === "champion" ? championMotion(foe, time) : null;
+  const spear = foe.kind === "spearman" && !foe.unarmed ? spearMotion(foe, time) : foe.kind === "champion" ? championMotion(foe) : null;
   const run = foe.state === "charge" || foe.state === "flee" || foe.rushing ? 1 : 0;
   const { pose, height } = makePose({ walk: foe.walk, crouch: spear ? 0.14 : 0.14 + gather * 0.6, air: flying ? 1 : 0, cycle: foe.cycle, time: time + foe.seed, run, spread: spear ? 12 : 10 });
   const swing = Math.cos(foe.cycle * Math.PI * 2) * foe.walk;

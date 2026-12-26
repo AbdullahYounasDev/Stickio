@@ -12,7 +12,7 @@ import Gear from "./menu/Gear";
 import { sfx } from "./sfx";
 import { spartanSounds, warSounds } from "./spartan/sounds";
 import { MARCH, RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
-import { KNOCK } from "./spartan/knock";
+import { knockSpeed } from "./spartan/knock";
 import { PowerGauge } from "./spartan/Effects";
 import { BATTLE, updateBattle } from "./enemies/battle";
 import { ENEMIES, HEALTH, SHIELD } from "./enemies/types";
@@ -278,8 +278,8 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       // A great blow takes him where it will, still facing the one who dealt it.
       const { knock } = warrior;
       if (knock) {
-        const left = 1 - (knock.t / KNOCK[knock.kind].time) * 0.7; // slowing as he goes
-        [move, boost, dir] = [knock.dir, KNOCK[knock.kind].speed * left, -knock.dir];
+        const speed = knockSpeed(knock); // slowing as he goes
+        [move, boost, dir] = [speed ? knock.dir : 0, speed, -knock.dir];
       }
       // He faces where he walks, and may still turn while a plain stroke is only being drawn back.
       const early = ["cut", "thrust", "spin"].includes(stroke) && phase < SWORD[stroke].at;
@@ -319,6 +319,8 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       // Walls, ledges and wood stop him; enemies do not, he passes among them. The charge and
       // the somersault carry him over everything.
       if (stroke === "comet" || stroke === "wheel") x = next;
+      // flung, he stops well short of anything solid, so that no part of him goes into it
+      else if (warrior.knock && vx && surface(next + Math.sign(vx) * 60) > y + 30) vx = 0;
       else if (vx && (surface(front) > y + STEP_UP || ceiling(front) < y + tall(crouch))) vx = 0;
       else x = next;
 

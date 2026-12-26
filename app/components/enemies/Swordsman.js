@@ -89,8 +89,9 @@ export default function Swordsman({ foe, time }) {
   const spearman = foe.kind === "spearman";
   const outfit = boss ? CHAMPION_OUTFIT : spearman ? SPEAR_OUTFIT : outfitOf(foe.seed);
   const size = SCALE * (ENEMIES[foe.kind]?.size ?? 1);
-  // whirling: front, back, front, back
-  const facing = foe.state === "whirl" && Math.floor(foe.t * 11) % 2 ? -foe.dir : foe.dir;
+  // whirling: his shoulders come round, narrowing as he passes side on
+  const turn = foe.state === "whirl" ? Math.cos((foe.t / 0.55) * Math.PI * 2) : 1;
+  const facing = foe.dir * (turn < 0 ? -1 : 1) * Math.max(0.3, Math.abs(turn));
   const dead = foe.state === "dead";
   const armed = !dead && !foe.unarmed && foe.state !== "yield" && !foe.lost.right && !(spearman && foe.bare) && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : spearman ? <Spear /> : <Blade />}</g>;
   // the spearman's shield arm is drawn over the body, so that the shield is plainly before them

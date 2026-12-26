@@ -9,6 +9,7 @@
 // While he stands or walks his axe is up and turns blows and javelins aside, until enough of
 // them break his guard. Mid-swing he shrugs off most of a blow. His real openings are as he
 // recovers, and while his guard is broken.
+import { easeChampion, strideOf } from "./championMotion";
 import { stonesBetween } from "../spartan/stones";
 import { PIT, surface } from "../level";
 import { ULTIMATES } from "../spartan/combos";
@@ -75,7 +76,26 @@ function temper(warrior, foe) {
   }
 }
 
+const BODY = 1.38 * 0.75; // how much larger than his legs' own units he is drawn
+
 export function updateWarlord(war, warrior, foe, dt, him, place) {
+  const from = foe.x;
+  think(war, warrior, foe, dt, him, place);
+  // His feet keep pace with the ground he really covers, forwards or back.
+  const moved = (foe.x - from) * foe.dir;
+  const grounded = ["walk", "stand", "block", "taunt", "charge"].includes(foe.state);
+  foe.walk = grounded && Math.abs(moved) > 20 * dt ? 1 : 0;
+  const stride = foe.cycle;
+  if (foe.walk) {
+    const step = Math.sign(moved) * Math.min(Math.abs(moved) / (strideOf(foe.rushing) * BODY), 2.1 * dt);
+    foe.cycle = (foe.cycle + step + 1) % 1;
+  }
+  // every running footfall shakes the ground
+  if (foe.rushing && Math.floor(stride * 2) !== Math.floor(foe.cycle * 2)) war.quake = Math.max(war.quake, 0.08);
+  easeChampion(foe, dt);
+}
+
+function think(war, warrior, foe, dt, him, place) {
   const { x, y, dir } = him;
   const dx = x - foe.x;
   const far = Math.abs(dx);
@@ -158,15 +178,14 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
       foe.walk = 1;
       foe.state = "walk";
     } else {
-      foe.state = "stand"; // axe up, never still: a pace in, a pace back
-      step += Math.sin(foe.t * 3.2 + foe.seed) * 45;
+      foe.state = "stand"; // axe up, watching
     }
   } else if (foe.state === "windup" && foe.t >= windupOf(foe)) {
     foe.swings += 1;
     foe.hit = false;
     if (foe.attack === "leap") {
       // he jumps at where you are now; move, and he lands on nothing
-      Object.assign(foe, { fromX: foe.x, toX: x - foe.dir * 55 });
+      Object.assign(foe, { fromX: foe.x, toX: x - foe.dir * 135 });
       enter(foe, "leap");
     } else if (foe.attack === "charge") {
       foe.dir = Math.sign(dx) || foe.dir;
@@ -179,12 +198,13 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
     step += foe.dir * CHARGE.speed;
     foe.walk = 1;
     foe.rushing = true;
-    if (!foe.hit && Math.abs(x - next) < 85 && y - foe.y < 45) {
+    const gap = (x - next) * foe.dir; // the horns and axe reach well ahead of him
+    if (!foe.hit && gap > 20 && gap < 175 && y - foe.y < 45) {
       foe.hit = true;
       blow(war, warrior, foe, him, { heavy: true, great: true, from: x - foe.dir * 10 });
     }
     if (foe.hit || (next - x) * foe.dir > CHARGE.past || foe.t >= CHARGE.lasts) {
-      foe.push = foe.dir * (foe.hit ? 60 : 320); // skidding to a halt
+      foe.push = foe.dir * (foe.hit ? -140 : 320); // pulls up short, or skids past
       enter(foe, "recover");
     }
   } else if (foe.state === "whirl") {
@@ -209,7 +229,7 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
       war.quake = 0.45;
       dent(war, foe.x, landing, 115);
       foe.slams += 1;
-      if (Math.abs(x - foe.x) < 150 && y - foe.y < 45) blow(war, warrior, foe, him, { heavy: true, great: true });
+      if (Math.abs(x - foe.x) < 175 && y - foe.y < 45) blow(war, warrior, foe, him, { heavy: true, great: true });
       Object.assign(foe, { state: "strike", t: IMPACT_AT, hit: true });
     }
     return;
@@ -241,13 +261,9 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "hurt" && foe.t >= 0.35) enter(foe, "stand");
 
   // room to be seen: he gives ground when you walk into him
-  if (["walk", "stand", "block", "taunt", "recover"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * 170;
+  if (["walk", "stand", "block", "taunt", "recover"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * 120;
 
   foe.x += step * dt;
-  const stride = foe.cycle;
-  foe.cycle = (foe.cycle + foe.walk * dt * foe.power.speed * (foe.rushing ? RUN / 250 : 1 / 107)) % 1;
-  // every running footfall shakes the ground
-  if (foe.rushing && Math.floor(stride * 2) !== Math.floor(foe.cycle * 2)) war.quake = Math.max(war.quake, 0.08);
   if (floor > PIT) foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt));
 }
 

@@ -1,4 +1,6 @@
 // What an enemy's blow does to him.
+import { ROOM } from "../spartan/knock";
+import { ceiling, surface } from "../level";
 import { ULTIMATES } from "../spartan/combos";
 import { drop } from "../spartan/drops";
 import { spurt } from "./gore";
@@ -11,10 +13,15 @@ import { spurt } from "./gore";
 export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = foe.x, force = 1, low = false, under = false, great = false, driven = false } = {}) {
   // nothing touches him as he finishes a boss or looses an ultimate
   if (warrior.action?.name === "execute" || warrior.action?.name === "impale" || ULTIMATES.has(warrior.action?.move)) return;
-  if (warrior.knock?.kind === "roll") return; // already tumbling: let him get up
+  if (warrior.knock && warrior.knock.kind !== "slide") return; // already down: let him get up: let him get up
   const facing = Math.sign(from - x) === dir;
   const away = Math.sign(x - from) || -dir;
-  const shove = (kind) => (warrior.knock = { kind, t: 0, dir: away });
+  // Thrown only where there is road to land on: not into a wall, a log or a low beam.
+  const blocked = () => {
+    for (let d = 20; d <= ROOM; d += 20) if (surface(x + away * d) > y + 30 || ceiling(x + away * d) < y + 190) return true;
+    return false;
+  };
+  const shove = (kind) => (warrior.knock = { kind: kind === "fall" && blocked() ? "stagger" : kind, t: 0, dir: away });
   // without his sword a man only has a fist to hit with
   const weight = (foe.lost.right ? 0.5 : 1) * (heavy ? 2 : 1) * force;
   let harm = Math.round(foe.power.damage * weight);
@@ -29,7 +36,7 @@ export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = f
     }
     if (!heavy) return "shield";
     harm = Math.round(harm / 2);
-  } else if (great) shove("roll");
+  } else if (great) shove("fall");
   warrior.health = Math.max(0, warrior.health - harm);
   warrior.hurt = 0.35;
   spurt(war, x, y + 115, -Math.sign(from - x) || -dir, warrior.health ? 9 : 30);

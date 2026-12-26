@@ -82,7 +82,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   // Power builds while held and drains when let go. Walking becomes running in between.
   power = Math.min(1, Math.max(0, power + dt * (keys.has("Power") && !trip ? 2.4 : trip ? -3 : -0.7)));
   // The shield comes forward when D is held, whatever else he is doing, and on its own when he sits.
-  const guard = !warrior.dead && has("shield") && trip?.kind !== "fall" && knock?.kind !== "roll" && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
+  const guard = !warrior.dead && has("shield") && trip?.kind !== "fall" && (!knock || knock.kind === "slide") && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
   block += ((guard ? 1 : 0) - block) * (1 - Math.exp(-18 * dt));
   const run = smooth(Math.min(1, Math.max(0, (power - 0.3) / 0.45))) * (1 - crouch) * (1 - 0.85 * block);
 
