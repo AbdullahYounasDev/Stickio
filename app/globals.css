@@ -688,3 +688,161 @@ main {
     width: 42px;
   }
 }
+
+/* "How to beat them": the moves down the side, the lesson playing beside them */
+.guide {
+  height: 100dvh;
+  overflow: hidden;
+  grid-template-rows: auto minmax(0, 1fr);
+  display: grid;
+  grid-template: "top top" auto "moves main" minmax(0, 1fr) / minmax(150px, 210px) minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  color: #fff;
+  font: 14px Georgia, serif;
+}
+
+.guide header {
+  grid-area: top;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.guide header nav {
+  display: flex;
+  gap: 6px;
+}
+
+.guide header button {
+  padding: 5px 14px;
+  font-size: 13px;
+}
+
+.guide .options {
+  font-family: Georgia, serif;
+  color: #fff;
+  background: #171c30;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 20px;
+  cursor: pointer;
+}
+
+.guide button[aria-pressed="true"] {
+  color: #160d05;
+  background: #e8b84a;
+  border-color: #e8b84a;
+}
+
+.guide .moves {
+  grid-area: moves;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: auto;
+  touch-action: pan-y;
+}
+
+.guide .moves button {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: #fff;
+  background: #10162b;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.guide .moves svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.guide main {
+  grid-area: main;
+  height: auto; /* the game's own <main> fills the screen; this one only its place */
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow: auto;
+  touch-action: pan-y;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid rgba(232, 184, 74, 0.55);
+  border-radius: 12px;
+}
+
+.stage > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.pressed {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  gap: 6px;
+}
+
+.pressed span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  background: rgba(10, 14, 28, 0.88);
+  border: 2px solid #ffd35a;
+  border-radius: 8px;
+}
+
+.pressed kbd {
+  min-width: 22px;
+  padding: 1px 3px;
+  font: bold 14px Georgia, serif;
+  text-align: center;
+  color: #160d05;
+  background: #ffd35a;
+  border-radius: 5px;
+}
+
+.lesson {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+}
+
+.lesson p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.lesson small {
+  margin-right: 4px;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #e8b84a;
+}
+
+.lesson button {
+  margin-left: auto;
+  padding: 5px 14px;
+  font-size: 13px;
+}

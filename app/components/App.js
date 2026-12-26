@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { enterFullscreen } from "./Controls";
 import Game from "./Game";
+import Guide from "./menu/guide/Guide";
 import InstallButton from "./menu/InstallButton";
 import PracticePicker from "./menu/PracticePicker";
 import { readBest } from "./menu/records";
@@ -26,6 +27,7 @@ export default function App() {
   const [journey, setJourney] = useState(0); // a new number starts the game afresh
   const [practice, setPractice] = useState(null); // whom they are practising against, if anyone
   const [picking, setPicking] = useState(false);
+  const [learning, setLearning] = useState(false); // the guide is open
   const [options, setOptions] = useState(false);
   const [best, setBest] = useState(null);
   const settings = useSettings();
@@ -46,6 +48,7 @@ export default function App() {
     music()?.play(); // this tap is what lets the browser play sound
     sfx.unlock();
     setJourney((n) => n + 1);
+    setLearning(false);
     setPlaying(true);
   };
 
@@ -53,6 +56,8 @@ export default function App() {
     <>
       {playing ? (
         <Game key={journey} practice={practice} settings={settings} onRestart={() => start(practice)} onMenu={() => setPlaying(false)} />
+      ) : learning ? (
+        <Guide onPractise={start} onBack={() => setLearning(false)} />
       ) : picking ? (
         <PracticePicker onPick={start} onBack={() => setPicking(false)} />
       ) : (
@@ -69,6 +74,7 @@ export default function App() {
           {best?.kills > 0 && <p>Best: level {best.level} · {best.kills} enemies defeated</p>}
           <div className="row">
             <button className="options" onClick={() => setPicking(true)}>Practice</button>
+            <button className="options" onClick={() => setLearning(true)}>How to beat them</button>
             <button className="options" onClick={() => setOptions(true)}>Settings</button>
             <InstallButton />
           </div>
