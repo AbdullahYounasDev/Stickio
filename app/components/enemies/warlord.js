@@ -183,7 +183,7 @@ function think(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "walk" || foe.state === "stand") {
     if (dx * foe.dir < 0) foe.state = "stand"; // still coming round to you
     else if (dodges(warrior, foe, x)) {
-      Object.assign(foe, { fromX: foe.x, toX: foe.x + foe.dir * 90 });
+      Object.assign(foe, { fromX: foe.x, fromY: foe.y, toX: foe.x + foe.dir * 90 });
       enter(foe, "hop");
     }
     else if (foe.special <= 0 && ((far > 240 && far < 640) || (far <= SWINGS_FROM && foe.rest <= 0 && Math.abs(y - foe.y) < 70))) {
@@ -211,7 +211,7 @@ function think(war, warrior, foe, dt, him, place) {
     foe.hit = false;
     if (foe.attack === "leap") {
       // he jumps at where you are now; move, and he lands on nothing
-      Object.assign(foe, { fromX: foe.x, toX: x - foe.dir * 135 });
+      Object.assign(foe, { fromX: foe.x, fromY: foe.y, toX: x - foe.dir * 135 });
       enter(foe, "leap");
     } else if (foe.attack === "charge") {
       foe.dir = Math.sign(dx) || foe.dir;
@@ -290,7 +290,8 @@ function think(war, warrior, foe, dt, him, place) {
     // over the javelin
     const u = Math.min(1, foe.t / 0.5);
     foe.x = foe.fromX + (foe.toX - foe.fromX) * u;
-    foe.y = floor + Math.sin(Math.PI * u) * 190;
+    const down = surface(foe.toX) > PIT ? surface(foe.toX) : floor;
+    foe.y = foe.fromY + (down - foe.fromY) * u + Math.sin(Math.PI * u) * 170;
     if (u >= 1) {
       war.quake = 0.2;
       enter(foe, "stand");
@@ -300,7 +301,8 @@ function think(war, warrior, foe, dt, him, place) {
     const u = Math.min(1, foe.t / LEAP_TIME);
     const landing = surface(foe.toX) > PIT ? surface(foe.toX) : floor;
     foe.x = foe.fromX + (foe.toX - foe.fromX) * u;
-    foe.y = landing + Math.sin(Math.PI * u) * 210;
+    // from the ground he left to the ground he is making for, with no jolt at either end
+    foe.y = foe.fromY + (landing - foe.fromY) * u + Math.sin(Math.PI * u) * 150;
     if (u >= 1) {
       war.quake = 0.45;
       dent(war, foe.x, landing, 115);
@@ -340,7 +342,7 @@ function think(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "hurt" && foe.t >= 0.35) enter(foe, "stand");
 
   // room to be seen: he gives ground when you walk into him
-  if (["walk", "stand", "block", "taunt", "recover", "hurt", "stunned", "winded"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * (foe.state === "stunned" || foe.state === "winded" ? 90 : 230); // quicker than you walk
+  if (["walk", "stand", "block", "taunt", "recover", "hurt", "stunned", "winded", "windup", "strike"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * (foe.state === "stunned" || foe.state === "winded" ? 90 : 230); // quicker than you walk
 
   foe.x += step * dt;
   if (floor > PIT) foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt));

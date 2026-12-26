@@ -18,8 +18,8 @@ const CLEAVE = [
 const CHOP = [
   [0, -204, -50, -74, -102, -20, -22, -44, 36, 34, 38],
   [0.09, -104, -12, 78, -36, -44, 14, -58, 62, 34, 14], // stepping into it
-  [0.17, -40, -8, 142, 34, -52, 36, -66, 84, 44, 16], // doubled over the blow
-  [0.34, -36, -12, 146, 34, -48, 33, -64, 80, 42, 18],
+  [0.17, -54, -12, 128, 34, -52, 36, -66, 84, 44, 16], // doubled over the blow
+  [0.34, -50, -16, 130, 34, -48, 33, -64, 80, 42, 18],
 ];
 const RAISE = [ // the crushing blow: both hands, up on his toes
   [0, ...GUARD],
@@ -64,10 +64,10 @@ const REAP = [
   [0.5, -184, -56, -44, -24, -60, -12, -34, 44, 26, 30], // gathered over the far shoulder
   [0.62, -130, -30, 36, 16, -44, 14, -56, 62, 34, 20],
   [0.72, -66, -6, 112, 42, -20, 38, -66, 78, 46, 18],
-  [0.88, -18, -10, 148, 32, -28, 42, -62, 76, 44, 22],
-  [1.05, -22, -36, 122, 26, -44, 30, -52, 66, 36, 28],
+  [0.88, -36, -16, 126, 32, -28, 42, -62, 76, 44, 22],
+  [1.05, -30, -42, 112, 26, -44, 30, -52, 66, 36, 28],
 ];
-const WINDED = [-20, -28, 130, -34, -66, 30, -40, 62, 22, 46]; // leaning on it, blowing
+const WINDED = [-34, -34, 114, -34, -66, 30, -40, 62, 22, 46]; // leaning on it, blowing
 const REACHING = [ // the grab: axe swung back out of the way, open hand out
   [0, ...GUARD],
   [1, 40, -30, -80, -44, -96, -8, -18, 52, 36, 40],
@@ -153,7 +153,7 @@ function target(foe) {
   if (state === "strike") return track(CHOP, t);
   if (state === "recover") {
     // drags the axe up out of the earth, and settles
-    const heave = [-22, -40, 120, 26, -50, 22, -52, 68, 34, 30];
+    const heave = [-30, -46, 112, 26, -50, 22, -52, 68, 34, 30];
     const u = t / (foe.power.recover * 0.9);
     return u < 0.5 ? blend(CHOP.at(-1).slice(1), heave, u * 2) : blend(heave, GUARD, u * 2 - 1);
   }
@@ -195,7 +195,9 @@ export function easeChampion(foe, dt) {
   const to = target(foe);
   const rate = ["strike", "reap", "toss", "hurl"].includes(foe.state) ? 34 : foe.walk ? 22 : foe.state === "block" ? 26 : 13;
   const k = 1 - Math.exp(-rate * dt);
-  foe.shown = foe.shown ? foe.shown.map((v, n) => v + (to[n] - v) * k) : to;
+  // short of a blow, no limb and no axe may whip round faster than a strong man could
+  const most = ["strike", "reap", "toss", "hurl", "leap"].includes(foe.state) ? Infinity : 900 * dt;
+  foe.shown = foe.shown ? foe.shown.map((v, n) => v + Math.max(-most, Math.min(most, (to[n] - v) * k))) : to;
 }
 
 export const championMotion = (foe) => ({ pose: foe.shown ?? target(foe), planted: true });
