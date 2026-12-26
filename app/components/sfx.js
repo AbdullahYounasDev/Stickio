@@ -24,8 +24,39 @@ function engine() {
       data[i] = (n / 2147483647) * 2 - 1;
     }
     renderArmy().then((made) => (army = made));
+    load();
   }
   return ctx;
+}
+
+// The cries, recorded once by scripts/voices.py and kept in public/sounds.
+const CRIES = ["fear1", "fear2", "victory", "die1", "die2", "die3", "fallen", "warlord-roar", "warlord-groan", "warlord-die"];
+const samples = new Map();
+let throats = []; // when each cry now sounding will end
+
+function load() {
+  for (const name of CRIES) {
+    fetch(`/sounds/${name}.mp3`)
+      .then((got) => got.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => samples.set(name, buffer))
+      .catch(() => {});
+  }
+}
+
+// Never a din: two voices at the most, unless it must be heard.
+function shout(names, loudness, { at = 0, must = false } = {}) {
+  const buffer = samples.get(names[Math.floor(Math.random() * names.length)]);
+  throats = throats.filter((end) => end > ctx.currentTime);
+  if (!buffer || (!must && throats.length >= 2)) return;
+  const source = ctx.createBufferSource();
+  const gain = ctx.createGain();
+  source.buffer = buffer;
+  source.playbackRate.value = 0.95 + Math.random() * 0.1; // never twice quite the same
+  gain.gain.value = loudness;
+  source.connect(gain).connect(out);
+  source.start(ctx.currentTime + at);
+  throats.push(ctx.currentTime + at + buffer.duration);
 }
 
 // A burst of filtered noise whose pitch slides from `from` to `to`.
@@ -72,13 +103,6 @@ const grunt = (pitch, level, at = 0) => {
   air({ at, length: 0.14, from: 700, to: 500, level: level * 0.9, q: 4 });
 };
 
-// A man's voice: a buzzing throat shaped by the mouth, sliding down in pitch.
-const cry = (from, to, length, level, at = 0) => {
-  tone({ at, length, from, to, level, type: "sawtooth" });
-  tone({ at, length: length * 0.9, from: from * 2.01, to: to * 2.01, level: level * 0.4, type: "square" });
-  air({ at, length, from: 900, to: 450, level: level * 1.6, q: 5, attack: 0.03 });
-};
-
 const SOUNDS = {
   armyCry: () => {
     if (!army) return;
@@ -123,7 +147,7 @@ const SOUNDS = {
   ouch: () => { grunt(130, 0.17); tone({ length: 0.14, from: 190, to: 60, level: 0.35 }); },
   // His own death: a long falling cry, the body hitting the earth, then a slow war horn.
   death: () => {
-    cry(330, 110, 0.85, 0.3);
+    shout(["fallen"], 0.5, { must: true });
     tone({ at: 0.6, length: 0.45, from: 130, to: 35, level: 0.8 });
     air({ at: 0.6, length: 0.35, from: 1400, to: 200, level: 0.55, type: "lowpass" });
     ring(196, 0.22, 1.6, 0.8);
@@ -134,8 +158,7 @@ const SOUNDS = {
   enemySwing: () => { air({ length: 0.22, from: 400, to: 2400, level: 0.35, q: 2.5, attack: 0.07 }); grunt(108, 0.07); },
   // Three different death cries, so they do not all sound like one man.
   enemyDeath: () => {
-    const pitch = [230, 290, 350][Math.floor(Math.random() * 3)];
-    cry(pitch, pitch * 0.4, 0.5, 0.2, 0.03);
+    shout(["die1", "die2", "die3"], 0.34, { at: 0.03 });
     tone({ length: 0.12, from: 240, to: 80, level: 0.4 });
     tone({ at: 0.6, length: 0.25, from: 120, to: 40, level: 0.55 });
     air({ at: 0.6, length: 0.22, from: 1100, to: 250, level: 0.35, type: "lowpass" });
@@ -148,7 +171,11 @@ const SOUNDS = {
   warnDodge: () => { [0, 0.11].forEach((at, n) => tone({ at, length: 0.1, from: n ? 990 : 660, level: 0.15, type: "square" })); },
   rumble: () => { air({ length: 1.3, from: 260, to: 90, level: 0.7, q: 1, attack: 0.05 }); tone({ length: 1.2, from: 70, to: 38, level: 0.4, type: "sawtooth" }); },
   warHorn: () => { [0, 0.55].forEach((at) => [73.4, 110, 146.8].forEach((pitch) => tone({ at, length: at ? 1.3 : 0.45, from: pitch, to: pitch * 0.98, level: 0.14, type: "sawtooth" }))); tone({ length: 0.5, from: 90, to: 35, level: 0.6 }); },
-  roar: () => { cry(150, 85, 0.7, 0.22); cry(101, 60, 0.7, 0.18); },
+  roar: () => shout(["warlord-roar"], 0.55, { must: true }),
+  groan: () => shout(["warlord-groan"], 0.45),
+  warlordDeath: () => { shout(["warlord-die"], 0.6, { must: true }); tone({ at: 0.8, length: 0.45, from: 120, to: 35, level: 0.6 }); },
+  fear: () => shout(["fear1", "fear2"], 0.3),
+  victory: () => shout(["victory"], 0.42, { at: 0.15, must: true }),
   shield: () => { ring(520, 0.13, 0.5); air({ length: 0.07, from: 3000, to: 1200, level: 0.18 }); tone({ length: 0.12, from: 140, to: 80, level: 0.2 }); },
 };
 

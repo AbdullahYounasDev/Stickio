@@ -14,6 +14,8 @@ export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = f
   // nothing touches him as he finishes a boss or looses an ultimate
   if (warrior.action?.name === "execute" || warrior.action?.name === "impale" || ULTIMATES.has(warrior.action?.move)) return;
   if (warrior.knock && warrior.knock.kind !== "slide") return; // already down: let him get up: let him get up
+  // nothing can break in on the finishing of the Warlord
+  if (warrior.action?.name === "execute" || warrior.action?.name === "impale") return;
   const facing = Math.sign(from - x) === dir;
   const away = Math.sign(x - from) || -dir;
   // Thrown only where there is road to land on: not into a wall, a log or a low beam.

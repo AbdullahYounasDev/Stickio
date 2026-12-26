@@ -93,6 +93,9 @@ export function warSounds(before, after) {
     for (const foe of after.foes) {
     const was = before.foes.find((f) => f.id === foe.id);
     const boss = foe.kind === "champion";
+    // one who breaks and runs; and his own cry of triumph as a head comes off
+    if (foe.state === "flee" && was?.state !== "flee") sounds.push("fear");
+    if (was && foe.beheaded && !was.beheaded) sounds.push("victory");
     if (!was) {
       if (boss) sounds.push("warHorn");
       continue;
@@ -105,7 +108,9 @@ export function warSounds(before, after) {
       if (foe.slams > was.slams || (foe.crush && foe.hit && !was.hit)) sounds.push("slam");
       if (foe.parries > was.parries) sounds.push("clang");
       if (foe.state === "stunned" && was.state !== "stunned") sounds.push("break");
-      if (foe.state === "yield" && was.state !== "yield") sounds.push("break");
+      if (foe.state === "yield" && was.state !== "yield") sounds.push("break", "groan");
+      if (foe.state === "taunt" && was.state !== "taunt") sounds.push("roar");
+      if (foe.state === "stunned" && was.state !== "stunned") sounds.push("groan");
       // the clock ticking away
       if (foe.state === "yield" && !foe.doomed && Math.floor(foe.t) !== Math.floor(was.t)) sounds.push("tap");
     }
@@ -114,11 +119,12 @@ export function warSounds(before, after) {
       if (foe.state === "hurl" && was.state !== "hurl") sounds.push("throw");
       if (foe.parries > was.parries) sounds.push("clang");
     }
-    if (boss && foe.state === "dead" && was.state !== "dead") sounds.push("slam");
+    if (boss && foe.state === "dead" && was.state !== "dead") sounds.push("slam", ...(foe.beheaded ? [] : ["warlordDeath"]));
     if (foe.swings > was.swings) sounds.push("enemySwing");
     if (foe.headHits > was.headHits) sounds.push("headshot");
     else if (foe.stuck.length > was.stuck.length) sounds.push("hit");
-    if (foe.health < was.health) sounds.push(foe.health <= 0 ? "enemyDeath" : "strikeHit");
+    // a man who has lost his head has no voice left to cry with
+    if (foe.health < was.health) sounds.push(foe.health <= 0 && !foe.beheaded && !boss ? "enemyDeath" : "strikeHit");
     if ((foe.beheaded && !was.beheaded) || Object.keys(foe.lost).length > Object.keys(was.lost).length) sounds.push("behead");
   }
   if (after.charge && !before.charge) sounds.push("armyCry"); // the phalanx is loosed

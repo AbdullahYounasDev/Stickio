@@ -261,7 +261,7 @@ function think(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "hurt" && foe.t >= 0.35) enter(foe, "stand");
 
   // room to be seen: he gives ground when you walk into him
-  if (["walk", "stand", "block", "taunt", "recover"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * 120;
+  if (["walk", "stand", "block", "taunt", "recover", "hurt", "stunned"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * (foe.state === "stunned" ? 90 : 230); // quicker than you walk
 
   foe.x += step * dt;
   if (floor > PIT) foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt));

@@ -361,6 +361,7 @@ main {
 }
 
 .gauge small {
+  white-space: nowrap;
   font-size: 11px;
   letter-spacing: 1px;
 }
@@ -675,4 +676,15 @@ main {
   justify-content: center;
   align-items: center;
   gap: 10px;
+}
+
+/* small phones: shorter bars, so that the gauges stay on one line, clear of the clock */
+@media (max-width: 700px) {
+  .gauge {
+    gap: 8px;
+  }
+
+  .gauge .bar {
+    width: 42px;
+  }
 }

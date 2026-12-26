@@ -56,7 +56,12 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   boot = keys.has("Kick");
   annoyed = Math.max(0, annoyed - dt);
   // thrown or driven back by a great blow
-  if (knock && (knock = { ...knock, t: knock.t + dt }).t >= KNOCK[knock.kind].time) knock = null;
+  if (knock) {
+    // caught in mid jump he only reels, and goes down once his feet are on the ground
+    const early = KNOCK[knock.kind].time * 0.1;
+    knock = { ...knock, t: !grounded && knock.t <= early ? Math.min(knock.t + dt, early) : knock.t + dt };
+    if (knock.t >= KNOCK[knock.kind].time) knock = null;
+  }
   if (knock) [action, queued, trip] = [null, false, null];
   let leap = 0;
   impact = impact && impact.t < IMPACT_LASTS ? { ...impact, t: impact.t + dt } : null;

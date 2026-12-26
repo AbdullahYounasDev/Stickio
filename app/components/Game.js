@@ -245,7 +245,7 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
         setBefore(readBest());
         // the battle starts again, a little easier than where he fell
         const heat = heatAfterFall(war.heat);
-        war = { ...BATTLE, heat, level: 1 + Math.floor(heat), deaths: war.deaths + 1 };
+        war = { ...BATTLE, heat, level: 1 + Math.floor(heat), deaths: war.deaths + 1, broken: war.broken }; // smashed stays smashed
       }
       const held = warrior.dead ? new Set() : keys; // the beaten give no orders
       const near = war.foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 700);
