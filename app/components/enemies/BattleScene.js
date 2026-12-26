@@ -119,6 +119,12 @@ export default function BattleScene({ war, camera, width, ground, time }) {
         );
       })}
       {war.waves.map((w) => <Wave key={w.id} wave={w} camera={camera} ground={ground} time={time} />)}
+      {/* thrown at you, and coming back */}
+      {war.axe && (
+        <g transform={`translate(${war.axe.x - camera} ${ground - war.axe.y}) rotate(${war.axe.turn}) translate(0 40)`}>
+          <Axe />
+        </g>
+      )}
       {/* his own axe, whirling out through whoever is left */}
       {war.reaper && (
         <g transform={`translate(${war.reaper.x - camera} ${ground - war.reaper.y})`}>

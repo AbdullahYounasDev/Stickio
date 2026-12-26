@@ -280,6 +280,8 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       if (knock) {
         const speed = knockSpeed(knock); // slowing as he goes
         [move, boost, dir] = [speed ? knock.dir : 0, speed, -knock.dir];
+        // seized: drawn in to the fist that holds him
+        if (knock.kind === "held" && Math.abs(knock.at - x) > 4) [move, boost] = [Math.sign(knock.at - x), Math.min(600, Math.abs(knock.at - x) * 14)];
       }
       // He faces where he walks, and may still turn while a plain stroke is only being drawn back.
       const early = ["cut", "thrust", "spin"].includes(stroke) && phase < SWORD[stroke].at;

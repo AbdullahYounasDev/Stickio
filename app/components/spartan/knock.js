@@ -8,6 +8,7 @@ export const KNOCK = {
   fall: { time: 1.25, speed: 440, moves: 0.55 },
   stagger: { time: 0.8, speed: 190, moves: 0.45 },
   slide: { time: 0.45, speed: 250, moves: 1.4 },
+  held: { time: 0.9, speed: 0, moves: 1 }, // in the Warlord's fist
 };
 export const ROOM = 210; // how much clear road a fall needs behind him
 
@@ -39,7 +40,16 @@ const SLIDE = [
   [0.65, 0, 16, -10, 32, -80, -80, -54, -48, 38, 30, 44],
   [1.0, 0, 0, 0, -30, -60, -60, -90, -20, 20, 14, 20],
 ];
-const MOVES = { fall: FALL, stagger: STAGGER, slide: SLIDE };
+// hoisted off his feet (hips "sunk" upwards), legs kicking
+const HELD = [
+  [0.0, 0, 0, -6, -30, -60, -60, -90, -20, 20, 14, 20],
+  [0.2, -6, -26, -14, -120, -40, -140, -60, -40, 50, 12, 46],
+  [0.45, 6, -58, -8, -60, -90, -150, -30, 6, 40, -38, 70],
+  [0.65, -8, -62, -12, -130, -30, -100, -70, -42, 66, 10, 30],
+  [0.85, -14, -56, -16, -90, -60, -130, -40, 0, 36, -30, 60],
+  [1.0, -14, -50, -16, -90, -60, -130, -40, -10, 40, -20, 50],
+];
+const MOVES = { fall: FALL, stagger: STAGGER, slide: SLIDE, held: HELD };
 
 const mix = (a, b, t) => a + (b - a) * t;
 const ramp = (t, a, b) => {
@@ -52,7 +62,7 @@ const ramp = (t, a, b) => {
 export function knockPose(knock, pose) {
   const t = knock.t / KNOCK[knock.kind].time;
   const [roll, sink, lean, sword, swordElbow, shield, shieldElbow, ...legs] = track(MOVES[knock.kind], t);
-  const amount = ramp(t, 0, 0.08) * (1 - ramp(t, 0.86, 1)); // from how he stood, and back to it
+  const amount = ramp(t, 0, 0.08) * (knock.kind === "held" ? 1 : 1 - ramp(t, 0.86, 1)); // from how he stood, and back to it
   const spine = pose.spine + lean * amount;
   const set = (name, to) => mix(pose[name], to, amount);
   const next = { ...pose, spine };

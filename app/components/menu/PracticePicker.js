@@ -7,7 +7,7 @@ import { LAND } from "../sparta";
 const CHOICES = [
   { kind: "swordsman", name: "Swordsman", tip: "Block, then cut", frame: "-95 -222 210 238", pose: { state: "stand", t: 1 } },
   { kind: "spearman", name: "Spearman", tip: "Shield, spear and charge", frame: "-112 -240 250 256", pose: { state: "stand", t: 1 } },
-  { kind: "champion", name: "Warlord", tip: "Charge, whirl and slam", frame: "-130 -325 300 342", pose: { state: "stand", t: 1 } },
+  { kind: "champion", name: "Warlord", tip: "Charge, grab and slam", frame: "-130 -325 300 342", pose: { state: "stand", t: 1 } },
 ];
 
 const figure = (kind, pose) => ({

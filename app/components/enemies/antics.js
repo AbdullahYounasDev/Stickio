@@ -28,6 +28,8 @@ export function kicks(war, warrior, { x, y, dir }, hurt) {
   war.booted = (war.booted ?? 0) + 1;
   if (ENEMIES[reached.kind].tough) {
     reached.push = dir * 150; // a giant only gives a step
+    // but caught as he reaches for you, he is put off his balance
+    if (reached.attack === "grab" && (reached.state === "windup" || reached.state === "grab")) Object.assign(reached, { state: "stunned", t: 0, guard: 0 });
     return;
   }
   reached.dir = -dir;

@@ -49,15 +49,66 @@ const LOWER = [ // before the charge: horns down, one foot scraping the earth
   [0.8, -10, -58, 102, 52, -28, 44, -56, 74, 24, 46],
   [1, -8, -56, 104, 56, -26, 48, -46, 62, 34, 40],
 ];
-const COIL = [ // before the whirl: wound back like a spring
+// Two great cuts. The first comes from far behind and climbs through; the second comes
+// back down the other way, and leaves him bent over the axe.
+const REAP_COIL = [
   [0, ...GUARD],
-  [0.7, 62, -34, -100, -84, -50, -12, -44, 58, 30, 40],
-  [1, 70, -30, -96, -90, -46, -16, -48, 64, 34, 44],
+  [0.7, 62, -34, -100, -84, -50, -12, -30, 50, 26, 34],
+  [1, 72, -28, -96, -92, -46, -16, -32, 58, 30, 40],
 ];
-const SPIN = [-94, -6, 88, 82, -14, 10, -40, 50, 34, 30]; // axe and free arm flung wide
+const REAP = [
+  [0, 72, -28, -96, -92, -46, -16, -32, 58, 30, 40],
+  [0.1, 14, -14, 30, -40, -30, 6, -52, 60, 28, 26],
+  [0.2, -82, -8, 92, 30, -20, 28, -62, 66, 40, 16], // level, the whole body behind it
+  [0.34, -150, -30, 44, 46, -30, 14, -54, 56, 36, 22],
+  [0.5, -184, -56, -44, -24, -60, -12, -34, 44, 26, 30], // gathered over the far shoulder
+  [0.62, -130, -30, 36, 16, -44, 14, -56, 62, 34, 20],
+  [0.72, -66, -6, 112, 42, -20, 38, -66, 78, 46, 18],
+  [0.88, -18, -10, 148, 32, -28, 42, -62, 76, 44, 22],
+  [1.05, -22, -36, 122, 26, -44, 30, -52, 66, 36, 28],
+];
+const WINDED = [-20, -28, 130, -34, -66, 30, -40, 62, 22, 46]; // leaning on it, blowing
+const REACHING = [ // the grab: axe swung back out of the way, open hand out
+  [0, ...GUARD],
+  [1, 40, -30, -80, -44, -96, -8, -18, 52, 36, 40],
+];
+const LUNGE = [42, -24, -76, -96, -6, 34, -66, 62, 44, 14];
+const LIFT = [ // up you come
+  [0, 42, -24, -76, -96, -6, 34, -66, 62, 44, 14],
+  [0.3, 40, -30, -70, -108, -8, -6, -34, 36, 30, 28], // at arm's length, by the chest
+  [0.55, 40, -30, -70, -114, -12, -14, -26, 36, 32, 32],
+  [0.7, 36, -34, -70, -150, -44, -22, -20, 40, 34, 36], // drawn back to throw
+];
+const TOSS = [
+  [0, 36, -34, -70, -150, -44, -22, -20, 40, 34, 36],
+  [0.12, 30, -30, -70, -74, -6, 34, -62, 64, 44, 16],
+  [0.5, 8, -40, 40, -30, -20, 20, -46, 56, 34, 24],
+];
+const AIM = [ // the axe laid right back before he lets it go
+  [0, ...GUARD],
+  [0.7, -196, -50, -76, -96, -20, -20, -24, 40, 34, 36],
+  [1, -212, -54, -80, -102, -16, -26, -22, 46, 38, 40],
+];
+const LOOSED = [ // and afterwards, waiting with his hand out for it
+  [0, -212, -54, -80, -102, -16, -26, -22, 46, 38, 40],
+  [0.12, -74, -4, 90, 24, -40, 34, -62, 66, 42, 16],
+  [0.4, -40, -20, 110, 16, -30, 16, -46, 54, 30, 24],
+  [1.3, -40, -20, 110, 16, -30, 14, -44, 52, 30, 26],
+  [1.55, -88, -30, 40, 10, -40, 0, -36, 46, 26, 28], // reaching to take it
+];
+const INHALE = [ // hunched over, filling his chest
+  [0, ...GUARD],
+  [1, -16, -70, 50, -16, -104, 30, -46, 74, 30, 58],
+];
+const BELLOW = [ // and letting it all out: axe to the sky, arm flung back, head thrown back
+  [0, -16, -70, 50, -16, -104, 30, -46, 74, 30, 58],
+  [0.16, -158, -20, -18, 66, -22, -22, -42, 40, 32, 30],
+  [0.75, -164, -16, -14, 74, -18, -26, -42, 40, 32, 30],
+  [1, ...GUARD],
+];
 
-const TELL = { cleave: 0.55, crush: 0.94, wave: 0.75, leap: 0.5, charge: 0.7, whirl: 0.6 };
-const WINDUPS = { cleave: CLEAVE, crush: RAISE, leap: GATHER, wave: STAMP, charge: LOWER, whirl: COIL };
+const TELL = { cleave: 0.55, crush: 0.94, wave: 0.75, leap: 0.5, charge: 0.7, reap: 0.55, grab: 0.55, hurl: 0.75, roar: 0.45 };
+const WINDUPS = { cleave: CLEAVE, crush: RAISE, leap: GATHER, wave: STAMP, charge: LOWER, reap: REAP_COIL, grab: REACHING, hurl: AIM, roar: INHALE };
 
 // One leg through a stride. p: 0 as the heel strikes in front, on round to the next.
 function leg(p, run) {
@@ -83,7 +134,22 @@ function target(foe) {
   const time = foe.age ?? 0;
   if (state === "windup") return track(WINDUPS[attack] ?? CLEAVE, t / (foe.combo ? 0.26 : TELL[attack] ?? 0.55));
   if (state === "leap" || state === "entrance") return track(SOAR, state === "leap" ? t : 0.45);
-  if (state === "whirl") return SPIN;
+  if (state === "reap") return track(REAP, t);
+  if (state === "grab") return LUNGE;
+  if (state === "hold") return track(LIFT, t);
+  if (state === "toss") return track(TOSS, t);
+  if (state === "hurl") return track(LOOSED, t);
+  if (state === "roar") {
+    const pose = track(BELLOW, t);
+    pose[5] += t > 0.16 && t < 0.75 ? Math.sin(t * 40) * 2.5 : 0; // shaking with it
+    return pose;
+  }
+  if (state === "hop") return track(SOAR, t * 1.3);
+  if (state === "winded") {
+    const pose = [...WINDED];
+    pose[5] += Math.sin(t * 9) * 5; // heaving
+    return pose;
+  }
   if (state === "strike") return track(CHOP, t);
   if (state === "recover") {
     // drags the axe up out of the earth, and settles
@@ -127,7 +193,7 @@ function target(foe) {
 export function easeChampion(foe, dt) {
   foe.age = (foe.age ?? 0) + dt;
   const to = target(foe);
-  const rate = foe.state === "strike" ? 34 : foe.walk ? 22 : foe.state === "block" ? 26 : 13;
+  const rate = ["strike", "reap", "toss", "hurl"].includes(foe.state) ? 34 : foe.walk ? 22 : foe.state === "block" ? 26 : 13;
   const k = 1 - Math.exp(-rate * dt);
   foe.shown = foe.shown ? foe.shown.map((v, n) => v + (to[n] - v) * k) : to;
 }

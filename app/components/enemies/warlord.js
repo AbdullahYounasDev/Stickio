@@ -1,10 +1,15 @@
 // The Warlord's mind. He is not a swordsman with more health: he guards and blocks, waits
-// for his moment, and has four attacks. Rules only; Swordsman.js draws him.
+// for his moment, and has many attacks. Rules only; Swordsman.js draws him.
 //
 // cleave  an ordinary swing
 // crush   every third swing: twice as hard, a shield only half stops it
 // leap    from a distance he jumps on you: get out from under him, or jump
 // wave    he splits the ground and the break runs at you: jump it
+// charge  horns down, he runs through you: jump him
+// reap    two great cuts, one each way, stepping in: shield, or step out; then he is winded
+// grab    he lunges, lifts you and throws you: no shield helps. Move, jump, or kick him first
+// hurl    he throws the axe and it comes back: sit under it, both ways
+// roar    drives you back and calls two of his men
 //
 // While he stands or walks his axe is up and turns blows and javelins aside, until enough of
 // them break his guard. Mid-swing he shrugs off most of a blow. His real openings are as he
@@ -26,15 +31,22 @@ const SWINGS_FROM = 200;
 const TURN = 0.55; // he is slow to come round: get behind him
 const RUN_FROM = 260, RUN_UNTIL = 40, RUN = 2.4; // from far off he runs you down
 export const CHARGE = { speed: 540, lasts: 1.3, past: 230 }; // horns down, until well beyond you
-export const WHIRL = { speed: 190, lasts: 1.5, every: 0.45, reach: 190 }; // then he is dizzy
-const FROM_FAR = ["charge", "leap", "wave"]; // taken in turn
+export const REAP = { cuts: [0.2, 0.72], lasts: 1.05, reach: 235, winded: 1.1 };
+export const GRAB = { speed: 430, lasts: 0.3, reach: 150, holds: 0.7, hold: 88 };
+export const HURL = { lasts: 1.6, reach: 540, height: 166 };
+export const ROAR = { at: 0.25, lasts: 1, reach: 340 };
+const FROM_FAR = ["charge", "leap", "hurl", "wave"]; // taken in turn, so none comes twice running
+const UP_CLOSE = ["reap", "grab", "roar"];
+const WINDUPS = { leap: 0.5, wave: 0.75, charge: 0.7, reap: 0.55, grab: 0.55, hurl: 0.75, roar: 0.45 };
+// begun, these are seen through
+const COMMITTED = ["charge", "reap", "grab", "hold", "toss", "hurl", "roar", "hop"];
 const GUARD_HOLDS = 3; // blocked blows before the guard breaks
 const STUNNED = 1.9;
 export const WAVE = { speed: 430, lasts: 1.5 };
 
 const enter = (foe, state) => Object.assign(foe, { state, t: 0 });
 const boast = (foe, lasts) => Object.assign(foe, { state: "taunt", t: 0, lasts });
-const windupOf = (foe) => (foe.combo ? 0.26 : foe.attack === "leap" ? 0.5 : foe.attack === "wave" ? 0.75 : foe.attack === "charge" ? 0.7 : foe.attack === "whirl" ? 0.6 : foe.power.windup * (foe.crush ? 1.7 : 1));
+const windupOf = (foe) => (foe.combo ? 0.26 : WINDUPS[foe.attack] ?? foe.power.windup * (foe.crush ? 1.7 : 1));
 
 // Badly hurt, he can no longer stop a javelin, so that one can bring him to his knees.
 export const spearable = (foe) => foe.health <= foe.full * (ENEMIES[foe.kind].spearAt ?? 0);
@@ -49,6 +61,9 @@ export function parry(war, warrior, foe, how, from) {
   const ready = ["walk", "stand", "block"].includes(foe.state) && Math.sign(from - foe.x) === foe.dir && !foe.lost.left;
   if (!proud && !ready) return false;
   foe.parries += 1;
+  // hammering at his guard: he notices
+  foe.spam = (foe.age ?? 0) - (foe.parried ?? -9) < 1.3 ? (foe.spam ?? 0) + 1 : 1;
+  foe.parried = foe.age ?? 0;
   if (proud) return true; // no one interrupts his challenge
   // a dive from above, or the last stroke of a run, beats twice as hard on the guard
   foe.guard += how === "dive" || warrior.fury >= 5 ? 2 : 1;
@@ -83,7 +98,7 @@ export function updateWarlord(war, warrior, foe, dt, him, place) {
   think(war, warrior, foe, dt, him, place);
   // His feet keep pace with the ground he really covers, forwards or back.
   const moved = (foe.x - from) * foe.dir;
-  const grounded = ["walk", "stand", "block", "taunt", "charge"].includes(foe.state);
+  const grounded = ["walk", "stand", "block", "taunt", "charge", "grab", "reap"].includes(foe.state);
   foe.walk = grounded && Math.abs(moved) > 20 * dt ? 1 : 0;
   const stride = foe.cycle;
   if (foe.walk) {
@@ -115,13 +130,15 @@ function think(war, warrior, foe, dt, him, place) {
       warrior.spent = [...warrior.spent.slice(-40), stone.id]; // and can trip no one after
     }
   }
-  if (!["dead", "leap", "entrance", "yield", "charge", "whirl"].includes(foe.state)) {
+  if (!["dead", "leap", "entrance", "yield", ...COMMITTED].includes(foe.state)) {
     temper(warrior, foe);
     // once he has begun a blow he is committed to it, whichever way you go
     const behind = dx * foe.dir < 0;
     foe.turning = behind && ["walk", "stand", "taunt", "block", "hurt"].includes(foe.state) ? (foe.turning ?? 0) + dt : 0;
     if (foe.turning >= TURN) [foe.dir, foe.turning] = [Math.sign(dx), 0];
   }
+  // interrupted while his axe was in the air: it is his again
+  if (war.axe && foe.state !== "hurl") [war.axe, foe.thrown] = [null, false];
   let step = foe.push;
   foe.push *= Math.exp(-9 * dt);
 
@@ -155,17 +172,26 @@ function think(war, warrior, foe, dt, him, place) {
     }
   } else if (foe.state === "stunned") {
     if (foe.t >= STUNNED) enter(foe, "stand");
+  } else if (foe.state === "winded") {
+    if (foe.t >= REAP.winded) enter(foe, "stand");
   } else if (foe.state === "block") {
-    if (foe.t >= 0.3) enter(foe, "stand");
+    if (foe.spam >= 2 && far <= SWINGS_FROM && foe.t >= 0.12) {
+      // enough of that: he takes hold of you
+      [foe.spam, foe.attack, foe.crush] = [0, "grab", false];
+      enter(foe, "windup");
+    } else if (foe.t >= 0.3) enter(foe, "stand");
   } else if (foe.state === "walk" || foe.state === "stand") {
     if (dx * foe.dir < 0) foe.state = "stand"; // still coming round to you
+    else if (dodges(warrior, foe, x)) {
+      Object.assign(foe, { fromX: foe.x, toX: foe.x + foe.dir * 90 });
+      enter(foe, "hop");
+    }
     else if (foe.special <= 0 && ((far > 240 && far < 640) || (far <= SWINGS_FROM && foe.rest <= 0 && Math.abs(y - foe.y) < 70))) {
-      // across the field he closes it; face to face he whirls
-      if (far > 240) {
-        foe.attack = FROM_FAR[(foe.far ?? 0) % FROM_FAR.length];
-        foe.far = (foe.far ?? 0) + 1;
-      } else foe.attack = "whirl";
-      foe.special = foe.enraged ? 3.2 : 5;
+      // what suits the distance, each in its turn
+      const [list, count] = far > 240 ? [FROM_FAR, "far"] : [UP_CLOSE, "near"];
+      foe.attack = list[(foe[count] ?? 0) % list.length];
+      foe[count] = (foe[count] ?? 0) + 1;
+      foe.special = foe.enraged ? 3 : 4.5;
       foe.crush = false;
       enter(foe, "windup");
     } else if (foe.rest <= 0 && far <= SWINGS_FROM && Math.abs(y - foe.y) < 70) {
@@ -190,7 +216,11 @@ function think(war, warrior, foe, dt, him, place) {
     } else if (foe.attack === "charge") {
       foe.dir = Math.sign(dx) || foe.dir;
       enter(foe, "charge");
-    } else if (foe.attack === "whirl") enter(foe, "whirl");
+    } else if (foe.attack === "hurl") {
+      foe.thrown = true;
+      war.axe = { from: foe.x, x: foe.x, y: foe.y + HURL.height, dir: foe.dir, t: 0, turn: 0, met: 0 };
+      enter(foe, "hurl");
+    } else if (["reap", "grab", "roar"].includes(foe.attack)) enter(foe, foe.attack);
     else enter(foe, "strike");
   } else if (foe.state === "charge") {
     // nothing on the road stops him: only you can get out of his way
@@ -207,19 +237,65 @@ function think(war, warrior, foe, dt, him, place) {
       foe.push = foe.dir * (foe.hit ? -140 : 320); // pulls up short, or skids past
       enter(foe, "recover");
     }
-  } else if (foe.state === "whirl") {
-    step += (far > 135 ? Math.sign(dx) : 0) * WHIRL.speed;
-    // the axe comes round again and again
-    const turns = Math.floor(foe.t / WHIRL.every);
-    if (turns !== foe.turns && far <= WHIRL.reach && Math.abs(y - foe.y) < 110) {
-      foe.turns = turns;
-      blow(war, warrior, foe, him, { great: true, driven: true });
+  } else if (foe.state === "reap") {
+    // a step into each cut
+    const cut = REAP.cuts.findIndex((at) => foe.t >= at - 0.14 && foe.t < at + 0.02);
+    if (cut >= 0 && far > 140) step += foe.dir * 220;
+    const due = REAP.cuts.filter((at) => foe.t >= at).length;
+    if (due > (foe.cuts ?? 0)) {
+      foe.cuts = due;
+      const ahead = (x - foe.x) * foe.dir;
+      if (ahead > -60 && ahead <= REAP.reach && Math.abs(y - foe.y) < 80) blow(war, warrior, foe, him, { great: due === 2, driven: true });
     }
-    if (foe.t >= WHIRL.lasts) {
-      foe.turns = undefined;
+    if (foe.t >= REAP.lasts) {
+      foe.cuts = 0;
       foe.guard = 0;
-      enter(foe, "stunned"); // the world still spinning: now hit him
+      enter(foe, "winded"); // blowing hard: now is the time
     }
+  } else if (foe.state === "grab") {
+    step += foe.dir * GRAB.speed;
+    const ahead = (x - foe.x) * foe.dir;
+    if (ahead > 0 && ahead < GRAB.reach && Math.abs(y - foe.y) < 55 && seize(warrior, foe)) enter(foe, "hold");
+    else if (foe.t >= GRAB.lasts) {
+      foe.push = foe.dir * 200; // stumbling on past empty air
+      enter(foe, "recover");
+    }
+  } else if (foe.state === "hold") {
+    if (foe.t >= GRAB.holds) {
+      // and away you go
+      warrior.knock = null;
+      blow(war, warrior, foe, him, { heavy: true, great: true, under: true, from: x - foe.dir * 10 });
+      enter(foe, "toss");
+    }
+  } else if (foe.state === "toss") {
+    if (foe.t >= 0.5) enter(foe, "recover");
+  } else if (foe.state === "hurl") {
+    if (!war.axe) {
+      foe.thrown = false;
+      enter(foe, "recover");
+    }
+  } else if (foe.state === "roar") {
+    if (!foe.hit && foe.t >= ROAR.at) {
+      foe.hit = true;
+      war.quake = 0.4;
+      if (far < ROAR.reach && !warrior.knock && !["execute", "impale"].includes(warrior.action?.name)) {
+        const guarded = warrior.block > 0.6 && Math.sign(foe.x - x) === dir;
+        warrior.knock = { kind: guarded ? "slide" : "stagger", t: 0, dir: Math.sign(x - foe.x) || foe.dir };
+      }
+      // his men come running; in practice he stays alone
+      if (!war.practice && !war.foes.some((f) => f !== foe && f.state !== "dead")) war.summon = 2;
+    }
+    if (foe.t >= ROAR.lasts) enter(foe, "stand");
+  } else if (foe.state === "hop") {
+    // over the javelin
+    const u = Math.min(1, foe.t / 0.5);
+    foe.x = foe.fromX + (foe.toX - foe.fromX) * u;
+    foe.y = floor + Math.sin(Math.PI * u) * 190;
+    if (u >= 1) {
+      war.quake = 0.2;
+      enter(foe, "stand");
+    }
+    return;
   } else if (foe.state === "leap") {
     const u = Math.min(1, foe.t / LEAP_TIME);
     const landing = surface(foe.toX) > PIT ? surface(foe.toX) : floor;
@@ -256,15 +332,54 @@ function think(war, warrior, foe, dt, him, place) {
       enter(foe, foe.combo ? "windup" : "recover");
     }
   } else if (foe.state === "recover" && foe.t >= foe.power.recover) {
-    foe.rest = foe.enraged ? 0.2 : 0.4;
+    // cornered, he strings them together: up to three before he draws breath
+    foe.chain = foe.enraged && (foe.chain ?? 0) < 2 ? (foe.chain ?? 0) + 1 : 0;
+    foe.rest = foe.chain ? 0 : foe.enraged ? 0.35 : 0.4;
+    if (foe.chain) foe.special = 0;
     enter(foe, "stand");
   } else if (foe.state === "hurt" && foe.t >= 0.35) enter(foe, "stand");
 
   // room to be seen: he gives ground when you walk into him
-  if (["walk", "stand", "block", "taunt", "recover", "hurt", "stunned"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * (foe.state === "stunned" ? 90 : 230); // quicker than you walk
+  if (["walk", "stand", "block", "taunt", "recover", "hurt", "stunned", "winded"].includes(foe.state) && far < 132 && Math.abs(y - foe.y) < 70) step -= (Math.sign(dx) || foe.dir) * (foe.state === "stunned" || foe.state === "winded" ? 90 : 230); // quicker than you walk
 
   foe.x += step * dt;
   if (floor > PIT) foe.y += (floor - foe.y) * (1 - Math.exp(-14 * dt));
+}
+
+// Cornered and not yet weak enough to be speared, he jumps a javelin now and then.
+function dodges(warrior, foe, x) {
+  if (!foe.enraged || spearable(foe) || (foe.age ?? 0) - (foe.hopped ?? -9) < 4) return false;
+  const coming = warrior.flying.some((j) => {
+    const soon = (foe.x - j.x) / j.vx;
+    return !j.stuck && soon > 0.1 && soon < 0.3 && Math.abs(foe.x - x) > 150;
+  });
+  if (coming) foe.hopped = foe.age;
+  return coming;
+}
+
+// Takes hold of him, if he can be taken hold of.
+function seize(warrior, foe) {
+  const busy = warrior.dead || (warrior.knock && warrior.knock.kind !== "slide") || ["execute", "impale"].includes(warrior.action?.name) || ULTIMATES.has(warrior.action?.move);
+  if (busy) return false;
+  Object.assign(warrior, { action: null, trip: null, knock: { kind: "held", t: 0, dir: foe.dir, at: foe.x + foe.dir * GRAB.hold } });
+  return true;
+}
+
+// His axe in flight: out, spinning, and home again. Sit, and it passes over.
+export function updateAxe(war, warrior, dt, him) {
+  if (!war.axe) return;
+  const axe = { ...war.axe, t: war.axe.t + dt, turn: war.axe.turn + war.axe.dir * 1100 * dt };
+  const u = axe.t / HURL.lasts;
+  const x = axe.from + axe.dir * (60 + HURL.reach * Math.sin(Math.PI * Math.min(1, u)));
+  const passes = u < 0.5 ? 1 : 2; // going, and coming back
+  const owner = war.foes.find((f) => f.kind === "champion");
+  if (owner && axe.met < passes && (axe.x - him.x) * (x - him.x) <= 0 && !warrior.dead) {
+    axe.met = passes;
+    const over = (him.crouch ?? 0) > 0.5 || Math.abs(him.y + HURL.height - axe.y) > 100;
+    if (!over) blow(war, warrior, owner, him, { from: him.x - Math.sign(x - axe.x) * 10, driven: true });
+  }
+  axe.x = x;
+  war.axe = u >= 1 ? null : axe;
 }
 
 // The breaks running along the ground. Jump them, or take them on the shield.

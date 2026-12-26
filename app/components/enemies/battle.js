@@ -5,14 +5,14 @@ import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
 import { HURL, IMPALE } from "../spartan/impale";
 import { blow, dent } from "./blows";
 import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumbling } from "./antics";
-import { parry, spearable, updateWarlord, updateWaves } from "./warlord";
+import { parry, spearable, updateAxe, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
 import { CHARGE_SPEED, LOCKED, spearMoves, updateSpears } from "./spear";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY };
 
 const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
@@ -33,7 +33,7 @@ function wound(war, foe, amount, from, how, head = false) {
   const away = Math.sign(foe.x - from) || 1;
   if (foe.state === "stunned") amount = Math.round(amount * 1.3); // his guard is down
   // Mid-swing the Warlord shrugs most of it off; hit him as he recovers.
-  if (ENEMIES[foe.kind].tough && !ULTIMATES.has(how) && !(how === "javelin" && spearable(foe)) && ["windup", "leap", "strike", "charge", "whirl"].includes(foe.state)) amount = Math.round(amount * 0.35);
+  if (ENEMIES[foe.kind].tough && !ULTIMATES.has(how) && !(how === "javelin" && spearable(foe)) && ["windup", "leap", "strike", "charge", "reap", "grab", "hold", "toss", "roar", "hop"].includes(foe.state)) amount = Math.round(amount * 0.35);
   // In practice no one falls: nearly beaten, they are made whole again.
   const { practice } = war;
   if (practice && foe.health - amount < foe.full * 0.1) Object.assign(foe, { health: foe.full + amount, enraged: false, power: foe.calm });
@@ -49,7 +49,7 @@ function wound(war, foe, amount, from, how, head = false) {
   const dies = foe.health <= 0;
   // A raised sword is not put off by a light stroke: block it, or hit him hard.
   const { size, tough } = ENEMIES[foe.kind];
-  const committed = tough && (foe.state === "charge" || foe.state === "whirl"); // nothing short of death stops those
+  const committed = tough && ["charge", "reap", "grab", "hold", "toss", "hurl", "roar", "hop"].includes(foe.state); // nothing short of death stops those
   const steady = !dies && (committed || foe.state === "stunned" || (tough ? amount < 80 : foe.state === "windup" && amount < HEAVY));
   if (foe.state !== "tumble") foe.push = away * (steady ? 25 : 60 + amount * 3) * (tough ? 0.3 : 1); // a man in the air flies on
   // one already on the ground stays there
@@ -421,6 +421,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   const spot = places(war, x);
   for (const foe of war.foes) moveFoe(war, warrior, foe, dt, { x, y, dir }, spot.get(foe.id));
   updateWaves(war, warrior, dt, { x, y, dir });
+  updateAxe(war, warrior, dt, { x, y, dir, crouch });
   war.quake = Math.max(0, war.quake - dt);
   if (war.trophy && (war.trophy = { ...war.trophy, t: war.trophy.t + dt }).t > 25) war.trophy = null;
   if (war.planted && (war.planted = { ...war.planted, t: war.planted.t + dt }).t > 20) war.planted = null;
@@ -454,6 +455,8 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
 
   const level = levelOf(war.heat);
   war.level = level;
+  // those the Warlord roared for, one from each side of the road
+  for (; war.summon > 0; war.summon--) arrive(war, x, war.summon % 2 ? dir : -dir, viewWidth, level, "swordsman");
 
   // Reinforcements. A badly hurt man gets a little longer to breathe.
   const now = stats(level, ENEMIES.swordsman);

@@ -100,6 +100,7 @@ export function swordsmanPose(foe, time) {
   if (foe.state === "stunned") arms = [-12, -14, 148, 6, -12, 24 + Math.sin(foe.t * 7) * 6, 16];
   if (foe.state === "recover") arms = blend(cut, ready, (foe.t - recover * 0.35) / (recover * 0.55));
   // A challenge: axe thrust to the sky, fist clenched, head thrown back.
+  const bellow = foe.state === "roar" && foe.t > 0.1 && foe.t < 0.8 ? 1 : 0; // head thrown right back
   const proud = foe.state === "taunt" ? Math.min(1, foe.t / 0.25, Math.max(0, (foe.lasts - foe.t) / 0.25)) : 0;
   if (proud) arms = blend(arms, [-172, -14, -6, -40, -112, -10, -3], proud);
   if (spear) arms = [...spear.pose.slice(0, 6), 0];
@@ -147,7 +148,7 @@ export function swordsmanPose(foe, time) {
       ...pose,
       spine,
       neck: pose.neck - 30 * snap,
-      head: pose.head - 8 * jolt - 34 * snap - 24 * proud,
+      head: pose.head - 8 * jolt - 34 * snap - 24 * proud - 30 * bellow,
       rightHip: pose.rightHip - step - 12 * jolt, rightKnee: pose.rightKnee + step * 1.5 + 26 * jolt,
       leftHip: pose.leftHip + 16 * jolt, leftKnee: pose.leftKnee + 14 * jolt,
       rightShoulder: mix(shoulder, -96, jolt) - spine, rightElbow: mix(elbow, -28, jolt),
