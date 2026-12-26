@@ -2,6 +2,7 @@
 // cart, the bridge, Lyra and their arrows, and what guards can see.
 import { GOLD, INK, LEATHER, SKIN } from "../enemies/Looks";
 import { surface } from "../level";
+import Actor from "./Actors";
 import { CART_HITS } from "./mission";
 
 const Flame = ({ x, y, size, time, n }) => {
@@ -15,16 +16,56 @@ const Flame = ({ x, y, size, time, n }) => {
 };
 
 const ART = {
-  hut: ({ time, n }) => (
+  // home: the room he lives in, with its lamp, its bed and a window on the night
+  house: ({ time, story }) => (
+    <g stroke={INK} strokeWidth="3" strokeLinejoin="round">
+      <path d="M-280 0 V-230 H245 V0" fill="#5b432f" />
+      <path d="M-305 -224 L-18 -318 L270 -224 Z" fill="#35231a" />
+      <path d="M-60 -185 H30 V-115 H-60 Z" fill={story.burning ? "#ff8a2a" : "#12214a"} />
+      <path d="M-15 -185 V-115 M-60 -150 H30" fill="none" />
+      {story.burning ? <Flame x={-30} y={-116} size={1.1} time={time} n={4} /> : <circle cx="10" cy="-168" r="8" fill="#eef2ff" stroke="none" />}
+      <path d="M-250 -26 H-130 V-12 H-250 Z M-244 -12 V0 M-136 -12 V0" fill="#8a6428" />
+      <path d="M-250 -38 H-214 V-26 H-250 Z" fill="#e8dcc0" />
+      <path d="M-214 -34 H-132 V-26 H-214 Z" fill="#8d1f22" />
+      <path d="M150 -60 H190 M170 -60 V0 M154 0 H186" stroke={LEATHER} strokeWidth="6" fill="none" />
+      <path d="M156 -62 Q170 -50 184 -62 Z" fill={GOLD} />
+      <circle cx="172" cy="-78" r={46 + Math.sin(time * 6) * 3} fill="#ffb84a" opacity="0.18" stroke="none" />
+      <g stroke="none"><Flame x={172} y={-62} size={0.4} time={time} n={1} /></g>
+      <path d="M245 -150 H212 V0 H245" fill="#1c120b" />
+    </g>
+  ),
+  wall: () => (
+    <g stroke={INK} strokeWidth="3" strokeLinejoin="round" fill="#8d8072">
+      <path d="M-52 0 V-86 L-30 -96 L-8 -78 L14 -100 L34 -88 L52 -92 V0 Z" />
+      <path d="M-52 -30 H52 M-52 -60 H52 M-20 0 V-30 M18 -30 V-60 M-24 -60 V-86" fill="none" strokeWidth="2" />
+    </g>
+  ),
+  haycart: () => (
+    <g stroke={INK} strokeWidth="3" strokeLinejoin="round">
+      <path d="M-56 -44 H56 L46 -20 H-46 Z" fill="#6b4a2a" />
+      <path d="M-58 -44 Q-46 -104 -8 -90 Q18 -112 40 -88 Q62 -76 58 -44 Z" fill="#d9a43c" />
+      <circle cx="-30" cy="-18" r="18" fill="#3d2816" />
+      <circle cx="34" cy="-18" r="18" fill="#3d2816" />
+    </g>
+  ),
+  // the raiders' cart, rolling away with her
+  wagon: () => (
+    <g stroke={INK} strokeWidth="3" strokeLinejoin="round">
+      <path d="M-70 -52 H70 V-28 H-70 Z M-70 -52 V-74 M70 -52 V-74" fill="#6b4a2a" />
+      <circle cx="-42" cy="-22" r="22" fill="#3d2816" />
+      <circle cx="42" cy="-22" r="22" fill="#3d2816" />
+    </g>
+  ),
+  hut: ({ time, n, story }) => (
     <g stroke={INK} strokeWidth="3" strokeLinejoin="round">
       <path d="M-80 0 V-90 H80 V0 Z" fill="#4a3526" />
       <path d="M-96 -86 L0 -160 L96 -86 Z" fill="#2e1d14" />
-      <path d="M-18 0 V-52 H18 V0 Z M36 -66 H62 V-40 H36 Z" fill="#ff9a2a" />
-      <g stroke="none">
+      <path d="M-18 0 V-52 H18 V0 Z M36 -66 H62 V-40 H36 Z" fill={story.burning === false ? "#2a1a10" : "#ff9a2a"} />
+      {story.burning !== false && <g stroke="none">
         <Flame x={-50} y={-116} size={1.2} time={time} n={n} />
         <Flame x={12} y={-150} size={1.6} time={time} n={n + 1} />
         <Flame x={60} y={-108} size={1} time={time} n={n + 2} />
-      </g>
+      </g>}
     </g>
   ),
   road: () => (
@@ -132,6 +173,11 @@ export default function StoryScene({ story, foes, camera, ground, time }) {
           </g>
         );
       })}
+      {story.actors?.filter((a) => !a.carried && !a.gone && !a.inCart).map((a) => (
+        <g key={a.who} transform={`translate(${a.x - camera} ${ground - surface(a.x)})`}>
+          <Actor a={a} time={time} />
+        </g>
+      ))}
       {/* where a watcher is looking */}
       {foes.filter((f) => f.idle === "watch" && f.state !== "dead").map((f) => (
         <path key={f.id} transform={`translate(${f.x - camera} ${ground - f.y}) scale(${f.dir} 1)`} d="M14 -105 L270 -150 L270 0 Z" fill={f.seenFor ? "#ff5a3a" : "#ffe9a0"} opacity={f.seenFor ? 0.3 : 0.16} />
@@ -147,9 +193,15 @@ export default function StoryScene({ story, foes, camera, ground, time }) {
 }
 
 // Over their heads: asleep, or growing suspicious.
-export function StoryMarks({ foes, camera, ground, time }) {
+export function StoryMarks({ story, foes, camera, ground, time }) {
   return (
     <g fontFamily="Georgia, serif" fontWeight="bold" textAnchor="middle" paintOrder="stroke" stroke="#1c0704" strokeWidth="5">
+      {/* carried off, or in the cart: in front of whoever holds her */}
+      {story.actors?.filter((a) => (a.carried || a.inCart) && !a.gone).map((a) => (
+        <g key={a.who} transform={`translate(${a.x - camera} ${ground - surface(a.x) - (a.inCart ? 52 : 0)})`}>
+          <Actor a={a} time={time} />
+        </g>
+      ))}
       {foes.filter((f) => f.idle && f.state !== "dead").map((f) => (
         <g key={f.id} transform={`translate(${f.x - camera} ${ground - f.y})`}>
           {f.idle === "sleep" ? (

@@ -5,6 +5,7 @@ import { createBackdrop, GROUND } from "./backdrop/paint";
 import { createGovernor } from "./performance/governor";
 import { createMeter } from "./performance/meter";
 import { Pad, useMusic } from "./Controls";
+import { setMusicVolume } from "./music";
 import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
 import { keepBest, readBest } from "./menu/records";
@@ -14,6 +15,8 @@ import { MISSIONS } from "./story/chapter1";
 import { startMission, starsFor, updateMission } from "./story/mission";
 import { keepStars } from "./story/progress";
 import Result from "./story/Result";
+import LINES from "./story/lines.json";
+import Talk from "./story/Talk";
 import { sfx } from "./sfx";
 import { spartanSounds, warSounds } from "./spartan/sounds";
 import { MARCH, RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
@@ -137,6 +140,7 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
     beneath.current = next && next !== "pause" ? screenRef.current : null;
     if (next && !screenRef.current) {
       keys.clear();
+      sfx.hush();
     }
     screenRef.current = next;
     setScreen(next);
@@ -162,6 +166,8 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
     const measure = createMeter();
     const backdrop = createBackdrop();
     let painted = false, skip = false, told = 0;
+    let voiced = null; // the story line whose voice has been started
+    if (state.war.story?.queue) sfx.ready(Object.keys(LINES));
 
     // The land first, then everyone on it, on one canvas.
     const paintScene = () => {
@@ -209,6 +215,11 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
         return;
       }
       if (pause || e.key === "Escape") return show("pause");
+      if (state.war.story?.talk && (e.code === "Space" || e.code === "Enter")) {
+        e.preventDefault();
+        if (!e.repeat) keys.add("Next");
+        return;
+      }
       const code = nameOf(e);
       if (!code) return;
       e.preventDefault();
@@ -233,6 +244,7 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
 
       let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite } = state;
       if (screenRef.current || uprightRef.current || state.war.story?.over) {
+        voiced = null; // a line cut off by a pause is said again
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -260,13 +272,19 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
         const heat = heatAfterFall(war.heat);
         war = { ...BATTLE, heat, level: 1 + Math.floor(heat), deaths: war.deaths + 1, broken: war.broken }; // smashed stays smashed
       }
-      const held = warrior.dead ? new Set() : keys; // the beaten give no orders
+      // the beaten give no orders, and a story may be doing the leading (story.allow)
+      const allow = war.story?.allow;
+      const held = warrior.dead ? new Set() : allow ? new Set([...keys].filter((k) => allow.includes(k))) : keys;
       const near = war.foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 700);
 
       warrior = updateWarrior({ ...warrior, foesNear: near.length }, held, dt, { x, y: drawY, facing, crouch, grounded });
       run = warrior.run;
       const trip = warrior.trip;
       let move = steering(held);
+      if (allow && !allow.length) {
+        move = war.story.move;
+        if (war.story.face) dir = war.story.face;
+      }
       // Some sword moves carry his body with them.
       const stroke = warrior.action?.name === "sword" ? warrior.action.move : null;
       const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
@@ -319,12 +337,12 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
 
       // The camera stands back for a crowd, and moves in when the Warlord is upon him (camera/zoom.js).
       const giant = near.some((f) => f.kind === "champion" && Math.abs(f.x - x) < 430);
-      const wanted = zoomFor({ troops: near.length, giant });
-      zoom = zoom === null ? wanted : ease(zoom, wanted, 2, dt);
+      const wanted = war.story?.zoom ?? zoomFor({ troops: near.length, giant });
+      zoom = zoom === null ? wanted : ease(zoom, wanted, war.story?.zoom ? 3 : 2, dt);
       const viewWidth = sceneWidth / zoom;
 
       // Across: walls, ledges and wood stop him unless he is high enough.
-      const speed = mix(mix(GAIT.walk.speed, GAIT.crouch.speed, crouch) * MARCH, RUN_SPEED, run) * (1 - 0.35 * warrior.block * (1 - crouch)); // slower walking behind a raised shield
+      const speed = mix(mix(GAIT.walk.speed, GAIT.crouch.speed, crouch) * MARCH, RUN_SPEED, run) * (1 - 0.35 * warrior.block * (1 - crouch)) * (war.story?.slow ?? 1); // slower walking behind a raised shield
       const climb = grounded ? slopeAt(x) * move : 0; // slower uphill, quicker downhill
       const pace = speed * (1 - Math.max(-0.2, Math.min(0.35, climb * 0.4)));
       // speed up and slow down gently, but answer at once when he is told to turn back
@@ -422,7 +440,18 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
       if (practice) Object.assign(warrior, { health: HEALTH, shield: SHIELD });
       const { story } = war;
       if (story) {
-        updateMission(war, warrior, dt, { x, y: drawY, crouch, speed: Math.abs(vx) });
+        updateMission(war, warrior, dt, { x, y: drawY, crouch, speed: Math.abs(vx) }, keys);
+        // the story may carry him somewhere else, behind a dark screen
+        if (story.warp != null) {
+          [x, y, drawY, vx, vy, camera, grounded] = [story.warp, 0, 0, 0, 0, null, true];
+          feet = { right: 0, left: 0 };
+          story.warp = null;
+        }
+        if (story.talk?.id !== voiced) {
+          voiced = story.talk?.id;
+          if (voiced) sfx.say(voiced);
+          else sfx.hush();
+        }
         // won: nothing can take it from them, and the last blow is seen out
         if (story.status === "won") {
           Object.assign(warrior, { dead: false, health: Math.max(1, warrior.health) });
@@ -438,8 +467,9 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
       }
 
       // The camera follows, showing a little more of what lies ahead.
-      const target = x - viewWidth * (0.5 - 0.08 * facing);
-      camera = camera === null ? x - viewWidth / 2 : ease(camera, target, 4, dt);
+      // (a story scene holds the camera on what matters)
+      const target = war.story?.focus != null ? war.story.focus - viewWidth / 2 : x - viewWidth * (0.5 - 0.08 * facing);
+      camera = camera === null ? (war.story?.focus != null ? target : x - viewWidth / 2) : ease(camera, target, 4, dt);
 
       const before = state;
       state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite };
@@ -481,6 +511,7 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
 
     return () => {
       cancelAnimationFrame(frame);
+      sfx.hush();
       portrait.removeEventListener("change", turned);
       window.removeEventListener("resize", resize);
       window.removeEventListener("keydown", down);
@@ -492,6 +523,9 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
 
   // in settings it plays on, so that its level can be heard
   useMusic(settings.music && (!screen || screen === "settings") && !upright);
+  // the music stands back while someone is speaking
+  const talking = Boolean(man.war.story?.talk);
+  useEffect(() => setMusicVolume(settings.musicLevel * (talking ? 0.4 : 1)), [talking, settings.musicLevel]);
   const { dead } = man.warrior;
   deadRef.current = dead;
   const { kills, level } = man.war;
@@ -503,8 +537,9 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
   return (
     <>
     <div className="hud left">{mission ? mission.name : practice ? `Practice · ${ENEMIES[practice].name}` : "Sparta · The Hoplite"}</div>
-    {mission && <div className={`shade ${mission.sky}`} aria-hidden="true" />}
-    {man.war.story && !earned && <div className="objective" role="status">{man.war.story.objective}</div>}
+    {mission && <div className={`shade ${man.war.story?.sky ?? mission.sky}`} aria-hidden="true" />}
+    {man.war.story?.queue && !earned && <Talk story={man.war.story} keys={keys} />}
+    {man.war.story?.objective && !earned && <div className="objective" role="status">{man.war.story.objective}</div>}
     {earned && <Result mission={mission} earned={earned} last={!next} onNext={() => onNext(next)} onAgain={onRestart} onMap={onMenu} />}
     <div className="hud right">
       <span>{Math.floor(man.clock)} s</span>
@@ -522,7 +557,7 @@ export default function Game({ practice, mission, settings, onRestart, onMenu, o
         <button onClick={onMenu}>Map</button>
       </Overlay>
     )}
-    {settings.actions && <Pad keys={keys} warrior={man.warrior} />}
+    {settings.actions && <Pad keys={keys} warrior={man.warrior} only={man.war.story?.allow} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}
     <canvas ref={sceneRef} className="scene" aria-hidden="true" />

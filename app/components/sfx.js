@@ -179,7 +179,43 @@ const SOUNDS = {
   shield: () => { ring(520, 0.13, 0.5); air({ length: 0.07, from: 3000, to: 1200, level: 0.18 }); tone({ length: 0.12, from: 140, to: 80, level: 0.2 }); },
 };
 
+// The story's spoken lines (public/voice), one at a time.
+const spoken = new Map();
+let saying = null; // the line wanted now, and the sound of it once it has started
+
+function voiceOf(id) {
+  if (!spoken.has(id)) {
+    spoken.set(id, fetch(`/voice/${id}.mp3`)
+      .then((got) => got.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .catch(() => (spoken.delete(id), null)));
+  }
+  return spoken.get(id);
+}
+
 export const sfx = {
+  // fetched ahead, so that no one is kept waiting for a line
+  ready(ids) {
+    if (engine()) ids.forEach(voiceOf);
+  },
+  hush() {
+    saying?.source?.stop();
+    saying = null;
+  },
+  async say(id) {
+    this.hush();
+    if (!this.on || !engine()) return;
+    const mine = (saying = { id });
+    const buffer = await voiceOf(id);
+    if (!buffer || saying !== mine) return; // moved on while it was being fetched
+    mine.source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    gain.gain.value = 1.5;
+    mine.source.buffer = buffer;
+    mine.source.connect(gain).connect(out);
+    mine.source.start();
+  },
+
   on: true,
   setVolume(slider) {
     volume = slider;

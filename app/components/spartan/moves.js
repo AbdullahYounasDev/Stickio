@@ -71,6 +71,8 @@ export function spartanPose(base, man) {
   shield = [mix(shield[0], -64, block), mix(shield[1], -46, block)];
   sword = [mix(sword[0], 42, block), mix(sword[1], -106, block), mix(sword[2], 98, block)];
 
+  // Empty-handed in his own clothes, both arms swing as anyone's do.
+  if (man.warrior.plain) sword = [mix(8 - 26 * swing, -4 + 46 * swing, run) * walk + 6 * (1 - walk) + breath, mix(-16, -60, run * walk), 30];
   // Without the shield that arm swings free.
   if (!has("shield")) shield = [mix(12, 40 * -swing - 4, walk), mix(-18, -46, run)];
 
@@ -202,7 +204,13 @@ export function spartanPose(base, man) {
     // Rocked back by a blow.
     spine -= 20 * Math.sin((Math.PI * hurt) / 0.35);
   }
-  if (dead) {
+  // hurt: bent over, one arm held across his side
+  if (man.warrior.limp && !dead) {
+    spine += 17 + 4 * Math.sin(cycle * Math.PI * 4) * walk;
+    shield = [-6, -96];
+    tilt += 8;
+  }
+  if (dead || man.warrior.beaten) {
     // Down on hands and knees, beaten.
     spine = 180 + 80;
     sword = [-34, -46, 96];
@@ -221,7 +229,7 @@ export function spartanPose(base, man) {
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.
-  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+  return { pose, gear: { plain: man.warrior.plain, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
     front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

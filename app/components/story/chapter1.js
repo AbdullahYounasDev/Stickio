@@ -6,11 +6,12 @@ export const CHAPTER = { number: 1, title: "Ashes" };
 
 export const MISSIONS = [
   {
-    id: "burning", name: "The Burning Night", seed: 7, x: 200, sky: "fire",
-    story: ["The Warlord's raiders came after dark. Your village is burning and the Sun Shield is gone.", "You have only what you could snatch up. Get to the old road: jump the ledges, and crouch under the low beams."],
-    goal: "Reach the old road, past the burning houses",
-    outro: "Behind you the roofs fall in. You swear to come back with every one of your people.",
-    stars: ["Escape the village", "Escape with most of your health", "Leave no raider standing"],
+    // flat: a plain village street, with nothing on it to trip over
+    id: "burning", name: "The Burning Night", seed: 56, x: 400, flat: true, sky: "night",
+    story: ["An ordinary evening at home. Your little sister Myra has a question for you, the same one as every night.", "You are too tired to answer."],
+    goal: "Tap or press Space to move the talking on",
+    outro: "You walk until the smoke is behind you, with nothing in your hands. Somewhere ahead is a cart, and your sister.",
+    stars: ["Reach the old road", "Never be seen while escaping", "Kick back three times in the fight"],
   },
   {
     id: "sword", name: "The Broken Sword", ...FLAT, sky: "dawn",

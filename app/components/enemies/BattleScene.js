@@ -135,7 +135,7 @@ export default function BattleScene({ war, camera, width, ground, time }) {
           <g transform={`rotate(${war.reaper.turn}) translate(0 40)`}><Axe /></g>
         </g>
       )}
-      {war.story && <StoryMarks foes={war.foes} camera={camera} ground={ground} time={time} />}
+      {war.story && <StoryMarks story={war.story} foes={war.foes} camera={camera} ground={ground} time={time} />}
       <Spears spears={war.spears.filter((s) => !s.in && seen(s))} camera={camera} ground={ground} />
       <Loose debris={war.debris.filter(seen)} blood={war.blood.filter(seen)} camera={camera} ground={ground} />
     </g>

@@ -1,8 +1,10 @@
 // The rules of a mission: who is waiting where, what has to be done, and when it is won.
 // No drawing here (see StoryScene.js). war.story holds how far the mission has got.
-import { arrive, arrowHit, BATTLE } from "../enemies/battle";
+import { arrowHit, BATTLE } from "../enemies/battle";
 import { ENEMIES, HEALTH } from "../enemies/types";
 import { surface } from "../level";
+import * as opening from "./mission1";
+import { place } from "./place";
 import { WARRIOR } from "../spartan/controller";
 import { drop } from "../spartan/drops";
 
@@ -12,23 +14,11 @@ const TURNS = 3.6; // a watcher looks the other way this often
 const EARS = { walk: 135, run: 320 }; // how near a sleeper hears you
 export const CART_HITS = 3;
 
-// Puts one of them on the road at x.
-function place(war, kind, x, dir, extra) {
-  arrive(war, x, 1, 1200, 1, kind);
-  const foe = war.foes.at(-1);
-  Object.assign(foe, { x, y: surface(x), dir, state: "stand", t: 0, walk: 0, ...extra });
-  return foe;
-}
-
 // Things kept from him until the story hands them over.
 const taken = (kind) => ({ id: `taken-${kind}`, kind, kept: true, x: -9999, y: 0, vx: 0, vy: 0, angle: 0, spin: 0, age: 0, bounces: 0 });
 
 const SETUP = {
-  burning: (war, start) => {
-    war.story.goal = start + 3400;
-    war.story.props = [260, 700, 1180, 1620, 2140, 2620, 3060].map((d, n) => ({ type: "hut", x: start + d, n })).concat({ type: "road", x: start + 3400 });
-    war.story.waves = [{ at: 320, ahead: 1 }, { at: 1000, ahead: 1 }, { at: 1650, ahead: 1, behind: 1 }, { at: 2500, ahead: 1, behind: 1 }];
-  },
+  burning: opening.setup,
   sword: (war, start, warrior) => {
     warrior.dropped = [taken("sword"), taken("case")];
     war.story.props = [{ type: "wreck", x: start + 620 }, { type: "fire", x: start + 780 }];
@@ -111,16 +101,8 @@ function watch(war, story, him, dt) {
 }
 
 const RULES = {
-  burning: (war, warrior, story, him) => {
-    const gone = him.x - story.start;
-    story.waves = story.waves.filter((wave) => {
-      if (gone < wave.at) return true;
-      if (wave.ahead) place(war, "swordsman", him.x + 520, -1, { state: "walk", walk: 1 });
-      if (wave.behind) place(war, "swordsman", him.x - 520, 1, { state: "walk", walk: 1 });
-      return false;
-    });
-    story.objective = `Reach the old road: ${Math.max(0, Math.round((story.goal - him.x) / 40))} paces`;
-    if (him.x >= story.goal) win(story);
+  burning: (war, warrior, story, him, dt, keys) => {
+    if (opening.update(war, warrior, dt, him, keys)) win(story);
   },
   sword: (war, warrior, story, him) => {
     const armed = !warrior.dropped.some((d) => d.kind === "sword");
@@ -192,12 +174,12 @@ const RULES = {
 };
 
 // Moves the mission on by one frame. him: { x, y, crouch, speed }.
-export function updateMission(war, warrior, dt, him) {
+export function updateMission(war, warrior, dt, him, keys = new Set()) {
   const story = war.story;
   story.t += dt;
   story.lowest = Math.min(story.lowest, warrior.health);
   if (story.status !== "play" || warrior.dead) return;
-  RULES[story.id](war, warrior, story, him, dt);
+  RULES[story.id](war, warrior, story, him, dt, keys);
 }
 
 // Which of the three stars were earned.
@@ -206,7 +188,7 @@ export function starsFor(war, warrior) {
   const healthy = (share) => warrior.health >= HEALTH * share;
   const whole = !warrior.dropped.some((d) => d.kind === "shield") && warrior.shield > 0;
   return {
-    burning: [true, healthy(0.6), kills >= 6],
+    burning: [true, !story.caught, Boolean(story.fought)],
     sword: [true, healthy(0.6), story.wonAt <= 75],
     camp: [true, !story.alarm, war.foes.every((f) => f.state === "dead")],
     cart: [true, healthy(0.5), whole],

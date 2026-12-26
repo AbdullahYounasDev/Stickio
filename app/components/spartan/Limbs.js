@@ -27,13 +27,13 @@ const Fist = ({ ink }) =>
 // The angle that turns an arm's frame back upright, so equipment can be aimed in the world.
 const uprightAt = (pose, side) => -(pose.spine + pose[`${side}Shoulder`] + pose[`${side}Elbow`]);
 
-function LegShape({ side, pose, ink }) {
+function LegShape({ side, pose, ink, plain }) {
   return (
     <g transform={`rotate(${pose[`${side}Hip`]})`}>
       <Bone ink={ink} length={56} width={18} />
       <g transform={`translate(0 56) rotate(${pose[`${side}Knee`]})`}>
         <Bone ink={ink} length={54} width={14} />
-        {!ink && <Greave />}
+        {!ink && !plain && <Greave />}
         <g transform={`translate(0 54) rotate(${pose[`${side}Ankle`]})`}>
           <Bone ink={ink} length={17} width={12} />
           {!ink && <g transform="rotate(90)"><Sandal /></g>}
@@ -43,26 +43,26 @@ function LegShape({ side, pose, ink }) {
   );
 }
 
-export function Leg({ side, pose, color }) {
+export function Leg({ side, pose, color, plain }) {
   return (
     <g id={`${side}Hip`} color={color}>
       <LegShape side={side} pose={pose} ink />
-      <LegShape side={side} pose={pose} />
+      <LegShape side={side} pose={pose} plain={plain} />
     </g>
   );
 }
 
-function ArmShape({ side, pose, ink, behindForearm, onForearm, held, overHand }) {
+function ArmShape({ side, pose, ink, behindForearm, onForearm, held, overHand, plain }) {
   return (
     <g transform={`rotate(${pose[`${side}Shoulder`]})`}>
       <Bone ink={ink} length={42} width={15} />
-      {!ink && <Pauldron />}
+      {!ink && !plain && <Pauldron />}
       <g transform={`translate(0 42) rotate(${pose[`${side}Elbow`]})`}>
         {!ink && behindForearm}
         {/* redraw the outline where the shield has covered it */}
         {!ink && behindForearm && <Bone ink from={10} length={42} width={12.5} />}
         <Bone ink={ink} length={42} width={12.5} />
-        {!ink && <Bracer />}
+        {!ink && !plain && <Bracer />}
         {!ink && onForearm}
         <g transform="translate(0 44)">
           {!ink && held && <g transform={`rotate(${uprightAt(pose, side)})`}>{held}</g>}
@@ -84,7 +84,7 @@ function Arm({ color, ...props }) {
 }
 
 // angle: where the weapon points in the world, in degrees from straight up, towards the front.
-export function SwordArm({ pose, color, weapon, angle, ready, time = 0 }) {
+export function SwordArm({ pose, color, weapon, angle, ready, time = 0, plain }) {
   const held =
     weapon === "sword" ? (
       <g transform={`rotate(${angle})`}>
@@ -97,12 +97,12 @@ export function SwordArm({ pose, color, weapon, angle, ready, time = 0 }) {
     : weapon === "axe" ? <g transform={`rotate(${angle}) scale(1.15)`}><Axe /></g>
     : weapon === "javelin" ? <g transform={`rotate(${angle - 90})`}><Javelin /></g>
     : null;
-  return <Arm side="right" pose={pose} color={color} held={held} />;
+  return <Arm plain={plain} side="right" pose={pose} color={color} held={held} />;
 }
 
 // outside: the shield is on the near side of his arm. raised: 0..1 as it comes up to block.
-export function ShieldArm({ pose, color, outside, raised = 0, armed = true, wear = 0 }) {
-  if (!armed) return <Arm side="left" pose={pose} color={color} />;
+export function ShieldArm({ pose, color, outside, raised = 0, armed = true, wear = 0, plain }) {
+  if (!armed) return <Arm plain={plain} side="left" pose={pose} color={color} />;
   const upright = uprightAt(pose, "left");
   // along: how far down the forearm the middle of the shield sits.
   const place = (part, along) => (

@@ -50,6 +50,7 @@ export default function App() {
     setMission(task);
     // a new world every journey; a mission is always fought on its own road
     world.seed = task?.seed ?? 1 + Math.floor(Math.random() * 9973);
+    world.flat = Boolean(task?.flat);
     music()?.play(); // this tap is what lets the browser play sound
     sfx.unlock();
     setJourney((n) => n + 1);

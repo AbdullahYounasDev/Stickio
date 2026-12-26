@@ -5,7 +5,7 @@
 // made of blocks to stand on or a low barrier to crouch under.
 // Every stretch of the road also has two mountains to climb.
 import { ZONE } from "./sparta";
-import { deal, mod, noise, shuffled } from "./random";
+import { deal, mod, noise, shuffled, world } from "./random";
 
 export { noise };
 
@@ -20,6 +20,7 @@ const nearMountain = (i) => MOUNTAINS.some((m) => place(i) >= m - 1 && place(i) 
 
 // Ground level of a section. Kept flat around mountains.
 function level(i) {
+  if (world.flat) return 0;
   if (i === 0 || i === -1 || nearMountain(i)) return 0;
   return Math.floor(noise(i + 11) * 3) * 32;
 }
@@ -42,7 +43,7 @@ const ROUND = ["medium", "double", "small", "medium", "big", "steps", "double", 
 const EASY = ["small", "barrier", "medium"]; // the first few, in a random order
 
 export function feature(i) {
-  if (i === 0 || onMountain(i)) return null;
+  if (world.flat || i === 0 || onMountain(i)) return null;
   let type = i >= 1 && i <= EASY.length ? shuffled(EASY, 900)[i - 1] : deal(ROUND, i, 100);
   if (!type) return null;
   // A tunnel reaches close to the section's end, so it never sits beside a ledge.
@@ -61,6 +62,7 @@ export function mountain(zone, n) {
 }
 
 export function mountainHeight(x) {
+  if (world.flat) return 0;
   const zone = Math.floor(x / (ZONE * SECTION));
   for (const n of [0, 1]) {
     const m = mountain(zone, n);

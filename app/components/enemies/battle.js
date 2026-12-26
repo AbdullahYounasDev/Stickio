@@ -327,13 +327,13 @@ function places(war, x) {
 }
 
 function moveFoe(war, warrior, foe, dt, him, place) {
-  if (ENEMIES[foe.kind].tough) return updateWarlord(war, warrior, foe, dt, him, place);
   // not yet awake to you (a guard in a mission): they stay where they are
   if (foe.idle && foe.state !== "dead" && foe.state !== "tumble") {
     foe.t += dt;
     foe.walk = 0;
     return;
   }
+  if (ENEMIES[foe.kind].tough) return updateWarlord(war, warrior, foe, dt, him, place);
   const { x, y } = him;
   const kind = ENEMIES[foe.kind];
   const dx = x - foe.x;

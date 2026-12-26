@@ -27,6 +27,14 @@ function Bar({ name, value, kind }) {
 }
 
 export function PowerGauge({ warrior, kills, level }) {
+  // in his own clothes there is nothing to count but how he is
+  if (warrior.plain) {
+    return (
+      <div className="gauge">
+        <Bar name="Health" kind="health" value={warrior.health} />
+      </div>
+    );
+  }
   const broken = warrior.dropped.some((d) => d.broken);
   return (
     <div className="gauge">

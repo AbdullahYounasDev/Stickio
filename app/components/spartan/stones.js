@@ -1,6 +1,7 @@
 // Small stones on the path. Walk into one and he may stumble or fall; jump it, or
 // creep past sitting. Placed from position numbers, like the rest of the world.
 import { noise, surface, terrain } from "../level";
+import { world } from "../random";
 
 // The path is cut into long stretches. Each may hold one stone, anywhere along it, so
 // the distance between stones is never the same. They are rarer than the obstacles.
@@ -26,6 +27,7 @@ function spot(i) {
 }
 
 export function stoneAt(i) {
+  if (world.flat) return null;
   const stone = spot(i);
   const before = stone && spot(i - 1);
   return before && stone.x - before.x < APART ? null : stone;
