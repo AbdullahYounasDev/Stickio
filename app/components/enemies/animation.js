@@ -43,6 +43,8 @@ function tumblePose(foe, time) {
 // Returns the pose, the pelvis height and the angle of the sword or spear.
 export function swordsmanPose(foe, time) {
   if (foe.state === "tumble") return tumblePose(foe, time);
+  // asleep by the fire: lying as they would fall, and breathing
+  if (foe.idle === "sleep" && foe.state !== "dead") return swordsmanPose({ ...foe, idle: null, state: "dead", executed: false, fall: "back", t: 1.05 }, time);
   // Beheaded by the finisher, he stays kneeling a moment before he topples.
   const kneeling = foe.state === "yield" || (foe.executed && foe.t < 0.8);
   if (foe.state === "dead" && !kneeling) {

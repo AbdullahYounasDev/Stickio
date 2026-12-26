@@ -846,3 +846,166 @@ main {
   padding: 5px 14px;
   font-size: 13px;
 }
+
+/* The story: its map, its tales and what shows over a mission */
+.select .story-start {
+  color: #160d05;
+  background: #e8b84a;
+  border-color: #e8b84a;
+}
+
+.story h1 {
+  margin: 0;
+}
+
+.story p {
+  margin: 0;
+}
+
+.road {
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 1.6vw, 18px);
+  width: min(900px, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.road li {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+/* the road from one to the next */
+.road li + li::before {
+  content: "";
+  position: absolute;
+  top: 34px;
+  right: 100%;
+  width: clamp(6px, 1.6vw, 18px);
+  border-top: 3px dashed #e8b84a;
+}
+
+.road button {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 4px;
+  font: inherit;
+  font-size: 12px;
+  color: #fff;
+  background: #10162b;
+  border: 2px solid rgba(232, 184, 74, 0.55);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.road button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.road b {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  background: #241a3a;
+  border-radius: 50%;
+}
+
+.stars i {
+  font-style: normal;
+  color: rgba(255, 255, 255, 0.22);
+}
+
+.stars i.won {
+  color: #ffd35a;
+}
+
+.story .later {
+  font-size: 11px;
+  opacity: 0.5;
+}
+
+.panel.tale {
+  width: min(460px, 100%);
+}
+
+.panel .goal {
+  color: #ffd35a;
+  opacity: 1;
+}
+
+.panel .stars {
+  font-size: 30px;
+}
+
+.earned {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  text-align: left;
+  opacity: 0.6;
+}
+
+.earned li {
+  padding: 1px 0;
+}
+
+.earned li.won {
+  color: #ffd35a;
+}
+
+.objective {
+  position: fixed;
+  z-index: 3;
+  left: 50%;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  max-width: min(70vw, 440px);
+  padding: 5px 14px;
+  color: #fff;
+  font: 13px Georgia, serif;
+  text-align: center;
+  background: rgba(10, 14, 28, 0.82);
+  border: 1px solid rgba(232, 184, 74, 0.55);
+  border-radius: 16px;
+  pointer-events: none;
+}
+
+/* the hour of the mission, as a wash of colour over the scene */
+.shade {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.shade.fire {
+  background: linear-gradient(rgba(20, 4, 20, 0.5), rgba(120, 30, 0, 0.18) 70%, rgba(255, 110, 20, 0.16));
+}
+
+.shade.night {
+  background: rgba(8, 14, 48, 0.46);
+}
+
+.shade.dawn {
+  background: linear-gradient(rgba(120, 60, 140, 0.2), rgba(255, 140, 90, 0.08));
+}
+
+.shade.dusk {
+  background: linear-gradient(rgba(60, 20, 80, 0.3), rgba(200, 70, 30, 0.12));
+}
+
+/* a small phone on its side: the start screen's buttons on one line still */
+@media (max-height: 380px) {
+  .select .row { gap: 6px; }
+  .select .row .options { padding: 7px 11px; font-size: 13px; }
+}

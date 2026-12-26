@@ -9,6 +9,11 @@ import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
 import { keepBest, readBest } from "./menu/records";
 import Gear from "./menu/Gear";
+import Overlay from "./menu/Overlay";
+import { MISSIONS } from "./story/chapter1";
+import { startMission, starsFor, updateMission } from "./story/mission";
+import { keepStars } from "./story/progress";
+import Result from "./story/Result";
 import { sfx } from "./sfx";
 import { spartanSounds, warSounds } from "./spartan/sounds";
 import { MARCH, RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
@@ -100,9 +105,17 @@ function stoop(t) {
   return t > down - 0.06 && t < pose - 0.15 ? 0.95 : 0; // landing deep, and holding it
 }
 
+// How things stand when the game begins: the endless road, practice, or a story mission.
+function opening(practice, mission) {
+  if (!mission) return { ...START, war: { ...BATTLE, practice } };
+  const { x, y, war, warrior } = startMission(mission);
+  return { ...START, x, y, drawY: y, feet: { right: y, left: y }, war, warrior };
+}
+
 // The world's seed is already chosen (see App).
-export default function Game({ practice, settings, onRestart, onMenu }) {
-  const [man, setMan] = useState(START);
+export default function Game({ practice, mission, settings, onRestart, onMenu, onNext }) {
+  const [man, setMan] = useState(() => opening(practice, mission));
+  const [earned, setEarned] = useState(null); // the stars, once a mission is won
   // The menu showing, if any (see menu/GameMenu). The game stands still while one is up.
   const [screen, setScreen] = useState(null);
   const screenRef = useRef(null);
@@ -140,7 +153,7 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
 
   useEffect(() => {
     let sceneWidth = 1000;
-    let state = { ...START, war: { ...BATTLE, practice } };
+    let state = opening(practice, mission);
     let last = performance.now();
     let frame;
     // A phone starts on the light setting; a slow machine drops to it by itself.
@@ -219,7 +232,7 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       last = now;
 
       let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite } = state;
-      if (screenRef.current || uprightRef.current) {
+      if (screenRef.current || uprightRef.current || state.war.story?.over) {
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -403,10 +416,26 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
 
       // Fresh copies, which the war may change.
       warrior = { ...warrior };
-      war = { ...war, lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })) };
+      war = { ...war, lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })), story: war.story && { ...war.story } };
       updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth, crouch });
       // no one falls in practice
       if (practice) Object.assign(warrior, { health: HEALTH, shield: SHIELD });
+      const { story } = war;
+      if (story) {
+        updateMission(war, warrior, dt, { x, y: drawY, crouch, speed: Math.abs(vx) });
+        // won: nothing can take it from them, and the last blow is seen out
+        if (story.status === "won") {
+          Object.assign(warrior, { dead: false, health: Math.max(1, warrior.health) });
+          const finishing = warrior.action?.name === "execute" || warrior.action?.name === "impale";
+          if (!finishing && story.t - story.wonAt > 1.2) {
+            story.over = true;
+            const stars = starsFor(war, warrior);
+            keepStars(story.id, stars.filter(Boolean).length);
+            setEarned(stars);
+            setMan({ ...state, x, y, drawY, warrior, war });
+          }
+        }
+      }
 
       // The camera follows, showing a little more of what lies ahead.
       const target = x - viewWidth * (0.5 - 0.08 * facing);
@@ -459,18 +488,24 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       window.removeEventListener("blur", away);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [keys, practice]);
+  }, [keys, practice, mission]);
 
   // in settings it plays on, so that its level can be heard
   useMusic(settings.music && (!screen || screen === "settings") && !upright);
   const { dead } = man.warrior;
   deadRef.current = dead;
   const { kills, level } = man.war;
-  useEffect(() => keepBest(kills, level), [kills, level]);
+  useEffect(() => {
+    if (!mission) keepBest(kills, level);
+  }, [kills, level, mission]);
+  const next = mission && MISSIONS[MISSIONS.indexOf(mission) + 1];
 
   return (
     <>
-    <div className="hud left">{practice ? `Practice · ${ENEMIES[practice].name}` : "Sparta · The Hoplite"}</div>
+    <div className="hud left">{mission ? mission.name : practice ? `Practice · ${ENEMIES[practice].name}` : "Sparta · The Hoplite"}</div>
+    {mission && <div className={`shade ${mission.sky}`} aria-hidden="true" />}
+    {man.war.story && !earned && <div className="objective" role="status">{man.war.story.objective}</div>}
+    {earned && <Result mission={mission} earned={earned} last={!next} onNext={() => onNext(next)} onAgain={onRestart} onMap={onMenu} />}
     <div className="hud right">
       <span>{Math.floor(man.clock)} s</span>
       <button onClick={(e) => { show("pause"); e.currentTarget.blur(); }}>❚❚ Pause</button>
@@ -479,7 +514,14 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       </button>
     </div>
     <PowerGauge warrior={man.warrior} kills={kills} level={level} />
-    {dead && <FallenScreen level={level} kills={kills} seconds={man.clock} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
+    {dead && !mission && <FallenScreen level={level} kills={kills} seconds={man.clock} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
+    {dead && mission && (
+      <Overlay title="You have fallen">
+        <p>{mission.name} is not over yet.</p>
+        <button autoFocus onClick={onRestart}>Try again</button>
+        <button onClick={onMenu}>Map</button>
+      </Overlay>
+    )}
     {settings.actions && <Pad keys={keys} warrior={man.warrior} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}

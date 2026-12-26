@@ -30,6 +30,7 @@ function footing(x, dir) {
 // Takes health from an enemy. how: the stroke or "javelin"; from: where the blow came from.
 function wound(war, foe, amount, from, how, head = false) {
   if (foe.state === "dead" || foe.state === "yield") return; // a kneeling boss is left for the finishing blow
+  if (foe.idle) amount = Math.max(amount, foe.health); // caught unawares: one stroke, and quietly
   const away = Math.sign(foe.x - from) || 1;
   if (foe.state === "stunned") amount = Math.round(amount * 1.3); // his guard is down
   // Mid-swing the Warlord shrugs most of it off; hit him as he recovers.
@@ -151,6 +152,9 @@ function swordBlows(war, warrior, x, y, dir) {
   reached.forEach((f) => !parry(war, warrior, f, move, centre) && wound(war, f, ultimate && ENEMIES[f.kind].furyKills ? Math.max(DAMAGE[move], f.health) : Math.round(DAMAGE[move] * power), move === "judgement" ? centre - dir : x, move));
   warrior.action = { ...warrior.action, hits: [...hits, ...reached.map((f) => f.id)] };
 }
+
+// An arrow from a friend at your back.
+export const arrowHit = (war, foe, amount, from) => wound(war, foe, amount, from, "arrow");
 
 // Javelins in flight strike the first enemy in their path, and stay in him.
 function javelinBlows(war, warrior) {
@@ -324,6 +328,12 @@ function places(war, x) {
 
 function moveFoe(war, warrior, foe, dt, him, place) {
   if (ENEMIES[foe.kind].tough) return updateWarlord(war, warrior, foe, dt, him, place);
+  // not yet awake to you (a guard in a mission): they stay where they are
+  if (foe.idle && foe.state !== "dead" && foe.state !== "tumble") {
+    foe.t += dt;
+    foe.walk = 0;
+    return;
+  }
   const { x, y } = him;
   const kind = ENEMIES[foe.kind];
   const dx = x - foe.x;
@@ -395,7 +405,7 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   if (foe.state === "tumble" && foe.t < 0.45) foe.y = floor + Math.sin((Math.PI * foe.t) / 0.45) * foe.hop;
 }
 
-function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
+export function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
   const power = stats(level, ENEMIES[kind]);
   const boss = Boolean(ENEMIES[kind].tough);
   const side = !boss && Math.random() < power.fromBehind ? -dir : dir;
@@ -414,7 +424,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   const dir = facing < 0 ? -1 : 1;
   warrior.hurt = Math.max(0, warrior.hurt - dt);
 
-  if (!warrior.dead && !war.practice) war.heat += heatFromTime(dt);
+  if (!warrior.dead && !war.practice && !war.story) war.heat += heatFromTime(dt);
   finisher(war, warrior, dt, { x, y });
   impaler(war, warrior, { x, y });
   hurling(war, warrior, dt, { x, y, dir });
@@ -449,7 +459,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
       }
     }
   }
-  loseNerve(war, fell, { x });
+  if (!war.story) loseNerve(war, fell, { x });
   // one who got away counts as beaten
   for (const f of war.foes) {
     if (f.state === "flee" && Math.abs(f.x - x) > viewWidth * 0.75) {
@@ -471,7 +481,9 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   const boss = living.some((f) => ENEMIES[f.kind].tough);
   // While the Warlord fights no one new arrives: those already here stay, and that is all.
   const room = !boss && living.length < now.together;
-  if (war.practice) {
+  if (war.story) {
+    // a mission brings on its own people (story/mission.js)
+  } else if (war.practice) {
     // the chosen one, alone, and another only if they are somehow left behind
     if (!war.foes.length && (war.wait -= dt) <= 0) {
       arrive(war, x, dir, viewWidth, 1, war.practice);

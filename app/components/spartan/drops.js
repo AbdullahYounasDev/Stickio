@@ -44,6 +44,11 @@ export function updateDrops(dropped, dt, { x, y, grounded, busy }) {
   const left = [];
   const regained = [];
   for (const before of dropped) {
+    // held back by a mission's story: it neither moves nor comes back by itself
+    if (before.kept) {
+      left.push(before);
+      continue;
+    }
     const item = move(before, dt);
     // A broken shield cannot be picked up; a new one comes to him later.
     const near = !item.broken && grounded && !busy && item.age > 0.8 && Math.abs(item.x - x) < REACH && Math.abs(item.y - y) < 60;

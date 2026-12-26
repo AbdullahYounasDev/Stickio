@@ -11,6 +11,7 @@ import { readBest } from "./menu/records";
 import { useSettings } from "./menu/settings";
 import SettingsPanel from "./menu/SettingsPanel";
 import { music } from "./music";
+import StoryMap from "./story/StoryMap";
 import { makePose } from "./pose";
 import { world } from "./random";
 import { sfx } from "./sfx";
@@ -27,6 +28,8 @@ export default function App() {
   const [journey, setJourney] = useState(0); // a new number starts the game afresh
   const [practice, setPractice] = useState(null); // whom they are practising against, if anyone
   const [picking, setPicking] = useState(false);
+  const [story, setStory] = useState(false); // the story's map is open (and is where a mission returns)
+  const [mission, setMission] = useState(null);
   const [learning, setLearning] = useState(false); // the guide is open
   const [options, setOptions] = useState(false);
   const [best, setBest] = useState(null);
@@ -42,9 +45,11 @@ export default function App() {
     return () => window.removeEventListener("keydown", close);
   }, [options]);
 
-  const start = (against = null) => {
+  const start = (against = null, task = null) => {
     setPractice(against);
-    world.seed = 1 + Math.floor(Math.random() * 9973); // a new world every journey
+    setMission(task);
+    // a new world every journey; a mission is always fought on its own road
+    world.seed = task?.seed ?? 1 + Math.floor(Math.random() * 9973);
     music()?.play(); // this tap is what lets the browser play sound
     sfx.unlock();
     setJourney((n) => n + 1);
@@ -55,7 +60,9 @@ export default function App() {
   return (
     <>
       {playing ? (
-        <Game key={journey} practice={practice} settings={settings} onRestart={() => start(practice)} onMenu={() => setPlaying(false)} />
+        <Game key={journey} practice={practice} mission={mission} settings={settings} onRestart={() => start(practice, mission)} onNext={(task) => start(null, task)} onMenu={() => setPlaying(false)} />
+      ) : story ? (
+        <StoryMap onPlay={(task) => start(null, task)} onBack={() => setStory(false)} />
       ) : learning ? (
         <Guide onPractise={start} onBack={() => setLearning(false)} />
       ) : picking ? (
@@ -73,6 +80,7 @@ export default function App() {
           </button>
           {best?.kills > 0 && <p>Best: level {best.level} · {best.kills} enemies defeated</p>}
           <div className="row">
+            <button className="options story-start" onClick={() => setStory(true)}>Story: The Last Shield</button>
             <button className="options" onClick={() => setPicking(true)}>Practice</button>
             <button className="options" onClick={() => setLearning(true)}>How to beat them</button>
             <button className="options" onClick={() => setOptions(true)}>Settings</button>

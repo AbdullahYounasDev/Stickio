@@ -199,7 +199,8 @@ function think(war, warrior, foe, dt, him, place) {
     }
     else if (foe.special <= 0 && ((far > 240 && far < 640) || (far <= SWINGS_FROM && foe.rest <= 0 && Math.abs(y - foe.y) < 70))) {
       // what suits the distance, each in its turn
-      const [list, count] = far > 240 ? [FROM_FAR, "far"] : [UP_CLOSE, "near"];
+      // a lesser giant knows fewer of these
+      const [list, count] = far > 240 ? [foe.moves?.far ?? FROM_FAR, "far"] : [foe.moves?.near ?? UP_CLOSE, "near"];
       foe.attack = list[(foe[count] ?? 0) % list.length];
       foe[count] = (foe[count] ?? 0) + 1;
       foe.special = foe.enraged ? 3 : 4.5;

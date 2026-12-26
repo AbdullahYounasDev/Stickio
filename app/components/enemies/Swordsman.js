@@ -10,6 +10,8 @@ import { Coat, Spear, SPEAR_OUTFIT, SpearmanHead, WickerShield } from "./Spearma
 import { ENEMIES } from "./types";
 
 const SCALE = 0.75;
+// another giant with an axe, told apart from the Warlord by colour and by having no cloak
+const GATE_OUTFIT = { tunic: "#1f3d4a", far: "#132730", sash: "#c9a227" };
 const EDGE = 2.5;
 export const UPPER_ARM = 42, FOREARM = 42;
 
@@ -87,7 +89,7 @@ export default function Swordsman({ foe, time }) {
   const { pose, height, blade = 40 } = swordsmanPose(foe, time);
   const boss = foe.kind === "champion";
   const spearman = foe.kind === "spearman";
-  const outfit = boss ? CHAMPION_OUTFIT : spearman ? SPEAR_OUTFIT : outfitOf(foe.seed);
+  const outfit = boss ? (foe.name ? GATE_OUTFIT : CHAMPION_OUTFIT) : spearman ? SPEAR_OUTFIT : outfitOf(foe.seed);
   const size = SCALE * (ENEMIES[foe.kind]?.size ?? 1);
   const dead = foe.state === "dead";
   const armed = !dead && !foe.unarmed && !foe.thrown && foe.state !== "yield" && !foe.lost.right && !(spearman && foe.bare) && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : spearman ? <Spear /> : <Blade />}</g>;
@@ -106,7 +108,7 @@ export default function Swordsman({ foe, time }) {
 
   return (
     <g transform={`translate(0 ${-(height + 6) * size}) scale(${size * foe.dir} ${size})`} opacity={dead ? Math.min(1, (5 - foe.t) * 1.5) : 1} strokeLinecap="round">
-      {boss && (
+      {boss && !foe.name && (
         <g transform={`rotate(${pose.spine})`}>
           <g transform="translate(0 64) rotate(180)"><Cloak time={time} lift={dead ? 0 : Math.max(foe.walk, foe.state === "taunt" ? 0.8 : 0)} /></g>
         </g>
