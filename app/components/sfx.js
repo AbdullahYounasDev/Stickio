@@ -136,6 +136,12 @@ const SOUNDS = {
   spearDrive: () => { air({ length: 0.2, from: 900, to: 4400, level: 0.45, q: 4, attack: 0.07 }); tone({ length: 0.12, from: 240, to: 140, level: 0.18, type: "triangle" }); grunt(140, 0.09); },
   spearLunge: () => { grunt(122, 0.17); air({ length: 0.3, from: 700, to: 5200, level: 0.55, q: 3.5, attack: 0.1 }); tone({ length: 0.2, from: 200, to: 90, level: 0.25, type: "triangle" }); ring(2700, 0.02, 0.2, 0.12); },
   spearHit: () => { tone({ length: 0.09, from: 520, to: 120, level: 0.4, type: "square" }); air({ length: 0.07, from: 4200, to: 900, level: 0.4 }); tone({ at: 0.05, length: 0.22, from: 210, to: 180, level: 0.1, type: "triangle" }); },
+  // The twin blades: thin, quick whisks, one after another, and a bright double tick as they bite.
+  twinCut: () => { air({ length: 0.07, from: 3200, to: 7800, level: 0.36, q: 7, attack: 0.02 }); air({ at: 0.07, length: 0.07, from: 3600, to: 8400, level: 0.32, q: 7, attack: 0.02 }); grunt(190, 0.04); },
+  twinCross: () => { air({ length: 0.1, from: 2600, to: 8000, level: 0.4, q: 6, attack: 0.03 }); air({ at: 0.03, length: 0.1, from: 7800, to: 2800, level: 0.34, q: 6, attack: 0.03 }); ring(3900, 0.018, 0.14, 0.07); },
+  twinFlurry: () => { for (let i = 0; i < 4; i++) air({ at: i * 0.065, length: 0.06, from: 3000 + i * 450, to: 8200, level: 0.3, q: 8, attack: 0.015 }); grunt(176, 0.08); },
+  twinHit: () => { tone({ length: 0.04, from: 1500, to: 500, level: 0.22, type: "square" }); air({ length: 0.05, from: 7000, to: 2200, level: 0.32 }); ring(5100, 0.012, 0.09, 0.02); },
+  dodge: () => { air({ length: 0.16, from: 1400, to: 300, level: 0.4, q: 2, attack: 0.03 }); },
   // a new weapon in his hand
   found: () => { ring(660, 0.09, 0.6); ring(990, 0.07, 0.7, 0.12); ring(1320, 0.06, 0.9, 0.26); tone({ length: 0.5, from: 110, to: 110, level: 0.2, type: "sawtooth" }); },
   // a long "HA-OOH" from several voices a little apart

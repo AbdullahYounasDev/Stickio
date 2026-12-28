@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { music, setMusicVolume } from "./music";
 import { FURY_NEEDS } from "./spartan/combos";
+import { weaponOf } from "./spartan/weapons";
 import Joystick from "./Joystick";
 import { sfx } from "./sfx";
 import { useClaimTouch } from "./useClaimTouch";
@@ -113,12 +114,13 @@ const ICONS = {
   Kick: <path d="M-7 -10 V2 L-2 4 L8 4 Q11 9 6 10 H-9 V-10 Z" />,
   Throw: <path d="M-9 9 L8 -8 M2 -9 H9 V-2" />,
   Block: <path d="M0 -10 L8 -6 Q8 6 0 10 Q-8 6 -8 -6 Z" />,
+  Step: <path d="M1 -7 L-6 0 L1 7 M9 -7 L2 0 L9 7" />, // Shield, with no shield
 };
 const NAMES = { ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Jump", ArrowDown: "Sit", Power: "Power", Strike: "Sword", Throw: "Javelin", Block: "Shield", Kick: "Kick" };
 
 // Holding a button is the same as holding that arrow key. Several can be held at once.
 // badge: a small count on the button. state: "ready" makes it glow, "broken" dims it.
-function Key({ code, keys, badge, state }) {
+function Key({ code, keys, badge, state, icon = code, name = NAMES[code] }) {
   const [held, setHeld] = useState(false);
   const button = useRef(null);
   useClaimTouch(button);
@@ -136,12 +138,12 @@ function Key({ code, keys, badge, state }) {
 
   return (
     <button
-      ref={button} className={["key", code.toLowerCase(), held && "held", state].filter(Boolean).join(" ")} aria-label={NAMES[code]}
+      ref={button} className={["key", code.toLowerCase(), held && "held", state].filter(Boolean).join(" ")} aria-label={name}
       onPointerDown={press} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
     >
       <svg viewBox="-12 -12 24 24" aria-hidden="true">
-        {ICONS[code]}
+        {ICONS[icon]}
       </svg>
       {badge !== undefined && <b>{badge}</b>}
     </button>
@@ -158,7 +160,9 @@ export const Pad = ({ keys, warrior }) =>
         <Key code="Strike" keys={keys} state={warrior.fury >= FURY_NEEDS ? "ready" : undefined} />
         <Key code="Throw" keys={keys} badge={warrior.javelins} state={warrior.javelins ? undefined : "broken"} />
         <Key code="Kick" keys={keys} />
-        <Key code="Block" keys={keys} state={warrior.dropped.some((d) => d.kind === "shield") ? "broken" : undefined} />
+        {weaponOf(warrior).noShield
+          ? <Key code="Block" icon="Step" name="Step back" keys={keys} state={warrior.stepWait ? "broken" : undefined} />
+          : <Key code="Block" keys={keys} state={warrior.dropped.some((d) => d.kind === "shield") ? "broken" : undefined} />}
       </div>
     </>
   ) : (

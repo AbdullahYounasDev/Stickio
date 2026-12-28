@@ -32,8 +32,10 @@ export function PowerGauge({ warrior, kills, level }) {
   const lostName = (d) => (d.kind === "sword" ? (WEAPONS[d.weapon] ?? WEAPONS.sword).lost : LOOSE[d.kind].name);
   return (
     <div className="gauge">
+      {/* on a line of its own at the top, so that it never wraps into the others */}
+      <span className="weapon">{weaponOf(warrior).name}</span>
       <Bar name="Health" kind="health" value={warrior.health} />
-      <Bar name="Shield" kind="guard" value={broken ? 0 : warrior.shield} />
+      <Bar name="Shield" kind={weaponOf(warrior).noShield ? "guard away" : "guard"} value={broken ? 0 : warrior.shield} />
       <Bar name="Stamina" kind="stamina" value={warrior.power * 100} />
       <span>{warrior.run > 0.5 ? "RUN" : "WALK"}</span>
       <span aria-label={`${warrior.javelins} javelins`}>
@@ -43,7 +45,6 @@ export function PowerGauge({ warrior, kills, level }) {
         {Array.from({ length: FURY_NEEDS }, (_, n) => <s key={n} className={n < warrior.fury ? "full" : ""} />)}
         {warrior.fury >= FURY_NEEDS && " FURY!"}
       </span>
-      <span>{weaponOf(warrior).name}</span>
       <span>Level {level} · Defeated {kills}</span>
       {warrior.dropped.length > 0 && <em>{warrior.dropped.map((d) => (d.broken ? "shield broken" : `lost ${lostName(d)}`)).join(", ")}</em>}
     </div>

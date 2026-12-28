@@ -34,7 +34,23 @@ function lance(fx, move, count, x, y, dir) {
   if (step.title) shout(fx, step.title, step.color);
 }
 
+// The twin blades: thin arcs crossing one another, more of them the longer the stroke.
+const STORMS = { slice: 2, cross: 2, flurry: 4, rush: 4, cyclone: 3 };
+
+function storm(fx, move, count, x, y, dir) {
+  const step = stepOf(count);
+  const round = move === "cyclone";
+  for (let n = 0; n < STORMS[move]; n++) {
+    const up = n % 2 ? 1 : -1;
+    const [from, to] = round ? [-3.1, 3.1] : up > 0 ? [-1.6, 0.7] : [1.2, -1.1];
+    arc(fx, x + dir * (18 + n * 6), y + 108 + up * 14, { dir, radius: 66 + n * 7, color: n % 2 ? step.color : "#e9fbff", from, to, width: 6 * step.power, life: 0.14 + n * 0.035 });
+  }
+  if (step.flash) flash(fx, step.flash, step.color);
+  if (step.title) shout(fx, step.title, step.color);
+}
+
 function stroke(fx, move, count, x, y, dir) {
+  if (STORMS[move]) return storm(fx, move, count, x, y, dir);
   if (LANCES[move]) return lance(fx, move, count, x, y, dir);
   const step = stepOf(count);
   const cy = y + 112;
@@ -264,6 +280,13 @@ export function direct(fx, before, after, dt) {
     fx.freeze = Math.max(fx.freeze, 0.05);
   }
 
+  // each cut of the twins leaves a cross of light
+  const slit = after.war.sliced;
+  if (slit && slit.id !== before.war.sliced?.id) {
+    const lean = slit.id % 2 ? 0.75 : -0.75;
+    for (const angle of [lean, lean + Math.PI]) burst(fx, slit.x, slit.y + between(-22, 22), { count: 7, color: "#e9fbff", speed: 520, gravity: 0, angle, fan: 0.07, life: 0.16 });
+  }
+
   if (is.impact && is.impact.t === 0) {
     ring(fx, is.impact.x, is.impact.y, { radius: 120, color: "#ffe08a", flat: 0.24, width: 10 });
     fx.cracks.push({ x: is.impact.x, y: is.impact.y, size: 0.5, t: 0, life: 1.2 });
@@ -360,7 +383,9 @@ export function direct(fx, before, after, dt) {
     const old = before.war.foes.find((f) => f.id === foe.id);
     if (!old || foe.health >= old.health) continue;
     const thrown = foe.stuck.length > old.stuck.length || foe.headHits > old.headHits;
-    const step = stepOf(thrown ? 2 : is.fury || FURY_NEEDS);
+    // (many small cuts make small sparks, and never stop the picture)
+    const light = is.weapon === "twins" && is.action?.name === "sword";
+    const step = stepOf(thrown || light ? 2 : is.fury || FURY_NEEDS);
     const hy = foe.y + (foe.headHits > old.headHits ? 160 : 112) * (foe.kind === "champion" ? 1.38 : 1);
     burst(fx, foe.x, hy, { count: step.sparks, color: step.color, speed: 340 * step.power });
     ring(fx, foe.x, hy, { radius: 40 * step.power, color: "#fff", width: 7, life: 0.22 });

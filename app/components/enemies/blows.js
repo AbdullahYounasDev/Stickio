@@ -3,6 +3,7 @@ import { ROOM } from "../spartan/knock";
 import { ceiling, surface } from "../level";
 import { ULTIMATES } from "../spartan/combos";
 import { drop } from "../spartan/drops";
+import { untouchable } from "../spartan/weapons";
 import { spurt } from "./gore";
 
 // An enemy's blow lands on him, or on his shield. from: where it comes from.
@@ -13,6 +14,7 @@ import { spurt } from "./gore";
 export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = foe.x, force = 1, low = false, under = false, great = false, driven = false } = {}) {
   // nothing touches him as he finishes a boss or looses an ultimate
   if (warrior.action?.name === "execute" || warrior.action?.name === "impale" || ULTIMATES.has(warrior.action?.move)) return;
+  if (untouchable(warrior)) return; // stepping clear
   if (warrior.knock && warrior.knock.kind !== "slide") return; // already down: let him get up
   const facing = Math.sign(from - x) === dir;
   const away = Math.sign(x - from) || -dir;

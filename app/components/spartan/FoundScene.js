@@ -2,10 +2,12 @@
 import { INK } from "./palette";
 import LongSpear from "./equipment/LongSpear";
 import Sword from "./equipment/Sword";
+import TwinBlade from "./equipment/TwinBlade";
 import { TAKING } from "./finds";
 import { WEAPONS } from "./weapons";
 
 const PLANTED = {
+  twins: <><g transform="translate(-16 -58) rotate(158)"><TwinBlade /></g><g transform="translate(16 -58) rotate(202) scale(-1 1)"><TwinBlade /></g></>,
   spear: <g transform="translate(0 -56) rotate(7)"><LongSpear /></g>,
   sword: <g transform="translate(0 -62) rotate(186)"><Sword /></g>,
 };

@@ -2,16 +2,25 @@
 // their damage in enemies/types.js (DAMAGE) and its look in equipment/.
 // (Rules only: the drawings take their lengths from here, so that nothing here needs drawing.)
 export const SWORD_LENGTH = 90, SPEAR_LENGTH = 196; // from the grip to the point
+export const TWIN_LENGTH = 82;
+
+// The quick step back he has in place of a shield. safe: how long nothing can touch him;
+// wait: from one step to the next.
+export const STEP = { time: 0.24, safe: 0.2, wait: 0.8, speed: 520 };
+export const untouchable = (warrior) => Boolean(warrior.step) && warrior.step.t < STEP.safe;
 
 // chain: three strokes, pressed one after another. running and air: what a press gives then.
-// length: from the grip to the point.
+// length: from the grip to the point. noShield: it takes both hands, and Shield steps back.
+// fury: how much of a step towards Spartan Fury one stroke is.
+// boss: how much of its strokes' harm the Warlord takes (balanced by simulated fights).
 export const WEAPONS = {
   sword: { name: "Xiphos", lost: "sword", chain: ["cut", "thrust", "spin"], running: "wheel", air: "dive", length: SWORD_LENGTH },
-  spear: { name: "Long Spear", lost: "spear", chain: ["jab", "drive", "pierce"], running: "joust", air: "skewer", length: SPEAR_LENGTH },
+  spear: { name: "Long Spear", lost: "spear", chain: ["jab", "drive", "pierce"], running: "joust", air: "skewer", length: SPEAR_LENGTH, boss: 0.65 },
+  twins: { name: "Twin Blades", lost: "blades", chain: ["slice", "cross", "flurry"], running: "rush", air: "cyclone", length: TWIN_LENGTH, noShield: true, fury: 0.6, boss: 1.15 },
 };
 
 export const weaponOf = (warrior) => WEAPONS[warrior.weapon] ?? WEAPONS.sword;
 
 // What he can come across on the road. The xiphos he starts with is left behind when he
 // takes another, so it is not among them.
-export const FOUND = ["spear"];
+export const FOUND = ["spear", "twins"];

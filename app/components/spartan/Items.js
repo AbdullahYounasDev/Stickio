@@ -5,13 +5,16 @@ import LongSpear from "./equipment/LongSpear";
 import { RETURN_AFTER } from "./equipment";
 import { BrokenShield, ShieldFront } from "./equipment/Shield";
 import Sword from "./equipment/Sword";
+import TwinBlade from "./equipment/TwinBlade";
 import { INK } from "./palette";
 import { STONE_LOOKS } from "./StoneLooks";
 import { stonesBetween } from "./stones";
 
 const LOOK = {
   shield: () => <ShieldFront turn={13} />,
-  sword: ({ weapon }) => (weapon === "spear" ? <g transform="translate(0 46)"><LongSpear /></g> : <g transform="translate(0 36)"><Sword /></g>),
+  sword: ({ weapon }) => (weapon === "spear" ? <g transform="translate(0 46)"><LongSpear /></g>
+    : weapon === "twins" ? <g transform="translate(0 28)"><g transform="rotate(-34)"><TwinBlade /></g><g transform="rotate(34) scale(-1 1)"><TwinBlade /></g></g>
+    : <g transform="translate(0 36)"><Sword /></g>),
   helmet: () => <Helmet />,
   case: ({ javelins }) => <CaseBody count={javelins} />,
 };

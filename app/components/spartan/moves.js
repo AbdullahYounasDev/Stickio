@@ -5,7 +5,7 @@ import { EXECUTE, FURY_NEEDS, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { hasItem } from "./controller";
 import { armOf, CARRY, heldAt, hurlOf } from "./impale";
 import { EQUIPMENT } from "./equipment";
-import { weaponOf } from "./weapons";
+import { STEP, weaponOf } from "./weapons";
 import { TRIPS } from "./trips";
 
 export const STANCE = 13; // his feet stand this much wider apart than a plain stick man's
@@ -49,6 +49,11 @@ const LEAN = {
   pierce: (t) => -10 * ramp(t, 0, 0.3) * (1 - ramp(t, 0.36, 0.5)) + 28 * ramp(t, 0.36, 0.54) * (1 - ramp(t, 0.82, 1)),
   joust: (t) => 30 * ramp(t, 0.06, 0.22) * (1 - ramp(t, 0.72, 1)),
   skewer: (t) => 34 * ramp(t, 0.2, 0.5) * (1 - ramp(t, 0.8, 1)),
+  slice: (t) => 12 * Math.sin(Math.PI * t),
+  cross: (t) => 14 * Math.sin(Math.PI * t),
+  flurry: (t) => 18 * ramp(t, 0.05, 0.25) * (1 - ramp(t, 0.82, 1)),
+  rush: (t) => 26 * ramp(t, 0.05, 0.2) * (1 - ramp(t, 0.78, 1)),
+  cyclone: () => 10,
   wheel: (t) => 34 * ramp(t, 0.05, 0.2) * (1 - ramp(t, 0.78, 1)),
   comet: (t) => 46 * ramp(t, 0.08, 0.2) * (1 - ramp(t, 0.62, 0.76)) - 14 * ramp(t, 0.76, 0.86) * (1 - ramp(t, 0.94, 1)),
   phalanx: (t) => -16 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.22, 0.28)) + 24 * ramp(t, 0.22, 0.3) * (1 - ramp(t, 0.85, 1)),
@@ -82,7 +87,15 @@ export function spartanPose(base, man) {
   // Without the shield that arm swings free.
   if (!has("shield")) shield = [mix(12, 40 * -swing - 4, walk), mix(-18, -46, run)];
 
-  let spine = base.spine;
+  // Twin blades: he goes crouched forward, one before him and one held back and low.
+  const twins = man.warrior.weapon === "twins";
+  let offAngle = -118;
+  if (twins) {
+    sword = [mix(mix(mix(-14 + 14 * swing * walk, 4 + 40 * swing, run * walk) + breath, -30, crouch), -150, air), mix(mix(-66, -92, crouch), -40, air), mix(mix(74, 84, crouch), -30, air)];
+    shield = [mix(mix(40 - 14 * swing * walk, 50 - 36 * swing, run * walk) - breath, 20, crouch), mix(mix(-34, -70, crouch), -30, air)];
+  }
+
+  let spine = base.spine + (twins ? 9 : 0);
   let tilt = 0; // head thrown back in a war cry
   let weapon = "sword";
   let trail = null;
@@ -99,13 +112,21 @@ export function spartanPose(base, man) {
     const lean = (at) => base.spine + LEAN[action.move](at);
     sword = along(move.keys, t, rest);
     spine = lean(t);
+    if (move.off) {
+      const [s, e, a] = along(move.off, t, [...shield, offAngle]);
+      [shield, offAngle] = [[s, e], a];
+    }
 
-    if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
+    if (action.move === "cyclone") spin = t > 0.14 && t < 0.86 ? Math.cos(((t - 0.14) / 0.72) * Math.PI * 4) : 1;
+    else if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
     else if (action.move === "wheel") roll = 360 * ramp(t, 0.1, 0.8);
     else if (ULTIMATES.has(action.move)) {
       // the shield stays square before him, towards the enemy, while he calls the power
       const up = ramp(t, 0.04, 0.14) * (1 - ramp(t, 0.9, 1));
       shield = [mix(shield[0], -66, up), mix(shield[1], -44, up)];
+      offAngle = mix(offAngle, 40, up);
+    } else if (twins) {
+      // both arms are the move's own
     } else if (spear) shield = [mix(shield[0], -66, Math.sin(Math.PI * t)), mix(shield[1], -44, Math.sin(Math.PI * t))]; // the point goes out from behind it
     else shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
 
@@ -115,6 +136,12 @@ export function spartanPose(base, man) {
       const straight = spear || action.move === "thrust" || action.move === "comet";
       const { length } = weaponOf(man.warrior);
       trail = { tips: points(length), middles: points(straight ? length - 14 : 42), strength: Math.min(1, (0.86 - t) / 0.2) };
+      // and the other blade leaves its own
+      if (move.off) {
+        const arm = (at) => along(move.off, at, [...shield, offAngle]);
+        const other = (reach) => past.map((at) => bladeAt(arm(at), lean(at), reach));
+        trail.second = { tips: other(length), middles: other(42) };
+      }
       // a spinning blade leaves a wide band level with his shoulders
       if (action.move === "spin") {
         const tip = bladeAt(sword, spine, weaponOf(man.warrior).length);
@@ -170,6 +197,14 @@ export function spartanPose(base, man) {
     tilt = -18 * cry;
   }
 
+  // The quick step back: weight thrown onto the rear foot, blades left out in front.
+  if (man.warrior.step) {
+    const back = Math.sin((Math.PI * man.warrior.step.t) / STEP.time);
+    spine -= 30 * back;
+    sword = [mix(sword[0], -72, back), mix(sword[1], -30, back), mix(sword[2], 60, back)];
+    shield = [mix(shield[0], -50, back), mix(shield[1], -50, back)];
+    offAngle = mix(offAngle, 40, back);
+  }
   // The boot: knee up, drive the heel through, and back.
   const legs = {};
   if (action?.name === "kick") {
@@ -229,9 +264,11 @@ export function spartanPose(base, man) {
     ...legs,
   };
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
-  const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };
+  const worn = { sword: has("sword"), shield: has("shield") && !twins, helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.
-  return { pose, gear: { arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+  // the other blade: not while that hand is at the axe or the javelin, nor when both are lost
+  const off = twins && has("sword") && !dead && !["execute", "impale", "hurl", "javelin"].includes(action?.name) && !man.warrior.trophy ? offAngle : null;
+  return { pose, gear: { off, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
     front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

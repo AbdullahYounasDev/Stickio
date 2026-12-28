@@ -18,6 +18,7 @@ import { BATTLE, updateBattle } from "./enemies/battle";
 import { ENEMIES, HEALTH, SHIELD } from "./enemies/types";
 import { heatAfterFall } from "./enemies/difficulty";
 import { STANCE } from "./spartan/moves";
+import { STEP } from "./spartan/weapons";
 import { viewOf, zoomFor } from "./camera/zoom";
 import { EXECUTE, leapOf, SWORD, ULTIMATES } from "./spartan/combos";
 import { distanceOf, IMPALE, riseOf, stoopOf } from "./spartan/impale";
@@ -271,6 +272,7 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
       let boost = 0; // a speed that overrides his own
       if (stroke === "wheel" && phase > 0.08 && phase < 0.78) [move, boost] = [dir, 520];
       if (stroke === "joust" && phase > 0.12 && phase < 0.68) [move, boost] = [dir, 560];
+      if (stroke === "rush" && phase > 0.1 && phase < 0.7) [move, boost] = [dir, 500];
       if (stroke === "comet" && phase > 0.16 && phase < 0.62) [move, boost] = [dir, 1250];
       else if (ULTIMATES.has(stroke)) move = 0; // he stands to call it
       if ((stroke === "dive" || stroke === "skewer") && phase > 0.3 && !grounded) vy = Math.min(vy, -640);
@@ -296,14 +298,15 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
         if (knock.kind === "held" && Math.abs(knock.at - x) > 4) [move, boost] = [Math.sign(knock.at - x), Math.min(600, Math.abs(knock.at - x) * 14)];
       }
       // He faces where he walks, and may still turn while a plain stroke is only being drawn back.
-      const early = ["cut", "thrust", "spin"].includes(stroke) && phase < SWORD[stroke].at;
-      if (move && !trip && !knock && (!stroke || early)) dir = move;
+      const early = ["cut", "thrust", "spin", "slice", "cross"].includes(stroke) && phase < SWORD[stroke].at;
+      if (move && !trip && !knock && !warrior.step && (!stroke || early)) dir = move;
       // Behind a raised shield he keeps facing the enemy, and steps back without turning.
       // Calling an ultimate, he first turns to those it is meant for.
       const guarding = held.has("Block") && !trip && !stroke && crouch < 0.5;
       const calling = ((stroke === "judgement" || stroke === "phalanx") && warrior.action.t < 0.05) || (warrior.action?.name === "hurl" && warrior.action.t < 0.05);
       const foe = (guarding || calling) && nearest(war.foes, x);
       if (foe) dir = Math.sign(foe.x - x) || dir;
+      if (warrior.step) [move, boost] = [-dir, STEP.speed]; // back, still facing them
       facing = ease(facing, dir, 30, dt); // a quick turn
 
       if (grounded && !windup && !trip && !knock && !ULTIMATES.has(stroke) && !executing && !impaling && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;

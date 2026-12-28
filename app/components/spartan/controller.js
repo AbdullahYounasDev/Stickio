@@ -6,7 +6,7 @@ import { HURL, IMPALE } from "./impale";
 import { ceiling, PIT, surface } from "../level";
 import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
 import { drop, updateDrops } from "./drops";
-import { weaponOf } from "./weapons";
+import { STEP, weaponOf } from "./weapons";
 import { EQUIPMENT } from "./equipment";
 import { KNOCK } from "./knock";
 import { stoneHit, tripOver, TRIPS } from "./trips";
@@ -17,7 +17,7 @@ export const MARCH = 1.08; // how much brisker he walks than the other heroes
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
   health: HEALTH, shield: SHIELD, hurt: 0, blocked: 0, dead: false,
-  weapon: "sword", taking: null, took: false, found: null,
+  weapon: "sword", taking: null, took: false, found: null, step: null, stepWait: 0, guardDown: false, spark: 0,
   trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0, knock: null,
 };
 
@@ -27,10 +27,11 @@ const smooth = (t) => t * t * (3 - 2 * t);
 
 // keys: what is held. Returns the warrior a moment later.
 export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounded }) {
-  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock } = warrior;
+  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark } = warrior;
   const spear = EQUIPMENT.javelin;
   const dir = facing < 0 ? -1 : 1;
-  const has = (kind) => !dropped.some((d) => d.kind === kind);
+  // (with the twin blades he carries no shield, so no stone can take it from him)
+  const has = (kind) => !dropped.some((d) => d.kind === kind) && !(kind === "shield" && weaponOf(warrior).noShield);
 
   // A stone underfoot.
   if (trip) {
@@ -68,6 +69,15 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   }
   if (knock) [action, queued, trip] = [null, false, null];
   let leap = 0;
+  // With no shield, a press of Shield is a quick step back, out of a plain stroke too.
+  const guardPressed = keys.has("Block") && !guardDown;
+  guardDown = keys.has("Block");
+  stepWait = Math.max(0, stepWait - dt);
+  if (step) step = step.t + dt < STEP.time ? { t: step.t + dt } : null;
+  if (guardPressed && weaponOf(warrior).noShield && !stepWait && grounded && !warrior.dead && !trip && !knock && (!action || (action.name === "sword" && !ULTIMATES.has(action.move)))) {
+    [step, stepWait, action, queued] = [{ t: 0 }, STEP.wait, null, false];
+  }
+  if (knock || trip) step = null;
   impact = impact && impact.t < IMPACT_LASTS ? { ...impact, t: impact.t + dt } : null;
 
   // Left alone for a while he beats his shield and roars. Any key ends it.
@@ -116,7 +126,10 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       action = { name: "sword", move, t: 0, struck: false };
       queued = false;
       [chain, since] = [weapon.chain.includes(move) ? chain + 1 : 0, 0];
-      fury = ULTIMATES.has(move) ? 0 : Math.min(FURY_NEEDS, fury + 1);
+      // a light weapon needs more strokes to earn each step of it
+      spark += weapon.fury ?? 1;
+      fury = ULTIMATES.has(move) ? 0 : Math.min(FURY_NEEDS, fury + Math.floor(spark));
+      spark %= 1;
     } else if (keys.has("Throw") && ((has("case") && javelins > 0) || warrior.canImpale)) action = { name: "javelin", t: 0 };
   } else {
     const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : action.name === "kick" ? KICK.time : spear.time;
@@ -161,5 +174,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock };
+  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark };
 }

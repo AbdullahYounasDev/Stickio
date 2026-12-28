@@ -2,6 +2,7 @@
 //   far off: they charge behind their shield (block it, or jump over)
 //   middle distance: they hurl their spear, and have none for a while (block it, or jump)
 //   close: they sweep at the ankles (jump, or be thrown down)
+import { untouchable } from "../spartan/weapons";
 import { ceiling, surface } from "../level";
 import { drop } from "../spartan/drops";
 import { blow } from "./blows";
@@ -113,7 +114,7 @@ function struck(warrior, him, x, y) {
 // High on the head it only takes the helmet off, and he is furious.
 function knocksHelmet(warrior, spear, him, y) {
   const worn = !warrior.dropped.some((d) => d.kind === "helmet");
-  if (!worn || him.crouch > 0.5 || warrior.block > 0.6 || y - him.y < 128 || warrior.dead) return false;
+  if (!worn || him.crouch > 0.5 || warrior.block > 0.6 || y - him.y < 128 || warrior.dead || untouchable(warrior)) return false;
   warrior.dropped = [...warrior.dropped, drop("helmet", { x: him.x, y: him.y, dir: -Math.sign(spear.vx) })];
   warrior.annoyed = 1.6;
   warrior.health = Math.max(1, warrior.health - 4);

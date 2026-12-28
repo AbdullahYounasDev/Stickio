@@ -68,6 +68,7 @@ export function spartanSounds(before, after) {
 
   if (is.flying.some((j) => j.stuck && was.flying.some((o) => o.id === j.id && !o.stuck))) sounds.push("hit");
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");
+  if (is.step && !was.step) sounds.push("dodge");
 
   // The fight.
   if (is.knock && (!was.knock || is.knock.t < was.knock.t)) sounds.push(is.knock.kind === "fall" ? "fall" : is.knock.kind === "held" ? "tap" : "land");
@@ -91,6 +92,7 @@ export function warSounds(before, after) {
   const sounds = [];
   if ((after.booted ?? 0) > (before.booted ?? 0)) sounds.push("land", "strikeHit");
   if (after.stabbed && after.stabbed.id !== before.stabbed?.id) sounds.push("spearHit");
+  if (after.sliced && after.sliced.id !== before.sliced?.id) sounds.push("twinHit");
   // a weapon coming down on the road
   if (after.gear.some((g) => g.vy === 0 && before.gear.some((old) => old.id === g.id && old.vy < 0))) sounds.push("swordDrop");
   if (after.waves.some((w) => !before.waves.some((old) => old.id === w.id))) sounds.push("rumble");

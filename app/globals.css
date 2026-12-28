@@ -525,6 +525,17 @@ main {
   background: #ffd35a;
 }
 
+.gauge .weapon {
+  flex-basis: 100%;
+  white-space: nowrap;
+  color: #ffd978;
+}
+
+/* the shield he is not carrying */
+.gauge .away {
+  opacity: 0.3;
+}
+
 .gauge em {
   font-style: normal;
   color: #ffd978;

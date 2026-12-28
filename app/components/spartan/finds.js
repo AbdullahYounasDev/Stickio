@@ -61,5 +61,5 @@ export function updateFinds(war, warrior, dt, { x, y, crouch }) {
   const left = lie(war, warrior.weapon, lost ? landing(lost.x) : under.x);
   war.gear = [...war.gear.filter((g) => g.id !== under.id), left];
   warrior.dropped = warrior.dropped.filter((d) => d.kind !== "sword");
-  Object.assign(warrior, { weapon: under.weapon, taking: null, took: true, chain: 0, found: { id: left.id, name: weaponOf({ weapon: under.weapon }).name } });
+  Object.assign(warrior, { weapon: under.weapon, taking: null, took: true, chain: 0, step: null, spark: 0, found: { id: left.id, name: weaponOf({ weapon: under.weapon }).name } });
 }

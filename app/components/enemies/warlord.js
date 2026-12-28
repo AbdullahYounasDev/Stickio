@@ -14,6 +14,7 @@
 // While he stands or walks his axe is up and turns blows and javelins aside, until enough of
 // them break his guard. Mid-swing he shrugs off most of a blow. His real openings are as he
 // recovers, and while his guard is broken.
+import { untouchable } from "../spartan/weapons";
 import { easeChampion, strideOf } from "./championMotion";
 import { stonesBetween } from "../spartan/stones";
 import { PIT, surface } from "../level";
@@ -289,7 +290,7 @@ function think(war, warrior, foe, dt, him, place) {
     if (!foe.hit && foe.t >= ROAR.at) {
       foe.hit = true;
       war.quake = 0.4;
-      if (far < ROAR.reach && !warrior.knock && !["execute", "impale"].includes(warrior.action?.name)) {
+      if (far < ROAR.reach && !warrior.knock && !untouchable(warrior) && !["execute", "impale"].includes(warrior.action?.name)) {
         const guarded = warrior.block > 0.6 && Math.sign(foe.x - x) === dir;
         warrior.knock = { kind: guarded ? "slide" : "stagger", t: 0, dir: Math.sign(x - foe.x) || foe.dir };
       }
@@ -398,7 +399,7 @@ function dodges(warrior, foe, x) {
 
 // Takes hold of him, if he can be taken hold of.
 function seize(warrior, foe) {
-  const busy = warrior.dead || (warrior.knock && warrior.knock.kind !== "slide") || ["execute", "impale"].includes(warrior.action?.name) || ULTIMATES.has(warrior.action?.move);
+  const busy = warrior.dead || untouchable(warrior) || (warrior.knock && warrior.knock.kind !== "slide") || ["execute", "impale"].includes(warrior.action?.name) || ULTIMATES.has(warrior.action?.move);
   if (busy) return false;
   Object.assign(warrior, { action: null, trip: null, knock: { kind: "held", t: 0, dir: foe.dir, at: foe.x + foe.dir * GRAB.hold } });
   return true;
