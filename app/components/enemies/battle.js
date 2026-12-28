@@ -14,7 +14,9 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null };
+const NEAR_WRATH = 360; // how far the lightning reaches each way
+const NEAR_CUTS = 430; // and how far he flashes to find them
 // Run through by the third stroke: up on the point, then away into those behind.
 const THROWN = { lift: 0.13, lasts: 0.5, speed: 720, up: 52, arc: 70, into: 62 };
 // Carried on the point of a running man, then put into the ground.
@@ -102,7 +104,7 @@ function die(war, foe, away, how) {
   dropShield(war, foe, away);
   if (!foe.lost.right && !foe.bare && !foe.unarmed && how !== "execute" && how !== "impale") fling(war, foe.kind === "spearman" ? "spear" : "sword", foe.x + foe.dir * 26, foe.y + 96 * ENEMIES[foe.kind].size, away * 90, 210, away, { boss: ENEMIES[foe.kind].size > 1 });
   // Struck from before he goes over backwards; headless or run through, down on his knees.
-  foe.fall = foe.beheaded || how === "execute" || how === "impale" || how === "thrust" || how === "comet" || SPEAR[how] ? "forward" : "back";
+  foe.fall = foe.beheaded || how === "execute" || how === "impale" || how === "thrust" || how === "comet" || how === "thousand" || SPEAR[how] ? "forward" : "back";
 }
 
 // A spearman lets go of their shield as they go down.
@@ -119,11 +121,12 @@ function aimAt(war, x, dir) {
 // His sword: who does this stroke reach, at this moment? Each enemy is hit once per stroke.
 function swordBlows(war, warrior, x, y, dir) {
   const action = warrior.action;
-  war.charge = war.sky = null;
+  war.charge = war.sky = war.wrath = war.cuts = null;
   if (action?.name !== "sword") return;
   const { move, t, struck } = action;
   const at = t / SWORD[move].time;
   if (action.carry !== undefined) carry(war, warrior, x, y, dir, at);
+  if (move === "thousand") return thousandCuts(war, warrior, x, y, dir, at);
   const hits = action.hits ?? [];
   let low = -20, high = 145; // how far behind and ahead the blade reaches
   let centre = x, facing = dir;
@@ -158,6 +161,20 @@ function swordBlows(war, warrior, x, y, dir) {
       war.quake = 0.6;
     }
     [centre, facing, low, high] = [aim.x, 1, -170, 170];
+  } else if (move === "wrath") {
+    // the mark is followed until the spear leaves his hand
+    let aim = action.aim ?? aimAt(war, x, dir);
+    const target = at < 0.4 && war.foes.find((f) => f.id === aim.id && f.state !== "dead");
+    if (target) aim = { ...aim, x: target.x };
+    const landed = action.landed || at >= SWORD.wrath.at;
+    warrior.action = { ...action, aim, landed };
+    war.wrath = { x: aim.x, y: surface(aim.x) > PIT ? surface(aim.x) : y, at, from: { x: x + dir * 30, y: y + 300 }, dir };
+    if (!landed || at > 0.6) return;
+    if (!action.landed) {
+      dent(war, aim.x, war.wrath.y, 120);
+      war.quake = 0.6;
+    }
+    [centre, facing, low, high] = [aim.x, 1, -NEAR_WRATH, NEAR_WRATH];
   } else if (move === "dive") {
     if (!struck) return;
     [low, high] = [-60, 148];
@@ -201,8 +218,35 @@ function swordBlows(war, warrior, x, y, dir) {
   if (SPEAR[move]) return stab(war, warrior, reached, x, dir);
   const power = ultimate ? 1 : BUILD_UP[warrior.fury] ?? 1;
   // An ultimate finishes the kinds marked for it, however strong they have grown.
-  reached.forEach((f) => !parry(war, warrior, f, move, centre) && wound(war, f, ultimate && ENEMIES[f.kind].furyKills ? Math.max(DAMAGE[move], f.health) : Math.round(DAMAGE[move] * power), move === "judgement" ? centre - dir : x, move));
+  reached.forEach((f) => !parry(war, warrior, f, move, centre) && wound(war, f, ultimate && ENEMIES[f.kind].furyKills ? Math.max(DAMAGE[move], f.health) : Math.round(DAMAGE[move] * power), move === "judgement" || move === "wrath" ? centre - dir : x, move));
   warrior.action = { ...warrior.action, hits: [...hits, ...reached.map((f) => f.id)] };
+}
+
+// Thousand Cuts. He goes through each of them in turn and back to where he stood; they are
+// held as they are until he is still, and then all of them fall together.
+function thousandCuts(war, warrior, x, y, dir, at) {
+  let { action } = warrior;
+  if (at < 0.12) return;
+  if (!action.route) {
+    const found = war.foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < NEAR_CUTS).sort((a, b) => (a.x - b.x) * dir);
+    for (const f of found) if (!["entrance", "leap", "yield"].includes(f.state) && !f.flight) f.stilled = true;
+    // out past each of them, and home again
+    const route = [0, ...(found.length ? found.map((f, i) => f.x - x + dir * (i % 2 ? -90 : 110)) : [dir * 230, -dir * 120]), 0];
+    warrior.action = action = { ...action, route, marked: found.map((f) => f.id) };
+  }
+  const { route } = action;
+  const u = Math.min(1, (at - 0.12) / 0.52) * (route.length - 1);
+  const leg = Math.min(route.length - 2, Math.floor(u));
+  const part = Math.min(1, (u - leg) * 1.7); // there in a flash, a blink before the next
+  war.cuts = { x, y, at, leg, from: route[leg], to: route[leg + 1], offset: route[leg] + (route[leg + 1] - route[leg]) * part };
+  if (at < SWORD.thousand.at || action.landed) return;
+  warrior.action = { ...action, landed: true };
+  for (const f of war.foes) {
+    if (!action.marked.includes(f.id) || f.state === "dead") continue;
+    f.stilled = false;
+    wound(war, f, ENEMIES[f.kind].furyKills ? Math.max(DAMAGE.thousand, f.health) : DAMAGE.thousand, x, "thousand");
+  }
+  war.quake = 0.35;
 }
 
 // One cut of the twin blades: light, and it hardly moves them, so the next one finds them too.
@@ -478,6 +522,7 @@ function places(war, x) {
 
 function moveFoe(war, warrior, foe, dt, him, place) {
   if (foe.carried) return; // he goes where the point goes
+  if (foe.stilled) return void Object.assign(foe, { state: "recover", t: 0, push: 0 }); // caught between two instants
   if (foe.flight) return flying(war, foe, dt);
   if (ENEMIES[foe.kind].tough) return updateWarlord(war, warrior, foe, dt, him, place);
   const { x, y } = him;
@@ -581,6 +626,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   const spot = places(war, x);
   // a run broken off lets the carried man drop
   for (const f of war.foes) if (f.carried && warrior.action?.carry !== f.id) Object.assign(f, { carried: false, state: f.state === "dead" ? "dead" : "tumble", t: 0.4, push: 0 });
+  if (warrior.action?.move !== "thousand") for (const f of war.foes) f.stilled = false;
   for (const foe of war.foes) moveFoe(war, warrior, foe, dt, { x, y, dir }, spot.get(foe.id));
   // a finishing blow that never came leaves him free to rise again
   if (!["execute", "impale"].includes(warrior.action?.name)) for (const f of war.foes) f.doomed = false;

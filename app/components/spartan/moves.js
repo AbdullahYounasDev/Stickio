@@ -57,6 +57,8 @@ const LEAN = {
   wheel: (t) => 34 * ramp(t, 0.05, 0.2) * (1 - ramp(t, 0.78, 1)),
   comet: (t) => 46 * ramp(t, 0.08, 0.2) * (1 - ramp(t, 0.62, 0.76)) - 14 * ramp(t, 0.76, 0.86) * (1 - ramp(t, 0.94, 1)),
   phalanx: (t) => -16 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.22, 0.28)) + 24 * ramp(t, 0.22, 0.3) * (1 - ramp(t, 0.85, 1)),
+  wrath: (t) => -18 * ramp(t, 0.16, 0.3) * (1 - ramp(t, 0.34, 0.4)) + 34 * ramp(t, 0.34, 0.42) * (1 - ramp(t, 0.82, 1)),
+  thousand: (t) => 34 * ramp(t, 0.08, 0.16) * (1 - ramp(t, 0.62, 0.7)) - 8 * ramp(t, 0.68, 0.76) * (1 - ramp(t, 0.9, 1)),
   judgement: (t) => -16 * ramp(t, 0.1, 0.3) * (1 - ramp(t, 0.45, 0.55)) + 42 * ramp(t, 0.45, 0.56) * (1 - ramp(t, 0.86, 1)),
 };
 
@@ -123,7 +125,7 @@ export function spartanPose(base, man) {
       roll = 38 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.82, 1));
     } else if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
     else if (action.move === "wheel") roll = 360 * ramp(t, 0.1, 0.8);
-    else if (ULTIMATES.has(action.move)) {
+    else if (ULTIMATES.has(action.move) && !twins) {
       // the shield stays square before him, towards the enemy, while he calls the power
       const up = ramp(t, 0.04, 0.14) * (1 - ramp(t, 0.9, 1));
       shield = [mix(shield[0], -66, up), mix(shield[1], -44, up)];
@@ -244,6 +246,20 @@ export function spartanPose(base, man) {
     shield = [mix(shield[0], -50, back), mix(shield[1], -50, back)];
     offAngle = mix(offAngle, 40, back);
   }
+  // Wrath of Olympus: up off the ground, knees drawn under him, and down again. The spear is
+  // out of his hand from the throw until he takes it up.
+  let thrownAway = false;
+  if (action?.name === "sword" && action.move === "wrath") {
+    const t = Math.min(1, action.t / SWORD.wrath.time);
+    const high = Math.sin(Math.PI * Math.max(0, Math.min(1, (t - 0.12) / 0.52)));
+    sink = -175 * high;
+    snap = high;
+    for (const [side, hip, knee] of [["right", -68, 96], ["left", 20, 84]]) {
+      const h = mix(base[`${side}Hip`], hip, high), k = mix(base[`${side}Knee`], knee, high);
+      Object.assign(legs, { [`${side}Hip`]: h, [`${side}Knee`]: k, [`${side}Ankle`]: -90 - h - k });
+    }
+    thrownAway = t > 0.38 && t < 0.82;
+  }
   // The boot: knee up, drive the heel through, and back.
   if (action?.name === "kick") {
     const up = ramp(action.t, 0, 0.1) * (1 - ramp(action.t, 0.3, 0.45));
@@ -302,6 +318,7 @@ export function spartanPose(base, man) {
     ...legs,
   };
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
+  if (thrownAway) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield") && !twins, helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.
   // the other blade: not while that hand is at the axe or the javelin, nor when both are lost

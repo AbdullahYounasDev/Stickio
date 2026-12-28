@@ -142,7 +142,7 @@ function execution(fx, state, was, dt) {
 }
 
 // The three ultimates, each with its own light.
-function ultimate(fx, move, { now, passed, x, y, dir, dt, state }) {
+function ultimate(fx, move, { now, passed, x, y, dir, dt, state, was }) {
   const gather = (count, color) => {
     // power drawn in from all around him
     for (let i = 0; i < amount(fx, count); i++) {
@@ -151,11 +151,12 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state }) {
     }
   };
   if (passed(0)) {
-    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT" }[move], "#ffd35a");
-    if (move !== "judgement") [fx.dark, fx.darkLasts] = [1.6, 1.6];
+    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT", wrath: "WRATH OF OLYMPUS", thousand: "THOUSAND CUTS" }[move], "#ffd35a");
+    // (Thousand Cuts darkens the world itself, behind him: scene/compose.js)
+    if (move !== "judgement" && move !== "thousand") [fx.dark, fx.darkLasts] = [1.6, 1.6];
     ring(fx, x, y + 6, { radius: 170, color: "#ffc94a", flat: 0.24, width: 12, life: 0.6 });
   }
-  if (now < SWORD[move].at) gather(move === "comet" ? 4 : 3, move === "judgement" ? "#9ad0ff" : "#ffc94a");
+  if (now < SWORD[move].at) gather(move === "comet" ? 4 : 3, move === "judgement" || move === "wrath" ? "#9ad0ff" : "#ffc94a");
 
   if (move === "comet") {
     if (passed(0.16)) {
@@ -179,6 +180,38 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state }) {
         burst(fx, charge.x + side * charge.front, y + 14, { count: 5, color: "#ffc94a", speed: 240, size: 5, life: 0.4, angle: Math.PI / 2, fan: 2 });
         mote(fx, { x: charge.x + side * between(0, charge.front), y: y + between(10, 160), vy: between(60, 160), life: 0.5, size: between(2, 5), color: "#ffe08a" });
       }
+    }
+  } else if (move === "wrath") {
+    const w = state.war.wrath;
+    if (!w) return;
+    if (now > 0.12 && now < 0.5) ring(fx, w.x, w.y + 4, { radius: 360 * (1 - now), color: "#9ad0ff", flat: 0.22, width: 4, life: 0.08 });
+    if (now > 0.24 && now < 0.38) bolt(fx, [w.from.x + between(-90, 90), w.from.y + 460], [w.from.x, w.from.y], { color: "#bfe3ff", width: 3, life: 0.1 });
+    // lightning rides the spear down
+    if (now > 0.38 && now < 0.5) bolt(fx, [w.from.x + between(-40, 40), w.from.y + 500], [w.x, w.y], { color: "#bfe3ff", width: 5, life: 0.14 });
+    if (passed(SWORD.wrath.at)) {
+      slam(fx, w.x, w.y);
+      flash(fx, 0.7, "#e8f4ff");
+      fx.freeze = Math.max(fx.freeze, 0.18);
+      pillar(fx, w.x, w.y, { height: 900, color: "#9ad0ff", delay: 0, life: 0.8 });
+      [0.04, 0.14, 0.25].forEach((delay, n) => ring(fx, w.x, w.y + 70, { radius: 170 + n * 90, color: n % 2 ? "#ffe08a" : "#9ad0ff", width: 14 - n * 3, life: 0.55, delay }));
+      // and it forks out along the ground to all of them
+      for (let i = 0; i < (fx.low ? 4 : 10); i++) bolt(fx, [w.x, w.y + 20], [w.x + (i % 2 ? 1 : -1) * between(90, 360), w.y + between(0, 130)], { color: "#9ad0ff", width: 3, life: 0.3, delay: i * 0.02 });
+      burst(fx, w.x, w.y + 40, { count: 110, color: "#cfe8ff", speed: 760, size: 6, life: 0.8, gravity: 600 });
+    }
+  } else if (move === "thousand") {
+    const c = state.war.cuts;
+    if (!c) return;
+    // each flash: a line of light where he went, and two cuts where he arrives
+    if (c.at < 0.66 && c.leg !== was.war.cuts?.leg) {
+      bolt(fx, [c.x + c.from, c.y + 100], [c.x + c.to, c.y + 100], { color: "#ffd23a", width: 3, life: 0.2 });
+      cross(fx, c.x + c.to, c.y + 100, { size: 115, color: c.leg % 2 ? "#ff5a1f" : "#ffd23a", life: 0.28 });
+      burst(fx, c.x + c.to, c.y + 100, { count: 14, color: "#fff1b8", speed: 420 });
+    }
+    if (passed(SWORD.thousand.at)) {
+      flash(fx, 0.5, "#fff1b8");
+      fx.freeze = Math.max(fx.freeze, 0.16);
+      const stops = fx.low ? 3 : 8;
+      for (let i = 0; i < stops; i++) cross(fx, c.x + between(-260, 260), c.y + between(60, 150), { size: between(60, 130), color: i % 2 ? "#ff5a1f" : "#ffd23a", life: between(0.25, 0.45) });
     }
   } else {
     const sky = state.war.sky;
@@ -262,7 +295,7 @@ export function direct(fx, before, after, dt) {
 
     const passed = (moment) => then < moment && now >= moment;
 
-    if (ULTIMATES.has(move)) ultimate(fx, move, { now, passed, x, y, dir, dt, state: after });
+    if (ULTIMATES.has(move)) ultimate(fx, move, { now, passed, x, y, dir, dt, state: after, was: before });
     else if (passed(SWORD[move].at)) stroke(fx, move, is.fury, x, y, dir);
 
     if (move === "wheel") {

@@ -13,7 +13,7 @@ import { knockPose } from "../spartan/knock";
 import { spartanPose, STANCE } from "../spartan/moves";
 import Spartan from "../spartan/Spartan";
 import FoundScene, { FoundNames } from "../spartan/FoundScene";
-import { CometFlame, Phalanx, SkySword } from "../spartan/Ultimates";
+import { CometFlame, Phalanx, SkySword, ThrownSpear } from "../spartan/Ultimates";
 
 export const SCALE = 0.75; // size of the man in the scene
 
@@ -53,7 +53,10 @@ export function composeScene(man, width) {
   // the wheel and the comet leave copies of him hanging in the air behind
   // the twins leave fading copies of him too: fewer on a phone
   const storm = man.warrior.weapon === "twins" && ["slice", "cross", "flurry", "rush"].includes(move) && through > 0.1 && through < 0.85;
-  const echoes = storm ? (man.lite ? [1.4] : [2.6, 1.7, 0.8]) : !man.lite && (charging || (move === "wheel" && through > 0.12 && through < 0.8)) ? [4, 3, 2, 1] : [];
+  // Thousand Cuts: he flashes from one to the next, leaving himself behind
+  const cuts = man.war.cuts;
+  const flashes = cuts && cuts.at < 0.66 && Math.abs(cuts.to - cuts.from) > 1 ? cuts : null;
+  const echoes = flashes ? [] : storm ? (man.lite ? [1.4] : [2.6, 1.7, 0.8]) : !man.lite && (charging || (move === "wheel" && through > 0.12 && through < 0.8)) ? [4, 3, 2, 1] : [];
 
   const hero = (
     <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${thrown ? thrown.roll : gear?.roll ?? 0} 0 -30)`}>
@@ -68,8 +71,11 @@ export function composeScene(man, width) {
       <BattleScene war={man.war} camera={camera} width={view.width} ground={ground} time={man.time} />
       {man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={ground} time={man.time} scale={SCALE} lite={man.lite} />}
       {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : storm ? 24 : 40)} 0)`} opacity={storm ? 0.34 - n * 0.09 : 0.5 - n * 0.09}>{hero}</g>)}
+      {/* the world goes dark around him; he does not */}
+      {cuts && <rect x="-200" y={view.top - 200} width={view.width + 400} height="2400" fill="#14061c" opacity={0.68 * Math.max(0, Math.min(1, (cuts.at - 0.11) * 12, (1 - cuts.at) * 7))} />}
+      {flashes && (man.lite ? [1] : [1, 2, 3]).map((n) => <g key={`f${n}`} transform={`translate(${flashes.offset - Math.sign(flashes.to - flashes.from) * Math.min(n * 48, Math.abs(flashes.offset - flashes.from))} 0)`} opacity={0.45 - n * 0.1}>{hero}</g>)}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
-      {hero}
+      {cuts ? <g transform={`translate(${cuts.offset} 0)`}>{hero}</g> : hero}
       {man.warrior.annoyed > 0 && !man.warrior.dead && (
         <g transform={`translate(${x + forward * 26} ${pelvisY - 98}) scale(${1 + Math.sin(man.time * 20) * 0.14})`} fill="none" strokeLinecap="round">
           <path d="M-10 -3 Q-3 -3 -3 -10 M3 -10 Q3 -3 10 -3 M10 3 Q3 3 3 10 M-3 10 Q-3 3 -10 3" stroke="#3a0a08" strokeWidth="6" />
@@ -81,6 +87,7 @@ export function composeScene(man, width) {
       <Stones broken={man.war.broken} camera={camera} width={view.width} ground={ground} />
       <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={ground} time={man.time} />
       <FoundNames gear={man.war.gear} taking={man.warrior.taking} camera={camera} width={view.width} ground={ground} />
+      {man.war.wrath && <ThrownSpear wrath={man.war.wrath} camera={camera} ground={ground} />}
       {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
       <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={ground} />
       <Weather lite={man.lite} width={view.width} top={view.top} time={man.time} camera={camera} />

@@ -50,8 +50,8 @@ export const NEW_SHIELD_AFTER = 20; // seconds after it breaks
 // (the spear hits less often than the sword, from further off)
 // The found weapons are prizes: by the second, the spear does about 35% more than the sword
 // and the twin blades half as much again (they cut two to four times a stroke).
-export const DAMAGE = { slice: 13, cross: 13, flurry: 8, xslash: 34, rush: 16, cyclone: 16, jab: 38, drive: 46, pierce: 68, joust: 40, slam: 70, skewer: 80, cut: 20, thrust: 25, spin: 35, wheel: 55, dive: 40, javelin: 50, comet: 125, phalanx: 120, judgement: 150 };
+export const DAMAGE = { slice: 13, cross: 13, flurry: 8, xslash: 34, rush: 16, cyclone: 16, jab: 38, drive: 46, pierce: 68, joust: 40, slam: 70, skewer: 80, cut: 20, thrust: 25, spin: 35, wheel: 55, dive: 40, wrath: 160, thousand: 150, javelin: 50, comet: 125, phalanx: 120, judgement: 150 };
 export const HEAVY = 40; // a blow this strong stops an enemy mid-swing
 export const HEADSHOT = 1.6; // a javelin in the head does this much more
 // How often a killing sword stroke of each kind takes the head off (see dismember.js).
-export const BEHEADS = { slice: 0.15, cross: 0.25, flurry: 0.2, rush: 0.25, cyclone: 0.3, cut: 0.35, spin: 0.7, wheel: 0.6, dive: 0.35, comet: 0.7, phalanx: 0.6, judgement: 0.8, reap: 0.85 };
+export const BEHEADS = { slice: 0.15, cross: 0.25, flurry: 0.2, rush: 0.25, cyclone: 0.3, cut: 0.35, spin: 0.7, wheel: 0.6, dive: 0.35, comet: 0.7, phalanx: 0.6, judgement: 0.8, wrath: 0.5, thousand: 0.7, reap: 0.85 };

@@ -27,19 +27,24 @@ export const SWORD = {
   comet: { time: 1.45, at: 0.16, sound: "lunge", keys: [[0.1, 20, -118, 88], [0.18, -88, -4, 90], [0.64, -88, -4, 90], [0.74, -50, -8, 142], [0.88, -172, -8, 0]] }, // running
   phalanx: { time: 1.9, at: 0.25, sound: "warcry", keys: [[0.1, -174, -8, 0], [0.22, -184, -12, -12], [0.3, -88, -4, 90], [0.88, -88, -4, 90]] }, // many
   judgement: { time: 2, at: 0.55, sound: "spin", keys: [[0.14, -176, -6, 0], [0.44, -190, -10, -6], [0.55, -54, -8, 122], [0.84, -44, -12, 140]] }, // one
+  // Wrath of Olympus, the spear's: he leaps, hurls it down as lightning, and takes it up again
+  wrath: { time: 1.8, at: 0.5, sound: "lunge", keys: [[0.12, 34, -104, 90], [0.3, -188, -44, 104], [0.4, -62, -4, 136], [0.62, -46, -12, 138], [0.86, -40, -40, 90]] },
+  // Thousand Cuts, the twins': through every one of them, then stillness, and they fall
+  thousand: { time: 2.1, at: 0.8, sound: "twinFlurry", keys: [[0.1, 26, -112, 90], [0.18, -100, -4, 82], [0.26, 24, -112, 90], [0.34, -106, -4, 100], [0.42, 24, -112, 90], [0.5, -96, -4, 82], [0.6, 24, -112, 90], [0.68, -48, -26, 150], [0.9, -48, -26, 150]], off: [[0.1, -96, -4, 104], [0.18, 24, -112, 92], [0.26, -104, -4, 78], [0.34, 24, -112, 92], [0.42, -96, -6, 96], [0.5, 24, -112, 92], [0.6, -100, -4, 80], [0.68, -30, -30, 140], [0.9, -30, -30, 140]] },
 };
 
 export const CHAIN_WINDOW = 0.6; // how long after a stroke the next press still continues it
 export const FURY_NEEDS = 5; // strokes in a row before Spartan Fury is ready
 export const WHEEL_LEAP = 390;
-export const ULTIMATES = new Set(["comet", "phalanx", "judgement"]);
+export const ULTIMATES = new Set(["comet", "phalanx", "judgement", "wrath", "thousand"]);
 export const TAUNT = { after: 5, time: 2.8, taps: [0.12, 0.26, 0.4], cry: 0.55 }; // standing still
 
 // Which move a press of the sword gives, from what he is doing at that moment.
 // foes: how many enemies are around him.
 // weapon: the one in his hand (weapons.js), which names the rest of the strokes.
 export function chooseStrike({ fury, grounded, running, chain, foes, weapon }) {
-  if (grounded && fury >= FURY_NEEDS) return running ? "comet" : foes >= 2 ? "phalanx" : "judgement";
+  // (the found weapons each have one of their own)
+  if (grounded && fury >= FURY_NEEDS) return weapon.ultimate ?? (running ? "comet" : foes >= 2 ? "phalanx" : "judgement");
   if (!grounded) return weapon.air;
   if (running) return weapon.running;
   return weapon.chain[chain % weapon.chain.length]; // pressing again quickly moves along the chain

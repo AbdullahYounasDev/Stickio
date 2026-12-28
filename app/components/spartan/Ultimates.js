@@ -5,6 +5,7 @@ import { WARRIOR } from "./controller";
 import { spartanPose, STANCE } from "./moves";
 import Spartan from "./Spartan";
 
+import LongSpear from "./equipment/LongSpear";
 const GOLD = "#ffd35a";
 
 // Ghosts of the old Spartans charge out of him, both ways. One is drawn; the rest copy it.
@@ -52,6 +53,24 @@ export function SkySword({ sky, camera, ground }) {
       <rect x="-11" y="-380" width="22" height="82" rx="5" fill="#a8551a" stroke={GOLD} strokeWidth="4" />
       <circle cy="-394" r="20" fill={GOLD} stroke="#a8551a" strokeWidth="5" />
       <circle cy="-300" r="9" fill="#ff3b2a" />
+    </g>
+  );
+}
+
+// The spear he has hurled: from the top of his leap down to the mark, and standing there.
+export function ThrownSpear({ wrath: { x, y, at, from, dir }, camera, ground }) {
+  if (at < 0.38 || at > 0.82) return null;
+  const u = Math.min(1, (at - 0.38) / 0.12) ** 2;
+  const px = from.x + (x - from.x) * u - camera, py = ground - (from.y + (y - from.y) * u);
+  // the art points up from the grip: turned to point along its fall, then leaning where it stuck
+  const turn = u < 1 ? (Math.atan2(x - from.x, y - from.y) * 180) / Math.PI : 180 - dir * 12;
+  return (
+    <g transform={`translate(${px} ${py}) rotate(${turn}) scale(1.5)`} opacity={Math.min(1, (0.82 - at) / 0.08)}>
+      {/* stuck in the earth it is held further back, so that the point is under it */}
+      <g transform={`translate(0 ${u < 1 ? 0 : 150})`}>
+        <ellipse cy="-90" rx="13" ry="125" fill="#bfe3ff" opacity="0.55" />
+        <LongSpear />
+      </g>
     </g>
   );
 }

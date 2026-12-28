@@ -53,6 +53,9 @@ export function spartanSounds(before, after) {
       if (move === "comet" && passed(0.64)) sounds.push("slam");
       if (move === "phalanx" && passed(0.25)) sounds.push("slam");
       if (move === "judgement" && passed(0.55)) sounds.push("slam", "break");
+      if (move === "wrath" && passed(0.38)) sounds.push("spearLunge");
+      if (move === "wrath" && passed(0.5)) sounds.push("slam", "spearHeavy", "break");
+      if (move === "thousand" && passed(0.8)) sounds.push("twinCrash", "slam");
       if (passed(SWORD[move].at)) sounds.push(SWORD[move].sound);
     } else if (name === "kick") {
       if (passed(0.2)) sounds.push("throw");
@@ -138,6 +141,7 @@ export function warSounds(before, after) {
     if (foe.health < was.health) sounds.push(foe.health <= 0 && !foe.beheaded && !boss ? "enemyDeath" : "strikeHit");
     if ((foe.beheaded && !was.beheaded) || Object.keys(foe.lost).length > Object.keys(was.lost).length) sounds.push("behead");
   }
+  if (after.cuts && after.cuts.at < 0.66 && after.cuts.leg !== before.cuts?.leg) sounds.push("twinCut");
   if (after.charge && !before.charge) sounds.push("armyCry"); // the phalanx is loosed
   if (after.trophy && !before.trophy) sounds.push("slam");
   if (after.level > before.level) sounds.push("levelUp");

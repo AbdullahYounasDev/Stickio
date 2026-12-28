@@ -95,6 +95,8 @@ const TWIN_STEPS = { slice: [[0.14, 0.6, 250]], cross: [[0.18, 0.64, 260]], flur
 function braced(stroke, phase) {
   if (stroke === "comet") return phase < 0.16 || (phase > 0.62 && phase < 0.76) ? 0.9 : 0;
   if (stroke === "phalanx") return phase > 0.22 && phase < 0.45 ? 0.85 : 0;
+  if (stroke === "wrath") return phase < 0.13 || (phase > 0.62 && phase < 0.8) ? 0.9 : 0;
+  if (stroke === "thousand") return phase > 0.66 && phase < 0.9 ? 0.6 : 0;
   return stroke === "judgement" && phase > 0.54 && phase < 0.84 ? 0.9 : 0;
 }
 
@@ -261,6 +263,8 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       // and as the sword from the sky falls
       const falling = warrior.action?.move === "judgement" ? warrior.action.t / SWORD.judgement.time : 0;
       if (falling > 0.43 && falling < 0.56) dt *= 0.45;
+      const hurled = warrior.action?.move === "wrath" ? warrior.action.t / SWORD.wrath.time : 0;
+      if (hurled > 0.39 && hurled < 0.5) dt *= 0.45; // and as the spear comes down
       const spearing = warrior.action?.name === "impale" ? warrior.action.t : null;
       if (spearing !== null && spearing > IMPALE.jump - 0.04 && spearing < IMPALE.pierce + 0.14) dt *= 0.3;
       // a moment to take in a new weapon
@@ -336,7 +340,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       // Behind a raised shield he keeps facing the enemy, and steps back without turning.
       // Calling an ultimate, he first turns to those it is meant for.
       const guarding = held.has("Block") && !trip && !stroke && crouch < 0.5;
-      const calling = ((stroke === "judgement" || stroke === "phalanx") && warrior.action.t < 0.05) || (warrior.action?.name === "hurl" && warrior.action.t < 0.05);
+      const calling = (["judgement", "phalanx", "wrath", "thousand"].includes(stroke) && warrior.action.t < 0.05) || (warrior.action?.name === "hurl" && warrior.action.t < 0.05);
       const foe = (guarding || calling) && nearest(war.foes, x);
       if (foe) dir = Math.sign(foe.x - x) || dir;
       if (warrior.step) [move, boost] = [-dir, STEP.speed]; // back, still facing them
