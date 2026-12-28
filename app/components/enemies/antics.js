@@ -12,7 +12,7 @@ export const RUSH_FROM = 330, RUSH = 1.8; // from further off than this a swords
 const living = (f) => f.state !== "dead" && !ENEMIES[f.kind].tough;
 
 // Off his feet. fall: which way he goes down; speed: how fast he is sent, signed.
-function tumble(foe, fall, speed, hop) {
+export function tumble(foe, fall, speed, hop) {
   Object.assign(foe, { state: "tumble", t: 0, fall, push: speed, hop, hit: false, guard: 0, rushing: false, walk: 0 });
 }
 

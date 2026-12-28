@@ -272,6 +272,15 @@ export function direct(fx, before, after, dt) {
     if (move === "dive" && !is.action.struck && now > 0.3) burst(fx, x, y + 120, { count: 5, color: "#ffc94a", speed: 80, size: 6, life: 0.3, gravity: -200, streak: false });
   }
 
+  // a strong hit of the spear: the picture holds an instant
+  const { heavy } = after.war;
+  if (heavy && heavy.id !== before.war.heavy?.id) {
+    fx.freeze = Math.max(fx.freeze, 0.09);
+    ring(fx, heavy.x, heavy.y, { radius: 90, color: "#fff6d8", width: 11, life: 0.24 });
+    ring(fx, heavy.x, after.drawY + 6, { radius: 140, color: "#ffb04a", flat: 0.22, width: 9, life: 0.4 });
+    burst(fx, heavy.x, heavy.y, { count: 30, color: "#ffc94a", speed: 520, angle: heavy.dir > 0 ? 0 : Math.PI, fan: 1.6 });
+    burst(fx, heavy.x, after.drawY + 8, { count: 18, color: "#c9a271", speed: 200, size: 6, life: 0.55, angle: Math.PI / 2, fan: 2.6, streak: false });
+  }
   // the point goes in, and comes out behind them
   const stab = after.war.stabbed;
   if (stab && stab.id !== before.war.stabbed?.id) {

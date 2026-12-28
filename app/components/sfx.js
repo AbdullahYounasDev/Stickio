@@ -135,6 +135,8 @@ const SOUNDS = {
   spearJab: () => { air({ length: 0.14, from: 1800, to: 5200, level: 0.42, q: 5, attack: 0.04 }); tone({ length: 0.08, from: 300, to: 190, level: 0.14, type: "triangle" }); grunt(165, 0.05); },
   spearDrive: () => { air({ length: 0.2, from: 900, to: 4400, level: 0.45, q: 4, attack: 0.07 }); tone({ length: 0.12, from: 240, to: 140, level: 0.18, type: "triangle" }); grunt(140, 0.09); },
   spearLunge: () => { grunt(122, 0.17); air({ length: 0.3, from: 700, to: 5200, level: 0.55, q: 3.5, attack: 0.1 }); tone({ length: 0.2, from: 200, to: 90, level: 0.25, type: "triangle" }); ring(2700, 0.02, 0.2, 0.12); },
+  // a strong one: a deep boom under a crack, and the low ring of the shaft
+  spearHeavy: () => { tone({ length: 0.34, from: 120, to: 34, level: 0.75, type: "sine" }); tone({ length: 0.22, from: 190, to: 52, level: 0.35, type: "square" }); air({ length: 0.14, from: 2600, to: 200, level: 0.55, q: 1.2 }); ring(230, 0.05, 0.45, 0.04); },
   spearHit: () => { tone({ length: 0.09, from: 520, to: 120, level: 0.4, type: "square" }); air({ length: 0.07, from: 4200, to: 900, level: 0.4 }); tone({ at: 0.05, length: 0.22, from: 210, to: 180, level: 0.1, type: "triangle" }); },
   // The twin blades: thin, quick whisks, one after another, and a bright double tick as they bite.
   twinCut: () => { air({ length: 0.07, from: 3200, to: 7800, level: 0.36, q: 7, attack: 0.02 }); air({ at: 0.07, length: 0.07, from: 3600, to: 8400, level: 0.32, q: 7, attack: 0.02 }); grunt(190, 0.04); },

@@ -197,6 +197,31 @@ export function spartanPose(base, man) {
     tilt = -18 * cry;
   }
 
+  const legs = {};
+  // With the spear the whole body strikes: he coils over the back foot, then steps deep, the
+  // hips and shoulders turning, the back leg driving, the cloak snapping out behind.
+  let sink = 0, twist = 0, snap = 0;
+  if (spear && action?.name === "sword" && !ULTIMATES.has(action.move) && action.move !== "skewer" && !air) {
+    const { time, at } = SWORD[action.move];
+    const t = Math.min(1, action.t / time);
+    const hit = action.move === "joust" ? 0.76 : at; // the run ends in the slam
+    const coil = action.move === "joust" ? 0 : ramp(t, 0, hit - 0.1) * (1 - ramp(t, hit - 0.08, hit + 0.04));
+    const lunge = ramp(t, hit - 0.08, hit + 0.08) * (1 - ramp(t, 0.82, 1));
+    const deep = { jab: 0.8, drive: 0.9, pierce: 1.15, joust: 0.9 }[action.move];
+    const step = lunge * deep;
+    const leg = (side, hip, knee, toe) => {
+      const h = mix(mix(base[`${side}Hip`], side === "right" ? -14 : 8, coil), hip, step);
+      const k = mix(mix(base[`${side}Knee`], side === "right" ? 24 : 50, coil), knee, step);
+      Object.assign(legs, { [`${side}Hip`]: h, [`${side}Knee`]: k, [`${side}Ankle`]: -90 - h - k + toe * step });
+    };
+    leg("right", -56, 62, 0);
+    leg("left", 44, 6, 26);
+    sink = 10 * coil + 22 * step;
+    twist = coil;
+    snap = lunge;
+    spine -= 10 * coil;
+    shield = [mix(mix(shield[0], -82, coil), 26, step * 0.8), mix(mix(shield[1], -40, coil), -84, step * 0.8)]; // shoulders turn
+  }
   // The quick step back: weight thrown onto the rear foot, blades left out in front.
   if (man.warrior.step) {
     const back = Math.sin((Math.PI * man.warrior.step.t) / STEP.time);
@@ -206,7 +231,6 @@ export function spartanPose(base, man) {
     offAngle = mix(offAngle, 40, back);
   }
   // The boot: knee up, drive the heel through, and back.
-  const legs = {};
   if (action?.name === "kick") {
     const up = ramp(action.t, 0, 0.1) * (1 - ramp(action.t, 0.3, 0.45));
     const out = ramp(action.t, 0.09, 0.16) * (1 - ramp(action.t, 0.26, 0.36));
@@ -268,7 +292,7 @@ export function spartanPose(base, man) {
   // While a javelin is in his hand it is no longer in the case.
   // the other blade: not while that hand is at the axe or the javelin, nor when both are lost
   const off = twins && has("sword") && !dead && !["execute", "impale", "hurl", "javelin"].includes(action?.name) && !man.warrior.trophy ? offAngle : null;
-  return { pose, gear: { off, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+  return { pose, gear: { sink, twist, snap, off, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
     front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

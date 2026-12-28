@@ -13,7 +13,7 @@ export const SWORD = {
   jab: { time: 0.42, at: 0.36, sound: "spearJab", keys: [[0.24, 28, -112, 90], [0.44, -80, -6, 91], [0.64, -76, -10, 91]] },
   drive: { time: 0.48, at: 0.4, sound: "spearDrive", keys: [[0.28, -168, -96, 96], [0.5, -102, -6, 101], [0.72, -98, -10, 102]] }, // over the shoulder
   pierce: { time: 0.64, at: 0.42, sound: "spearLunge", keys: [[0.34, 46, -104, 88], [0.52, -92, -2, 91], [0.82, -90, -2, 92]] }, // all his weight behind it
-  joust: { time: 0.72, at: 0.18, sound: "spearLunge", keys: [[0.12, 24, -116, 90], [0.24, -50, -58, 90], [0.68, -54, -52, 90], [0.82, -88, -4, 90]] }, // running
+  joust: { time: 0.72, at: 0.18, sound: "spearLunge", keys: [[0.12, 24, -116, 90], [0.24, -72, -34, 82], [0.66, -98, -30, 76], [0.8, -44, -8, 126], [0.9, -44, -8, 128]] }, // running: up on the point, and down
   skewer: { time: 0.52, at: 0.3, sound: "spearDrive", keys: [[0.24, -176, -62, 132], [0.46, -82, -14, 142], [0.8, -58, -20, 148]] }, // from the air
   // (cuts: the moments a blade lands; each is counted, however far apart the frames are)
   // The twin blades: keys for the right hand, off for the left, and quick.

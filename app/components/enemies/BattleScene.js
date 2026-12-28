@@ -62,6 +62,21 @@ function Yield({ foe }) {
   );
 }
 
+const warningAt = ({ kind, state }) => -188 * ENEMIES[kind].size - (state === "leap" || ENEMIES[kind].size > 1 ? 34 : 4);
+
+// What to do about the blows coming, by itself: painted again over the effects.
+export function Warnings({ war, camera, ground, time }) {
+  return (
+    <g>
+      {war.foes.filter((f) => f.state === "windup" || f.state === "leap").map((foe) => (
+        <g key={foe.id} transform={`translate(${foe.x - camera} ${ground - foe.y})`}>
+          <Warning cue={foe.state === "leap" ? "move" : cueOf(foe)} y={warningAt(foe)} time={time} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
 // ground: screen height of world level 0.
 export default function BattleScene({ war, camera, width, ground, time }) {
   const seen = (thing) => thing.x > camera - 220 && thing.x < camera + width + 220;
@@ -113,8 +128,8 @@ export default function BattleScene({ war, camera, width, ground, time }) {
               <text y={-178 * size + 36} textAnchor="middle" fontSize="15" fontWeight="bold" fontFamily="Georgia, serif" letterSpacing="1" fill="#ffd35a" stroke="#1c0704" strokeWidth="4" paintOrder="stroke">WEAK: SPEAR HIM!</text>
             )}
             {/* what to do about the blow that is coming */}
-            {foe.state === "windup" && <Warning cue={cueOf(foe)} y={-188 * size - (boss ? 34 : 4)} time={time} />}
-            {foe.state === "leap" && <Warning cue="move" y={-188 * size - 34} time={time} />}
+            {foe.state === "windup" && <Warning cue={cueOf(foe)} y={warningAt(foe)} time={time} />}
+            {foe.state === "leap" && <Warning cue="move" y={warningAt(foe)} time={time} />}
           </g>
         );
       })}

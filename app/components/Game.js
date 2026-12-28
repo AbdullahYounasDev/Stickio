@@ -17,6 +17,7 @@ import { MARCH, RUN_SPEED, updateWarrior, WARRIOR } from "./spartan/controller";
 import { knockSpeed } from "./spartan/knock";
 import { PowerGauge } from "./spartan/Effects";
 import { BATTLE, updateBattle } from "./enemies/battle";
+import { Warnings } from "./enemies/BattleScene";
 import { ENEMIES, HEALTH, SHIELD } from "./enemies/types";
 import { heatAfterFall } from "./enemies/difficulty";
 import { STANCE } from "./spartan/moves";
@@ -91,7 +92,6 @@ const nearest = (foes, x) => foes.filter((f) => f.state !== "dead" && Math.abs(f
 function braced(stroke, phase) {
   if (stroke === "comet") return phase < 0.16 || (phase > 0.62 && phase < 0.76) ? 0.9 : 0;
   if (stroke === "phalanx") return phase > 0.22 && phase < 0.45 ? 0.85 : 0;
-  if (stroke === "pierce") return phase > 0.4 && phase < 0.82 ? 0.45 : 0; // a deep lunge
   return stroke === "judgement" && phase > 0.54 && phase < 0.84 ? 0.9 : 0;
 }
 
@@ -195,6 +195,13 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       const s = height / view.height;
       const camera = state.camera ?? state.x - view.width / 2;
       drawFx(ctx, fx, { s, width, height, at: (x, y) => [(x - camera) * s, (GROUND + state.lift - y - view.top) * s] });
+      // and what warns him of a blow stays on top of all of it
+      ctx.save();
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.setTransform(s, 0, 0, s, (width - view.width * s) / 2, -view.top * s);
+      paintTree(ctx, <Warnings war={state.war} camera={camera} ground={GROUND + state.lift} time={state.time} />);
+      ctx.restore();
     };
 
     const resize = () => {

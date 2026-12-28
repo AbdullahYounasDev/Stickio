@@ -12,11 +12,11 @@ export const untouchable = (warrior) => Boolean(warrior.step) && warrior.step.t 
 // chain: three strokes, pressed one after another. running and air: what a press gives then.
 // length: from the grip to the point. noShield: it takes both hands, and Shield steps back.
 // fury: how much of a step towards Spartan Fury one stroke is.
-// boss: how much of its strokes' harm the Warlord takes (balanced by simulated fights).
+// boss: how much of its strokes' harm the Warlord takes (so that the Warlord is still a real fight).
 export const WEAPONS = {
   sword: { name: "Xiphos", lost: "sword", chain: ["cut", "thrust", "spin"], running: "wheel", air: "dive", length: SWORD_LENGTH },
-  spear: { name: "Long Spear", lost: "spear", chain: ["jab", "drive", "pierce"], running: "joust", air: "skewer", length: SPEAR_LENGTH, boss: 0.65 },
-  twins: { name: "Twin Blades", lost: "blades", chain: ["slice", "cross", "flurry"], running: "rush", air: "cyclone", length: TWIN_LENGTH, noShield: true, fury: 0.6, boss: 1.15 },
+  spear: { name: "Long Spear", lost: "spear", chain: ["jab", "drive", "pierce"], running: "joust", air: "skewer", length: SPEAR_LENGTH, boss: 0.62 },
+  twins: { name: "Twin Blades", lost: "blades", chain: ["slice", "cross", "flurry"], running: "rush", air: "cyclone", length: TWIN_LENGTH, noShield: true, fury: 0.6, boss: 0.9 },
 };
 
 export const weaponOf = (warrior) => WEAPONS[warrior.weapon] ?? WEAPONS.sword;

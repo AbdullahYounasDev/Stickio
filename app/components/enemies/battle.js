@@ -6,7 +6,7 @@ import { HURL, IMPALE } from "../spartan/impale";
 import { WEAPONS } from "../spartan/weapons";
 import { dropFinds, updateFinds } from "../spartan/finds";
 import { blow, dent } from "./blows";
-import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumbling } from "./antics";
+import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumble, tumbling } from "./antics";
 import { parry, spearable, updateAxe, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
 import { CHARGE_SPEED, LOCKED, spearMoves, updateSpears } from "./spear";
@@ -14,7 +14,11 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null };
+// Run through by the third stroke: up on the point, then away into those behind.
+const THROWN = { lift: 0.13, lasts: 0.5, speed: 720, up: 52, arc: 70, into: 62 };
+// Carried on the point of a running man, then put into the ground.
+const CARRIED = { ahead: 186, up: 60, until: 0.7 };
 // the very first enemy a new player meets
 const GENTLE = { health: 60, speed: 85, damage: 4, shieldDamage: 4, windup: 0.85, recover: 0.9, fromBehind: 0 };
 
@@ -118,6 +122,7 @@ function swordBlows(war, warrior, x, y, dir) {
   if (action?.name !== "sword") return;
   const { move, t, struck } = action;
   const at = t / SWORD[move].time;
+  if (action.carry !== undefined) carry(war, warrior, x, y, dir, at);
   const hits = action.hits ?? [];
   let low = -20, high = 145; // how far behind and ahead the blade reaches
   let centre = x, facing = dir;
@@ -209,6 +214,50 @@ function slash(war, warrior, reached, x, dir, mark) {
   warrior.action = { ...warrior.action, hits: [...hits, ...reached.map(mark)] };
 }
 
+// Something very heavy has landed: the picture holds, the ground shakes (effects and sound).
+const thud = (war, x, y, dir) => {
+  war.heavy = { id: war.next++, x, y, dir };
+  war.quake = Math.max(war.quake, 0.22);
+};
+
+// The one he carries goes where the point goes, and at the end of the run is slammed down.
+function carry(war, warrior, x, y, dir, at) {
+  const foe = war.foes.find((f) => f.id === warrior.action.carry && f.carried);
+  if (!foe) return;
+  if (at < CARRIED.until) {
+    Object.assign(foe, { x: x + dir * CARRIED.ahead, y: y + CARRIED.up, state: "tumble", t: 0.18, push: 0, fall: "back", dir: -dir });
+    return;
+  }
+  const floor = surface(foe.x) > PIT ? surface(foe.x) : y;
+  Object.assign(foe, { carried: false, y: floor });
+  wound(war, foe, Math.round(DAMAGE.slam * (BUILD_UP[warrior.fury] ?? 1)), x, "joust", false, 0);
+  if (foe.state !== "dead") Object.assign(foe, { state: "tumble", t: 0.45, push: 0, fall: "back" });
+  dent(war, foe.x, floor, 55);
+  thud(war, foe.x, floor + 30, dir);
+}
+
+// One frame in the air for a man thrown from the point. Those he flies into go down with him.
+function flying(war, foe, dt) {
+  const flight = { ...foe.flight, t: foe.flight.t + dt };
+  const { dir } = flight;
+  const up = Math.min(1, flight.t / THROWN.lift);
+  const u = Math.max(0, Math.min(1, (flight.t - THROWN.lift) / THROWN.lasts));
+  const speed = up < 1 ? 110 : THROWN.speed;
+  const floor = surface(foe.x) > PIT ? surface(foe.x) : foe.y;
+  if (surface(foe.x + dir * speed * dt) < floor + 60) foe.x += dir * speed * dt; // a wall stops him
+  foe.y = floor + THROWN.up * up * (1 - u) + Math.sin(Math.PI * u) * THROWN.arc;
+  foe.t = foe.state === "dead" ? foe.t + dt : Math.min(flight.t, 0.66);
+  for (const other of war.foes) {
+    if (other === foe || up < 1 || other.state === "dead" || other.state === "tumble" || other.carried || ENEMIES[other.kind].tough || Math.abs(other.x - foe.x) > THROWN.into) continue;
+    other.dir = -dir;
+    wound(war, other, 22, foe.x - dir * 40, "kick");
+    if (other.state !== "dead") tumble(other, "back", dir * 260, 38);
+    war.booted = (war.booted ?? 0) + 1;
+  }
+  foe.flight = u < 1 ? flight : null;
+  if (u >= 1) war.quake = Math.max(war.quake, 0.12);
+}
+
 // The spear's point goes into the nearest first, and only so many of them.
 function stab(war, warrior, reached, x, dir) {
   const { move, hits = [] } = warrior.action;
@@ -219,9 +268,28 @@ function stab(war, warrior, reached, x, dir) {
     if (parry(war, warrior, f, move, x)) continue;
     const near = (f.x - x) * dir < TOO_CLOSE && move !== "skewer";
     const power = (BUILD_UP[warrior.fury] ?? 1) * (near ? CRAMPED : 1);
-    wound(war, f, Math.round(DAMAGE[move] * power), x, move, false, near ? 0.3 : 2);
+    const { tough } = ENEMIES[f.kind];
+    let amount = Math.round(DAMAGE[move] * power);
+    // the first one met at a run is taken up on the point, to be slammed down later
+    const taken = move === "joust" && !tough && warrior.action.carry === undefined;
+    if (taken) amount = Math.min(amount, Math.max(0, f.health - 1));
+    wound(war, f, amount, x, move, false, near ? 0.3 : 0.8);
+    if (taken) {
+      f.carried = true;
+      warrior.action = { ...warrior.action, carry: f.id };
+      thud(war, f.x, f.y + 110, dir);
+      continue;
+    }
+    // the third stroke runs him through, and throws him into those behind
+    if (move === "pierce" && !tough) {
+      f.flight = { t: 0, dir };
+      f.push = 0;
+      if (f.state !== "dead") Object.assign(f, { state: "tumble", t: 0, hop: 0 });
+      f.fall = "back";
+    }
+    if (move === "pierce" || move === "skewer") thud(war, f.x, f.y + 112 * ENEMIES[f.kind].size, dir);
     // one who has got inside the point is driven back out to it (the Warlord is not moved so)
-    if (near && !ENEMIES[f.kind].tough && f.state !== "tumble") f.push = dir * (SPEAR_RANGE - (f.x - x) * dir) * 9; // (a push dies away as e^-9t)
+    if (near && !tough && f.state !== "tumble" && !f.flight) f.push = dir * (SPEAR_RANGE - (f.x - x) * dir) * 9; // (a push dies away as e^-9t)
     if (!near) war.stabbed = { id: war.next++, x: f.x, y: f.y + 112 * ENEMIES[f.kind].size, dir };
   }
   warrior.action = { ...warrior.action, hits: [...hits, ...struck.map((f) => f.id)] };
@@ -398,6 +466,8 @@ function places(war, x) {
 }
 
 function moveFoe(war, warrior, foe, dt, him, place) {
+  if (foe.carried) return; // he goes where the point goes
+  if (foe.flight) return flying(war, foe, dt);
   if (ENEMIES[foe.kind].tough) return updateWarlord(war, warrior, foe, dt, him, place);
   const { x, y } = him;
   const kind = ENEMIES[foe.kind];
@@ -498,6 +568,8 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   kicks(war, warrior, { x, y, dir }, (who, amount, from) => wound(war, who, amount, from, "kick"));
   javelinBlows(war, warrior);
   const spot = places(war, x);
+  // a run broken off lets the carried man drop
+  for (const f of war.foes) if (f.carried && warrior.action?.carry !== f.id) Object.assign(f, { carried: false, state: f.state === "dead" ? "dead" : "tumble", t: 0.4, push: 0 });
   for (const foe of war.foes) moveFoe(war, warrior, foe, dt, { x, y, dir }, spot.get(foe.id));
   // a finishing blow that never came leaves him free to rise again
   if (!["execute", "impale"].includes(warrior.action?.name)) for (const f of war.foes) f.doomed = false;

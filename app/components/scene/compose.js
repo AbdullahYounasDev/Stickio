@@ -34,8 +34,9 @@ export function composeScene(man, width) {
   const camera = man.camera ?? man.x - view.width / 2;
   const ground = GROUND + man.lift;
   const x = man.x - camera; // where the man is on screen
-  const pelvisY = ground - man.drawY - (height + 6 - (thrown?.sink ?? 0)) * SCALE;
+  const pelvisY = ground - man.drawY - (height + 6 - (thrown?.sink ?? 0) - (gear?.sink ?? 0)) * SCALE;
   let turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
+  turn *= 1 - 0.16 * (gear?.twist ?? 0); // shoulders turned away as he coils
   // A spinning slash turns him right round.
   const spin = gear?.spin ?? 1;
   if (spin !== 1) turn *= (spin < 0 ? -1 : 1) * Math.max(0.55, Math.abs(spin));
@@ -54,7 +55,7 @@ export function composeScene(man, width) {
 
   const hero = (
     <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${thrown ? thrown.roll : gear?.roll ?? 0} 0 -30)`}>
-      <Spartan pose={pose} gear={gear} time={man.time} wind={spin === 1 ? man.pace * (0.45 + 0.55 * man.run) : 1} facingLeft={turn < 0} />
+      <Spartan pose={pose} gear={gear} time={man.time} wind={spin === 1 ? Math.max(man.pace * (0.45 + 0.55 * man.run), gear?.snap ?? 0) : 1} facingLeft={turn < 0} />
     </g>
   );
 
