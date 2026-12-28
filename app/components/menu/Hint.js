@@ -5,7 +5,11 @@ const WORDS = {
   move: { say: "MOVE", keys: ["←", "→"], icon: "Wheel" },
   attack: { say: "ATTACK", keys: ["A"], icon: "Strike" },
   block: { say: "HOLD TO BLOCK", keys: ["D"], icon: "Block" },
+  // one for each weapon, the first time it matters
   step: { say: "SHIELD = STEP BACK", keys: ["D"], icon: "Step" },
+  keep: { say: "KEEP HITTING = FASTER", keys: ["A"], icon: "Strike" },
+  run: { say: "RUN + ATTACK", keys: ["Shift", "→", "A"], icon: "Strike" },
+  guard: { say: "BLOCK AT THE LAST MOMENT", keys: ["D"], icon: "Block" },
 };
 
 // buttons: the on-screen buttons are showing, so point at those instead of the keyboard.

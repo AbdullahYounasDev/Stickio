@@ -2,6 +2,7 @@
 // strokes builds up step by step: white, gold, fire, lightning, then crimson and gold,
 // and Spartan Fury at the end.
 import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES } from "../spartan/combos";
+import { STORM } from "../spartan/weapons";
 import { IMPALE } from "../spartan/impale";
 import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout, cross } from "./particles";
 
@@ -331,6 +332,38 @@ export function direct(fx, before, after, dt) {
     burst(fx, stab.x + stab.dir * 16, stab.y, { count: 20, color: "#fff1c4", speed: 560, gravity: 100, angle: stab.dir > 0 ? 0 : Math.PI, fan: 0.45 });
     ring(fx, stab.x, stab.y, { radius: 30, color: "#fff", width: 9, life: 0.16 });
     fx.freeze = Math.max(fx.freeze, 0.05);
+  }
+
+  // Shield Break: the blow turned back in a burst of light
+  const { turned } = after.war;
+  if (turned && turned.id !== before.war.turned?.id) {
+    flash(fx, 0.5, "#fff1b8");
+    fx.freeze = Math.max(fx.freeze, 0.08);
+    shout(fx, "SHIELD BREAK", "#ffd35a");
+    [0, 0.06, 0.14].forEach((delay, n) => ring(fx, turned.x, turned.y, { radius: 80 + n * 60, color: n % 2 ? "#ffc94a" : "#ffffff", width: 14 - n * 3, life: 0.4, delay }));
+    burst(fx, turned.x, turned.y, { count: 60, color: "#ffe08a", speed: 620, size: 5, angle: turned.dir > 0 ? 0 : Math.PI, fan: 2.4 });
+  }
+
+  // Skewer Run: each one more he goes through
+  const { skewered } = after.war;
+  if (skewered && skewered.id !== before.war.skewered?.id && skewered.count > 1) {
+    shout(fx, `SKEWER RUN ×${skewered.count}`, skewered.count > 2 ? "#ff7a2a" : "#ffd35a");
+    fx.freeze = Math.max(fx.freeze, 0.05);
+    ring(fx, skewered.x, skewered.y, { radius: 100, color: "#fff6d8", width: 12, life: 0.28 });
+    burst(fx, skewered.x, skewered.y, { count: 30, color: "#ffc94a", speed: 560 });
+  }
+
+  // Blade Storm: a breath of heat at each step, and at the last the blades burst into flame
+  if (is.weapon === "twins" && is.storm > was.storm) {
+    if (is.storm === STORM.steps) {
+      shout(fx, "BLADE STORM", "#ff7a2a");
+      flash(fx, 0.35, "#ffb36a");
+      ring(fx, x, y + 100, { radius: 170, color: "#ff7a2a", width: 14, life: 0.4 });
+      burst(fx, x, y + 100, { count: 60, color: "#ffb04a", speed: 460, size: 5, life: 0.6, gravity: -120 });
+    } else burst(fx, x + dir * 40, y + 100, { count: 5 + is.storm * 3, color: "#ffc94a", speed: 200, gravity: -200, streak: false });
+  }
+  if (is.weapon === "twins" && is.storm === STORM.steps && !is.dead && Math.random() < dt * (fx.low ? 10 : 32)) {
+    mote(fx, { x: x + between(-60, 60), y: y + between(40, 140), vy: between(60, 150), life: between(0.25, 0.5), size: between(3, 6), color: Math.random() < 0.5 ? "#ff5a1f" : "#ffc94a" });
   }
 
   // each cut of the twins leaves a cross of light

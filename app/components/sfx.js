@@ -103,6 +103,12 @@ const grunt = (pitch, level, at = 0) => {
   air({ at, length: 0.14, from: 700, to: 500, level: level * 0.9, q: 4 });
 };
 
+const pin = (pitch) => {
+  tone({ length: 0.1, from: pitch, to: pitch * 0.45, level: 0.3, type: "square" });
+  tone({ length: 0.24, from: 150, to: 45, level: 0.55 });
+  ring(pitch * 2, 0.05, 0.25);
+};
+
 const SOUNDS = {
   armyCry: () => {
     if (!army) return;
@@ -146,6 +152,12 @@ const SOUNDS = {
   // the great cross: two steels screaming past each other, over a deep blow
   twinCrash: () => { air({ length: 0.2, from: 8200, to: 1200, level: 0.55, q: 3 }); air({ at: 0.04, length: 0.2, from: 1200, to: 8200, level: 0.45, q: 3 }); tone({ length: 0.36, from: 130, to: 36, level: 0.7, type: "sine" }); ring(3100, 0.04, 0.3, 0.02); ring(4200, 0.025, 0.24, 0.05); },
   dodge: () => { air({ length: 0.16, from: 1400, to: 300, level: 0.4, q: 2, attack: 0.03 }); },
+  // the shield raised at the last moment: a great clear bell over a deep blow
+  shieldBreak: () => { ring(880, 0.2, 1.1); ring(1320, 0.13, 0.9, 0.02); ring(2640, 0.06, 0.6, 0.04); tone({ length: 0.3, from: 170, to: 46, level: 0.6, type: "sine" }); air({ length: 0.12, from: 6000, to: 1500, level: 0.35 }); },
+  // Skewer Run: the crack of each man bowled over, higher every time
+  pin2: () => pin(520), pin3: () => pin(700), pin4: () => pin(940),
+  // the twin blades catch fire
+  storm: () => { air({ length: 0.6, from: 400, to: 5200, level: 0.45, q: 1.4, attack: 0.12 }); ring(1480, 0.06, 0.6, 0.1); tone({ length: 0.45, from: 70, to: 150, level: 0.35, type: "sawtooth" }); },
   // a new weapon in his hand
   found: () => { ring(660, 0.09, 0.6); ring(990, 0.07, 0.7, 0.12); ring(1320, 0.06, 0.9, 0.26); tone({ length: 0.5, from: 110, to: 110, level: 0.2, type: "sawtooth" }); },
   // a long "HA-OOH" from several voices a little apart

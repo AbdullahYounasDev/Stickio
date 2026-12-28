@@ -85,9 +85,28 @@ function Arm({ color, ...props }) {
   );
 }
 
+// Blade Storm: each step of it burns brighter, from pale to orange to white hot.
+const HEATS = ["#fff3c4", "#ffdf8a", "#ffb04a", "#ff7a2a", "#ff5a1f"];
+
+function Hot({ heat, time }) {
+  const flicker = 1 + Math.sin(time * 26) * 0.08;
+  const wide = (9 + heat * 3) * flicker;
+  return (
+    <g>
+      <TwinBlade />
+      {heat > 0 && (
+        <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M0 -14 Q-4 -40 6 -60 L20 -80" stroke={HEATS[heat - 1]} strokeWidth={wide} opacity={0.24 + heat * 0.06} />
+          <path d="M0 -16 Q-4 -40 7 -60 L20 -78" stroke={heat > 4 ? "#ffffff" : HEATS[heat - 1]} strokeWidth={3 + heat * 0.9} opacity={0.4 + heat * 0.11} />
+        </g>
+      )}
+    </g>
+  );
+}
+
 // angle: where the weapon points in the world, in degrees from straight up, towards the front.
 // weapon "sword": whatever he fights with is in his hand; arm says which that is.
-export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm }) {
+export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm, heat = 0 }) {
   const held =
     weapon === "sword" ? (
       <g transform={`rotate(${angle})`}>
@@ -95,7 +114,7 @@ export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm }) {
         {ready && arm === "spear" && <ellipse cy="-178" rx={13 + Math.sin(time * 12) * 3} ry="34" fill="#ffd35a" opacity="0.6" />}
         {ready && arm === "twins" && <ellipse cx="6" cy="-50" rx={15 + Math.sin(time * 12) * 3} ry="42" fill="#ffd35a" opacity="0.6" />}
         {ready && arm === "sword" && <path d="M-6 -14 C-6 -30 -14 -46 -11 -64 Q-8 -78 0 -93 Q8 -78 11 -64 C14 -46 6 -30 6 -14 Z" fill="#ffd35a" stroke="#ffd35a" strokeWidth={15 + Math.sin(time * 12) * 5} opacity="0.75" strokeLinejoin="round" />}
-        {arm === "spear" ? <LongSpear /> : arm === "twins" ? <TwinBlade /> : <Sword />}
+        {arm === "spear" ? <LongSpear /> : arm === "twins" ? <Hot heat={heat} time={time} /> : <Sword />}
       </g>
     )
     : weapon === "trophy" ? <Trophy angle={angle} />
@@ -106,9 +125,9 @@ export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm }) {
 }
 
 // outside: the shield is on the near side of his arm. raised: 0..1 as it comes up to block.
-export function ShieldArm({ pose, color, outside, raised = 0, armed = true, wear = 0, off = null }) {
+export function ShieldArm({ pose, color, outside, raised = 0, armed = true, wear = 0, off = null, heat = 0, time = 0 }) {
   // no shield: the hand is empty, or holds the second blade
-  if (!armed) return <Arm side="left" pose={pose} color={color} held={off !== null && <g transform={`rotate(${off})`}><TwinBlade /></g>} />;
+  if (!armed) return <Arm side="left" pose={pose} color={color} held={off !== null && <g transform={`rotate(${off})`}><Hot heat={heat} time={time} /></g>} />;
   const upright = uprightAt(pose, "left");
   // along: how far down the forearm the middle of the shield sits.
   const place = (part, along) => (

@@ -19,7 +19,8 @@ export function keepBest(kills, level) {
 
 // The first journey teaches; it is over once its first enemy is beaten. Someone who has
 // played before is not taught again unless they ask (Settings).
-const INTRO = "stickio-intro", STEP = "stickio-hint-step";
+const INTRO = "stickio-intro", HINT = "stickio-hint-";
+const ONCE = ["step", "keep", "run", "guard", "take"]; // the hints shown one time only
 
 export function isFirstJourney() {
   try {
@@ -34,18 +35,18 @@ export function introDone() {
   try { localStorage.setItem(INTRO, "done"); } catch {}
 }
 
-// True the first time only: the twin blades' one hint.
-export function firstStepHint() {
-  try {
-    if (localStorage.getItem(STEP)) return false;
-    localStorage.setItem(STEP, "seen");
-  } catch {}
-  return true;
+// Has this hint not been shown yet? learnt: and now it has.
+export function isNew(hint) {
+  try { return !localStorage.getItem(HINT + hint); } catch { return true; }
+}
+
+export function learnt(hint) {
+  try { localStorage.setItem(HINT + hint, "seen"); } catch {}
 }
 
 export function showHintsAgain() {
   try {
     localStorage.setItem(INTRO, "again");
-    localStorage.removeItem(STEP);
+    ONCE.forEach((hint) => localStorage.removeItem(HINT + hint));
   } catch {}
 }

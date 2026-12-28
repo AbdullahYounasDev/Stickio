@@ -86,7 +86,7 @@ export function composeScene(man, width) {
       <Spears spears={man.war.spears.filter((s) => s.in)} camera={camera} ground={ground} />
       <Stones broken={man.war.broken} camera={camera} width={view.width} ground={ground} />
       <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={ground} time={man.time} />
-      <FoundNames gear={man.war.gear} taking={man.warrior.taking} camera={camera} width={view.width} ground={ground} />
+      <FoundNames gear={man.war.gear} taking={man.warrior.taking} camera={camera} width={view.width} ground={ground} lesson={man.lesson} time={man.time} />
       {man.war.wrath && <ThrownSpear wrath={man.war.wrath} camera={camera} ground={ground} />}
       {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
       <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={ground} />

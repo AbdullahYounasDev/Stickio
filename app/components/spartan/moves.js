@@ -5,7 +5,7 @@ import { EXECUTE, FURY_NEEDS, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { hasItem } from "./controller";
 import { armOf, CARRY, heldAt, hurlOf } from "./impale";
 import { EQUIPMENT } from "./equipment";
-import { STEP, weaponOf } from "./weapons";
+import { STEP, weaponOf, STORM } from "./weapons";
 import { TRIPS } from "./trips";
 
 export const STANCE = 13; // his feet stand this much wider apart than a plain stick man's
@@ -145,8 +145,9 @@ export function spartanPose(base, man) {
       // The twins' are broad and bright, and grow hotter along the combo: white, gold, fire.
       if (twins && !ULTIMATES.has(action.move)) {
         const heat = action.move === "slice" ? "#dff6ff" : action.move === "cross" ? "#ffd23a" : "#ff6a1f";
-        const wide = action.move === "slice" ? 1.2 : action.move === "cross" ? 1.35 : 1.45;
-        trail = { tips: points(length * wide), middles: points(48), strength: trail.strength, color: heat };
+        const full = man.warrior.storm >= STORM.steps; // the storm at its height: every stroke is fire
+        const wide = full ? 1.6 : action.move === "slice" ? 1.2 : action.move === "cross" ? 1.35 : 1.45;
+        trail = { tips: points(length * wide), middles: points(48), strength: trail.strength, color: full ? "#ff5a1f" : heat };
       }
       // and the other blade leaves its own
       if (move.off) {
@@ -323,7 +324,7 @@ export function spartanPose(base, man) {
   // While a javelin is in his hand it is no longer in the case.
   // the other blade: not while that hand is at the axe or the javelin, nor when both are lost
   const off = twins && has("sword") && !dead && !["execute", "impale", "hurl", "javelin"].includes(action?.name) && !man.warrior.trophy ? offAngle : null;
-  return { pose, gear: { sink, twist, snap, off, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+  return { pose, gear: { sink, twist, snap, off, heat: twins ? man.warrior.storm : 0, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
     front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

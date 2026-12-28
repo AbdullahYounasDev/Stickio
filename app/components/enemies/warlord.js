@@ -72,6 +72,7 @@ export function parry(war, warrior, foe, how, from) {
   foe.guard += how === "dive" || warrior.fury >= 5 ? 2 : 1;
   if (foe.guard >= GUARD_HOLDS) {
     foe.guard = 0;
+    foe.stunFor = undefined;
     enter(foe, "stunned");
   } else {
     enter(foe, "block");
@@ -188,7 +189,7 @@ function think(war, warrior, foe, dt, him, place) {
       boast(foe, 1.2);
     }
   } else if (foe.state === "stunned") {
-    if (foe.t >= STUNNED) enter(foe, "stand");
+    if (foe.t >= (foe.stunFor ?? STUNNED)) enter(foe, "stand");
   } else if (foe.state === "winded") {
     if (foe.t >= REAP.winded) enter(foe, "stand");
   } else if (foe.state === "block") {

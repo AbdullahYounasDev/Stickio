@@ -32,7 +32,7 @@ export function spearMoves(war, warrior, foe, dt, him) {
   const level = Math.abs(him.y - foe.y) < 80;
 
   if (foe.state === "stunned") {
-    if (foe.t >= 1.5) go(foe, "stand");
+    if (foe.t >= (foe.stunFor ?? 1.5)) go(foe, "stand");
     return 0;
   }
   if (foe.state === "block") {
@@ -117,6 +117,7 @@ function knocksHelmet(warrior, spear, him, y) {
   if (!worn || him.crouch > 0.5 || warrior.block > 0.6 || y - him.y < 128 || warrior.dead || untouchable(warrior)) return false;
   warrior.dropped = [...warrior.dropped, drop("helmet", { x: him.x, y: him.y, dir: -Math.sign(spear.vx) })];
   warrior.annoyed = 1.6;
+  warrior.storm = 0;
   warrior.health = Math.max(1, warrior.health - 4);
   return true;
 }
@@ -129,6 +130,7 @@ function lodge(war, warrior, spear, him, x, y) {
   const from = { x: him.x - Math.sign(spear.vx) * 200, power: spear.power, lost: {} };
   const hit = blow(war, warrior, from, him, { force: 1.3, from: from.x, under: !shielded });
   if (!hit) return null; // nothing can touch him just now
+  if (hit === "turned") return "turned";
   const angle = (Math.atan2(spear.vx, spear.vy) * 180) / Math.PI;
   return { ...spear, t: 0, in: { ox: (x - him.x) * him.dir, oy: y - him.y, angle: angle * him.dir, shield: hit === "shield" } };
 }
@@ -159,6 +161,8 @@ export function updateSpears(war, warrior, dt, him) {
       }
       if (what === "him" && !s.spent) {
         const lodged = lodge(war, warrior, { ...s, vy }, him, x, y);
+        // struck out of the air by the shield
+        if (lodged === "turned") return [{ ...s, x, y, vx: -s.vx * 0.4, vy: 330, spent: true, angle }];
         if (lodged) return [{ ...lodged, x, y, angle: lodged.in.angle * him.dir }];
       } else if (what && what !== "him") return [{ ...s, x, y, vy, angle, stuck: true, t: 0 }];
     }

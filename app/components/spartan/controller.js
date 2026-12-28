@@ -6,7 +6,7 @@ import { HURL, IMPALE } from "./impale";
 import { ceiling, PIT, surface } from "../level";
 import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
 import { drop, updateDrops } from "./drops";
-import { STEP, weaponOf } from "./weapons";
+import { GUARD, STEP, STORM, weaponOf } from "./weapons";
 import { EQUIPMENT } from "./equipment";
 import { KNOCK } from "./knock";
 import { stoneHit, tripOver, TRIPS } from "./trips";
@@ -17,7 +17,7 @@ export const MARCH = 1.08; // how much brisker he walks than the other heroes
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
   health: HEALTH, shield: SHIELD, hurt: 0, blocked: 0, dead: false,
-  weapon: "sword", taking: null, took: false, found: null, step: null, stepWait: 0, guardDown: false, spark: 0,
+  weapon: "sword", taking: null, took: false, found: null, step: null, stepWait: 0, guardDown: false, spark: 0, guardAge: 9, guardRest: 0, storm: 0, stormFor: 0, unguarded: 0,
   trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0, knock: null,
 };
 
@@ -27,7 +27,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 
 // keys: what is held. Returns the warrior a moment later.
 export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounded }) {
-  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark } = warrior;
+  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor } = warrior;
   const spear = EQUIPMENT.javelin;
   const dir = facing < 0 ? -1 : 1;
   // (with the twin blades he carries no shield, so no stone can take it from him)
@@ -73,6 +73,12 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   const guardPressed = keys.has("Block") && !guardDown;
   guardDown = keys.has("Block");
   stepWait = Math.max(0, stepWait - dt);
+  // how long since the shield was freshly raised (see GUARD)
+  guardAge += dt;
+  guardRest = Math.max(0, guardRest - dt);
+  if (guardPressed) [guardAge, guardRest] = [guardRest ? GUARD.fresh : 0, GUARD.rest];
+  // the storm of the twin blades dies down when nothing is cut (it waits out an ultimate)
+  if (storm && !ULTIMATES.has(action?.move) && (stormFor -= dt) <= 0) storm = 0;
   if (step) step = step.t + dt < STEP.time ? { t: step.t + dt } : null;
   if (guardPressed && weaponOf(warrior).noShield && !stepWait && grounded && !warrior.dead && !trip && !knock && (!action || (action.name === "sword" && !ULTIMATES.has(action.move)))) {
     [step, stepWait, action, queued] = [{ t: 0 }, STEP.wait, null, false];
@@ -134,7 +140,8 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   } else {
     const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : action.name === "kick" ? KICK.time : spear.time;
     const before = action.t / time;
-    action = { ...action, t: action.t + dt };
+    const quick = action.name === "sword" && !ULTIMATES.has(action.move) ? 1 + storm * STORM.quicker : 1;
+    action = { ...action, t: action.t + dt * quick };
     const after = action.t / time;
     if (action.name === "javelin" && before < spear.release && after >= spear.release) {
       javelins -= 1;
@@ -175,5 +182,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark };
+  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor };
 }

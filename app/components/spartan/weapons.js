@@ -7,6 +7,15 @@ export const TWIN_LENGTH = 82;
 // The quick step back he has in place of a shield. safe: how long nothing can touch him;
 // wait: from one step to the next.
 export const STEP = { time: 0.24, safe: 0.2, wait: 0.8, speed: 520 };
+// Shield Break, the sword's: the shield raised this short a time before a blow turns it back on
+// the one who dealt it. rest: a press sooner than this after the last is not a fresh one, so
+// that tapping quickly gains nothing. stuns, stunsBoss: how long they stand helpless.
+export const GUARD = { fresh: 0.2, rest: 0.5, stuns: 1.2, stunsBoss: 0.4 };
+
+// Blade Storm, the twins': every stroke that hits is a step, and each makes the next ones quicker.
+// lasts: how long without a hit before it is gone (a wound ends it at once).
+export const STORM = { steps: 5, quicker: 0.05, lasts: 3 };
+
 export const untouchable = (warrior) => Boolean(warrior.step) && warrior.step.t < STEP.safe;
 
 // chain: three strokes, pressed one after another. running and air: what a press gives then.

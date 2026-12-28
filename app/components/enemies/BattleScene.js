@@ -62,6 +62,15 @@ function Yield({ foe }) {
   );
 }
 
+// Stars going round the head of one who is stunned.
+function Dizzy({ y, size, time }) {
+  return [0, 1, 2].map((n) => {
+    const turn = time * 5 + (n * Math.PI * 2) / 3;
+    const near = 1.15 + Math.sin(turn) * 0.3; // larger as it passes in front
+    return <path key={n} transform={`translate(${Math.cos(turn) * 36 * size} ${y + Math.sin(turn) * 9}) scale(${near * size})`} d="M0 -10 L3 -3 L10 -3 L4.5 2 L6.5 9 L0 5 L-6.5 9 L-4.5 2 L-10 -3 L-3 -3 Z" fill="#ffd35a" stroke="#1c0704" strokeWidth="2" strokeLinejoin="round" />;
+  });
+}
+
 const warningAt = ({ kind, state }) => -188 * ENEMIES[kind].size - (state === "leap" || ENEMIES[kind].size > 1 ? 34 : 4);
 
 // What to do about the blows coming, by itself: painted again over the effects.
@@ -123,6 +132,7 @@ export default function BattleScene({ war, camera, width, ground, time }) {
             {boss && foe.state !== "dead" && [0, 1, 2].map((n) => (
               <rect key={n} x={-18 + n * 13} y={-178 * size + 14} width="11" height="5" rx="2" fill={n < 3 - foe.guard && foe.state !== "stunned" ? "#cfd8e6" : "#3a3f4a"} />
             ))}
+            {foe.state === "stunned" && <Dizzy y={boss ? -160 * size : -204} size={size} time={time} />}
             {foe.state === "yield" && <Yield foe={foe} />}
             {boss && foe.state !== "yield" && foe.state !== "dead" && spearable(foe) && (
               <text y={-178 * size + 36} textAnchor="middle" fontSize="15" fontWeight="bold" fontFamily="Georgia, serif" letterSpacing="1" fill="#ffd35a" stroke="#1c0704" strokeWidth="4" paintOrder="stroke">WEAK: SPEAR HIM!</text>

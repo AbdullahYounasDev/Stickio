@@ -157,14 +157,14 @@ function Key({ code, keys, badge, state, icon = code, name = NAMES[code] }) {
 export const Pad = ({ keys, warrior, hint }) =>
   warrior ? (
     <>
-      <Joystick keys={keys} hinted={hint === "move"} />
+      <Joystick keys={keys} hinted={["move", "run", "take"].includes(hint)} />
       <div className="pad arms">
-        <Key code="Strike" keys={keys} state={hint === "attack" ? "hinted" : warrior.fury >= FURY_NEEDS ? "ready" : undefined} />
+        <Key code="Strike" keys={keys} state={["attack", "run", "keep"].includes(hint) ? "hinted" : warrior.fury >= FURY_NEEDS ? "ready" : undefined} />
         <Key code="Throw" keys={keys} badge={warrior.javelins} state={warrior.javelins ? undefined : "broken"} />
         <Key code="Kick" keys={keys} />
         {weaponOf(warrior).noShield
           ? <Key code="Block" icon="Step" name="Step back" keys={keys} state={hint === "step" ? "hinted" : warrior.stepWait ? "broken" : undefined} />
-          : <Key code="Block" keys={keys} state={hint === "block" ? "hinted" : warrior.dropped.some((d) => d.kind === "shield") ? "broken" : undefined} />}
+          : <Key code="Block" keys={keys} state={hint === "block" || hint === "guard" ? "hinted" : warrior.dropped.some((d) => d.kind === "shield") ? "broken" : undefined} />}
       </div>
     </>
   ) : (

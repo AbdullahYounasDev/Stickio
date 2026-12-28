@@ -3,7 +3,7 @@
 import { land, surface, terrain, PIT, ceiling } from "../level";
 import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
 import { HURL, IMPALE } from "../spartan/impale";
-import { WEAPONS } from "../spartan/weapons";
+import { GUARD, STORM, WEAPONS } from "../spartan/weapons";
 import { dropFinds, updateFinds } from "../spartan/finds";
 import { blow, dent } from "./blows";
 import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumble, tumbling } from "./antics";
@@ -14,7 +14,7 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null, turned: null, skewered: null };
 const NEAR_WRATH = 360; // how far the lightning reaches each way
 const NEAR_CUTS = 430; // and how far he flashes to find them
 // Run through by the third stroke: up on the point, then away into those behind.
@@ -23,6 +23,10 @@ const THROWN = { lift: 0.13, lasts: 0.5, speed: 720, up: 52, arc: 70, into: 62 }
 const CARRIED = { ahead: 186, up: 60, until: 0.7 };
 // where a survivor of a great stroke comes down, from the Spartan, and how long he lies there
 const SHORT = { from: 120, lasts: 0.3, arc: 40, down: 1 };
+// Skewer Run: all he runs into go down like pins. sent, hop: how they fly.
+const PINS = { harm: 25, sent: 420, hop: 70 };
+// how much of the view, each way, the player may be seeing (the camera shows him what lies ahead)
+const IN_SIGHT = 0.6;
 // the very first enemy a new player meets
 const GENTLE = { health: 60, speed: 85, damage: 4, shieldDamage: 4, windup: 0.85, recover: 0.9, fromBehind: 0 };
 
@@ -32,7 +36,7 @@ const toBoss = (kind, how) => (ENEMIES[kind].tough && !ULTIMATES.has(how) ? Obje
 // The spear's strokes. reach: how far ahead the point finds them; through: how many it passes.
 const SPEAR = {
   jab: { reach: 232, through: 2 }, drive: { reach: 236, through: 2 }, pierce: { reach: 262, through: 3 },
-  joust: { reach: 225, through: 3 }, skewer: { reach: 205, through: 2 },
+  joust: { reach: 225, through: Infinity }, skewer: { reach: 205, through: 2 },
 };
 const TOO_CLOSE = 96; // inside this the point is past them: the shaft does less, and drives them off
 const CRAMPED = 0.7;
@@ -257,8 +261,10 @@ function thousandCuts(war, warrior, x, y, dir, at) {
 // One cut of the twin blades: light, and it hardly moves them, so the next one finds them too.
 function slash(war, warrior, reached, x, dir, mark, great) {
   const { move, hits = [] } = warrior.action;
+  let landed = false;
   for (const f of reached) {
     if (parry(war, warrior, f, move, x)) continue;
+    landed = true;
     wound(war, f, Math.round(DAMAGE[great ? "xslash" : move] * (BUILD_UP[warrior.fury] ?? 1)), x, move, false, 0.4);
     // the great cross sends him flying
     if (great && !ENEMIES[f.kind].tough) hurlBack(f, x, dir, THROWN.lift);
@@ -269,6 +275,11 @@ function slash(war, warrior, reached, x, dir, mark, great) {
     war.sliced = { id: war.next++, x: f.x, y: f.y + 112 * ENEMIES[f.kind].size, dir };
   }
   warrior.action = { ...warrior.action, hits: [...hits, ...reached.map(mark)] };
+  if (!landed) return;
+  // Blade Storm: one step for each stroke that finds someone
+  if (!warrior.action.stormed) warrior.storm = Math.min(STORM.steps, warrior.storm + 1);
+  warrior.action.stormed = true;
+  warrior.stormFor = STORM.lasts;
 }
 
 // Something very heavy has landed: the picture holds, the ground shakes (effects and sound).
@@ -283,12 +294,24 @@ const clear = (x, y) => [-30, 0, 30].every((d) => surface(x + d) <= y + 12 && ce
 // The ground under a man at x: not a pit.
 const floorOf = (x, other) => (surface(x) > PIT ? surface(x) : other);
 
+// How high the ground climbs from x to `to`, as far as it is a slope and not a ledge.
+function uphill(x, to, y) {
+  const way = Math.sign(to - x);
+  let last = surface(x), top = y;
+  for (let at = x; (to - at) * way > 0; at += way * 10) {
+    const next = surface(at + way * 10);
+    if (next - last > 14) break;
+    [last, top] = [next, Math.max(top, next)];
+  }
+  return top;
+}
+
 // The one he carries goes where the point goes, and at the end of the run is slammed down.
 function carry(war, warrior, x, y, dir, at) {
   const foe = war.foes.find((f) => f.id === warrior.action.carry && f.carried);
   if (!foe) return;
-  const high = y + CARRIED.up;
   const on = x + dir * CARRIED.ahead;
+  const high = uphill(x, on, y) + CARRIED.up;
   // still running, and the way ahead of him open
   if (at < CARRIED.until && clear(on, high) && clear(on + dir * 40, high)) {
     Object.assign(foe, { x: on, y: high, state: "tumble", t: 0.18, hop: 0, push: 0, fall: "back", dir: -dir });
@@ -344,6 +367,13 @@ function hurlBack(foe, x, dir, t = 0) {
   if (foe.state !== "dead") Object.assign(foe, { state: "tumble", t: 0, hop: 0, hit: false, downFor: SHORT.down });
 }
 
+// One more met on the run, counting the man on the point.
+function skewered(war, warrior, foe) {
+  const count = (warrior.action.met ?? 0) + 1;
+  warrior.action = { ...warrior.action, met: count };
+  war.skewered = { id: war.next++, count, x: foe.x, y: foe.y + 100 };
+}
+
 // The spear's point goes into the nearest first, and only so many of them.
 function stab(war, warrior, reached, x, y, dir) {
   const { move, hits = [] } = warrior.action;
@@ -351,10 +381,18 @@ function stab(war, warrior, reached, x, y, dir) {
   const struck = reached.sort((a, b) => (a.x - b.x) * dir).slice(0, Math.max(0, SPEAR[move].through - spent));
   if (!struck.length) return;
   for (const f of struck) {
-    if (parry(war, warrior, f, move, x)) continue;
+    const { tough } = ENEMIES[f.kind];
+    // (no wicker shield stops a man at a run)
+    if ((tough || move !== "joust") && parry(war, warrior, f, move, x)) continue;
+    if (move === "joust" && !tough) skewered(war, warrior, f);
+    if (move === "joust" && !tough && warrior.action.carry !== undefined) {
+      f.dir = -dir;
+      wound(war, f, PINS.harm, x, move, false, 1.2);
+      if (f.state !== "dead") tumble(f, "back", dir * PINS.sent, PINS.hop);
+      continue;
+    }
     const near = (f.x - x) * dir < TOO_CLOSE && move !== "skewer";
     const power = (BUILD_UP[warrior.fury] ?? 1) * (near ? CRAMPED : 1);
-    const { tough } = ENEMIES[f.kind];
     let amount = Math.round(DAMAGE[move] * power);
     // the first one met at a run is taken up on the point, to be slammed down later
     const taken = move === "joust" && !tough && warrior.action.carry === undefined;
@@ -576,6 +614,8 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   } else if (foe.state === "dead") {
     // blood keeps coming from the neck for a moment
     if (foe.beheaded && foe.t < 1.1 && Math.random() < dt * 40) spurt(war, foe.x + foe.dir * foe.t * 30, foe.y + 140 - foe.t * 100, foe.dir, 2, 0.8);
+  } else if (foe.state === "stunned") {
+    if (foe.t >= (foe.stunFor ?? GUARD.stuns)) [foe.state, foe.t] = ["stand", 0];
   } else if (foe.state === "maimed") {
     step -= foe.dir * 30 * Math.max(0, 1 - foe.t); // stumbles back
     if (foe.t >= 1.6) die(war, foe, -foe.dir, "cut");
@@ -639,6 +679,17 @@ function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
   });
 }
 
+// Those whose blow he turned stand helpless, whatever they were in the middle of.
+function reeling(war) {
+  for (const f of war.foes) {
+    if (!f.reels) continue;
+    f.reels = false;
+    if (["dead", "yield", "tumble", "maimed"].includes(f.state)) continue;
+    const { tough } = ENEMIES[f.kind];
+    Object.assign(f, { state: "stunned", t: 0, stunFor: tough ? GUARD.stunsBoss : GUARD.stuns, push: tough ? 0 : -f.dir * 420, hit: true, rushing: false, walk: 0, crush: false, ...(tough && { combo: false, cuts: 0, chain: 0 }) });
+  }
+}
+
 // Advances the battle by one frame. It changes `war` and `warrior`, which must be fresh copies.
 export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch = 0 }) {
   const dir = facing < 0 ? -1 : 1;
@@ -666,6 +717,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   if (war.trophy && (war.trophy = { ...war.trophy, t: war.trophy.t + dt }).t > 25) war.trophy = null;
   if (war.planted && (war.planted = { ...war.planted, t: war.planted.t + dt }).t > 20) war.planted = null;
   updateSpears(war, warrior, dt, { x, y, dir, crouch });
+  reeling(war);
   updateGore(war, dt);
 
   let fell = false;
@@ -724,8 +776,10 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
       war.wait = 1;
     }
   } else if (!warrior.dead && !boss && war.kills >= war.nextBoss) {
-    // the field is his: anyone not yet in sight never arrives
-    war.foes = war.foes.filter((f) => f.state === "dead" || Math.abs(f.x - x) < viewWidth * 0.45);
+    // the field is his: anyone not yet in sight never arrives, and one only just in sight runs
+    const off = (f) => Math.abs(f.x - x) - 70;
+    war.foes = war.foes.filter((f) => f.state === "dead" || off(f) < viewWidth * IN_SIGHT);
+    for (const f of war.foes) if (f.state !== "dead" && off(f) + 70 >= viewWidth * 0.45) f.scared = true;
     arrive(war, x, dir, viewWidth, level, "champion");
     war.nextBoss = war.kills + BOSS_EVERY;
     war.wait = 6;

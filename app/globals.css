@@ -930,6 +930,11 @@ main {
   border-radius: 50%;
 }
 
+.hint kbd {
+  padding: 0 0.4em;
+  letter-spacing: 0;
+}
+
 .hint svg {
   width: 70%;
   height: 70%;

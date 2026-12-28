@@ -3,14 +3,17 @@ import { ROOM } from "../spartan/knock";
 import { ceiling, surface } from "../level";
 import { ULTIMATES } from "../spartan/combos";
 import { drop } from "../spartan/drops";
-import { untouchable } from "../spartan/weapons";
+import { GUARD, untouchable, weaponOf } from "../spartan/weapons";
 import { spurt } from "./gore";
+
+const REELS = 300; // no one further off than this is stunned by his shield
+const holdsShield = (warrior) => !weaponOf(warrior).noShield && !warrior.dropped.some((d) => d.kind === "shield");
 
 // An enemy's blow lands on him, or on his shield. from: where it comes from.
 // heavy: twice as hard, and half of it comes through the shield.
 // force: harder by so much. low: under the shield, and it throws him down. under: past the shield.
 // great: throws him over if unguarded. driven: forces him back behind the shield.
-// Returns what it met: "shield", "flesh", or nothing.
+// Returns what it met: "shield", "turned" (a shield raised at the last moment), "flesh", or nothing.
 export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = foe.x, force = 1, low = false, under = false, great = false, driven = false } = {}) {
   // nothing touches him as he finishes a boss or looses an ultimate
   if (warrior.action?.name === "execute" || warrior.action?.name === "impale" || ULTIMATES.has(warrior.action?.move)) return;
@@ -27,7 +30,18 @@ export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = f
   // without his sword a man only has a fist to hit with
   const weight = (foe.lost.right ? 0.5 : 1) * (heavy ? 2 : 1) * force;
   let harm = Math.round(foe.power.damage * weight);
-  if (!low && !under && warrior.block > 0.6 && facing) {
+  const shielded = !low && !under && facing;
+  // Shield Break: raised just in time, it costs him nothing and leaves the other helpless
+  // (updateBattle stuns him once his own move is over)
+  if (shielded && warrior.guardAge < GUARD.fresh && !warrior.trip && holdsShield(warrior)) {
+    warrior.guardAge = GUARD.fresh; // one press turns one blow
+    war.turned = { id: war.next++, x: x + dir * 46, y: y + 108, dir, foe: foe.id };
+    if (foe.id !== undefined && foe.state !== "hurl" && Math.abs(foe.x - x) < REELS) foe.reels = true;
+    return "turned";
+  }
+  // (one he could have stopped, had he raised his shield: the player may be told so)
+  if (shielded && warrior.block <= 0.6 && holdsShield(warrior)) warrior.unguarded += 1;
+  if (shielded && warrior.block > 0.6) {
     if (great || driven) shove("slide");
     warrior.shield = Math.max(0, warrior.shield - Math.round(foe.power.shieldDamage * weight));
     warrior.blocked += 1;
@@ -41,6 +55,7 @@ export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = f
   } else if (great) shove("fall");
   warrior.health = Math.max(0, warrior.health - harm);
   warrior.hurt = 0.35;
+  warrior.storm = 0; // and ends the storm of the twin blades
   spurt(war, x, y + 115, -Math.sign(from - x) || -dir, warrior.health ? 9 : 30);
   warrior.action = null; // a hit breaks his stroke
   if (low && warrior.health > 0) warrior.trip = { kind: "fall", t: 0, running: false };

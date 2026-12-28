@@ -3,6 +3,7 @@ import { cueOf } from "../enemies/cues";
 import { EXECUTE, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { HURL, IMPALE } from "./impale";
 import { EQUIPMENT } from "./equipment";
+import { STORM } from "./weapons";
 
 export function spartanSounds(before, after) {
   const sounds = [];
@@ -72,6 +73,7 @@ export function spartanSounds(before, after) {
   if (is.flying.some((j) => j.stuck && was.flying.some((o) => o.id === j.id && !o.stuck))) sounds.push("hit");
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");
   if (is.step && !was.step) sounds.push("dodge");
+  if (is.weapon === "twins" && is.storm > was.storm && is.storm === STORM.steps) sounds.push("storm");
 
   // The fight.
   if (is.knock && (!was.knock || is.knock.t < was.knock.t)) sounds.push(is.knock.kind === "fall" ? "fall" : is.knock.kind === "held" ? "tap" : "land");
@@ -94,6 +96,9 @@ export function spartanSounds(before, after) {
 export function warSounds(before, after) {
   const sounds = [];
   if ((after.booted ?? 0) > (before.booted ?? 0)) sounds.push("land", "strikeHit");
+  if (after.turned && after.turned.id !== before.turned?.id) sounds.push("shieldBreak");
+  // higher with each one he goes through
+  if (after.skewered && after.skewered.id !== before.skewered?.id && after.skewered.count > 1) sounds.push("land", `pin${Math.min(4, after.skewered.count)}`);
   if (after.finale && after.finale.id !== before.finale?.id) sounds.push("slam", "armyCry");
   if (after.heavy && after.heavy.id !== before.heavy?.id) sounds.push(after.heavy.cross ? "twinCrash" : "spearHeavy");
   if (after.stabbed && after.stabbed.id !== before.stabbed?.id) sounds.push("spearHit");

@@ -30,14 +30,39 @@ const FALL = {
   ],
 };
 
+// Keeps his legs out of the ground as he goes down and gets up: a leg that would go into it
+// swings up from the hip, and if that is not enough he is lifted. way: -1 forwards, 1 back.
+function onGround({ pose, height, ...rest }, way) {
+  const drop = (length, angle) => length * Math.cos((angle * Math.PI) / 180);
+  const legs = {};
+  for (const side of ["right", "left"]) {
+    const [knee, ankle] = [pose[`${side}Knee`], pose[`${side}Ankle`]];
+    // how far below the hips the lowest of knee, heel and toe is
+    const low = (hip) => {
+      const bent = drop(56, hip), heel = bent + drop(54, hip + knee);
+      return Math.max(bent, heel, heel + drop(18, hip + knee + ankle));
+    };
+    let hip = pose[`${side}Hip`];
+    for (let n = 0; n < 15 && low(hip) > height; n++) hip += way * 3;
+    height = Math.max(height, low(hip));
+    legs[`${side}Hip`] = hip;
+  }
+  return { ...rest, height, pose: { ...pose, ...legs } };
+}
+
 // Thrown off his feet, lying a moment, then pushing himself up again.
 function tumblePose(foe, time) {
-  const down = swordsmanPose({ ...foe, state: "dead", executed: false, t: foe.fall === "forward" ? Math.min(foe.t * 2.6, 1.5) : Math.min(foe.t, 1.3) }, time);
-  const up = ease((foe.t - ((foe.downFor ?? 1.75) - 0.55)) / 0.5);
+  // one who is soon up again (downFor) goes down as much quicker, so that he still lands flat
+  const { downFor } = foe;
+  const quick = downFor ? 2.2 : 1;
+  const way = foe.fall === "forward" ? 1 : -1;
+  const down = onGround(swordsmanPose({ ...foe, state: "dead", executed: false, t: foe.fall === "forward" ? Math.min(foe.t * 2.6, 1.5) : Math.min(foe.t * quick, 1.3) }, time), way);
+  const rises = downFor ? 0.36 : 0.5;
+  const up = ease((foe.t - ((downFor ?? 1.7) - rises)) / rises);
   if (!up) return down;
   const stand = swordsmanPose({ ...foe, state: "stand", t: 1 }, time);
   const pose = Object.fromEntries(Object.keys(stand.pose).map((k) => [k, mix(down.pose[k] ?? stand.pose[k], stand.pose[k], up)]));
-  return { pose, height: mix(down.height, stand.height, up), blade: stand.blade };
+  return onGround({ pose, height: mix(down.height, stand.height, up), blade: stand.blade }, way);
 }
 
 // Returns the pose, the pelvis height and the angle of the sword or spear.

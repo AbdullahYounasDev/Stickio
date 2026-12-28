@@ -8,7 +8,7 @@ import { Pad, useMusic } from "./Controls";
 import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
 import Hint from "./menu/Hint";
-import { firstStepHint, introDone, keepBest, readBest } from "./menu/records";
+import { introDone, isNew, keepBest, learnt, readBest } from "./menu/records";
 import { hintOf, INTRO, updateIntro } from "./intro";
 import Gear from "./menu/Gear";
 import { sfx } from "./sfx";
@@ -33,6 +33,7 @@ import { footPositions, GAIT, mix } from "./pose";
 import { composeScene, SCALE } from "./scene/compose";
 import { paintTree } from "./scene/paintTree";
 
+const NAMED = 1800; // ms the name of a weapon just taken is on the screen
 const JUMP_SPEED = 540;
 const GRAVITY = 1500;
 const WINDUP = 0.09; // a short dip before leaving the ground
@@ -119,7 +120,8 @@ const opening = (practice, weapon, first) => ({
 export default function Game({ practice, weapon = "sword", first = false, settings, onRestart, onMenu }) {
   // the weapon is chosen only for practice; a journey starts with the sword
   const [man, setMan] = useState(() => opening(practice, weapon, first));
-  const [stepHint, setStepHint] = useState(false); // the twin blades' one hint
+  const [tips, setTips] = useState([]); // the weapons' own hints still to show, one at a time
+  const [untaught, setUntaught] = useState(false); // he has never taken a weapon from the road
   // The menu showing, if any (see menu/GameMenu). The game stands still while one is up.
   const [screen, setScreen] = useState(null);
   const screenRef = useRef(null);
@@ -133,6 +135,8 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   const meterRef = useRef(null);
   const qualityRef = useRef(settings.quality);
   qualityRef.current = settings.quality;
+  const lessonRef = useRef(null); // how to take a weapon, shown over it until he has done so once
+  lessonRef.current = untaught ? { buttons: settings.actions } : null;
   const canvasRef = useRef(null); // the effects are painted here, outside React
 
   const show = (next) => {
@@ -153,7 +157,10 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   // Looking away pauses the game, and it waits to be resumed.
   const interrupt = () => !screenRef.current && !deadRef.current && show("pause");
 
-  useEffect(() => setBefore(readBest()), []);
+  useEffect(() => {
+    setBefore(readBest());
+    setUntaught(isNew("take"));
+  }, []);
 
   useEffect(() => {
     let sceneWidth = 1000;
@@ -168,6 +175,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     let painted = false, skip = false, told = 0;
     let seen = null, savour = 0; // the last weapon taken, and the slow moment left
     let won = null, glory = 0; // the same, for the first victory
+    let broke = null, stopped = 0; // and for a blow turned by the shield
 
     // The land first, then everyone on it, on one canvas.
     const paintScene = () => {
@@ -177,7 +185,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       const ratio = Math.min(fx.low ? 1.5 : 2, window.devicePixelRatio || 1);
       const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-      const { view, camera, art, jolt } = composeScene({ ...state, lite: fx.low }, sceneWidth);
+      const { view, camera, art, jolt } = composeScene({ ...state, lite: fx.low, lesson: lessonRef.current }, sceneWidth);
       const s = height / view.height;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.translate(jolt[0] * ratio, jolt[1] * ratio); // the shake of a heavy blow
@@ -280,6 +288,11 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       if (glory > 0) {
         glory -= dt;
         dt *= 0.25;
+      }
+      if (war.turned && war.turned.id !== broke) [broke, stopped] = [war.turned.id, 0.4];
+      if (stopped > 0) {
+        stopped -= dt;
+        dt *= 0.3;
       }
       // Rising again after a defeat.
       if (warrior.dead && keys.delete("Revive")) {
@@ -519,17 +532,34 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   // in settings it plays on, so that its level can be heard
   useMusic(settings.music && (!screen || screen === "settings") && !upright);
   const { dead } = man.warrior;
-  const twins = man.warrior.weapon === "twins";
+  const { weapon: held, found, unguarded } = man.warrior;
   useEffect(() => {
-    if (twins && firstStepHint()) setStepHint(true);
-  }, [twins]);
+    if (!found) return;
+    learnt("take");
+    setUntaught(false);
+  }, [found]);
+  // What each weapon can do is said once, the first time it is in his hand; and the sword's
+  // when he has first been hurt by a blow the shield would have stopped.
+  const lessons = held === "twins" ? "step keep" : held === "spear" ? "run" : unguarded && !man.war.first ? "guard" : "";
+  // (after its name, which is written large across the same place, has gone)
+  const named = Boolean(found);
   useEffect(() => {
-    if (!stepHint) return;
-    const done = setTimeout(() => setStepHint(false), 2000);
+    setTips([]);
+    const ready = setTimeout(() => setTips(lessons.split(" ").filter((tip) => tip && isNew(tip))), named ? NAMED : 0);
+    return () => clearTimeout(ready);
+  }, [lessons, named]);
+  const lesson = hintOf(man.intro); // the first journey's
+  const tip = !dead && !lesson && !screen ? tips[0] : undefined;
+  useEffect(() => {
+    if (!tip) return;
+    const done = setTimeout(() => {
+      learnt(tip);
+      setTips((all) => all.slice(1));
+    }, 2200);
     return () => clearTimeout(done);
-  }, [stepHint]);
-  // the lesson of the first journey, or else the twin blades' own
-  const hint = dead ? null : hintOf(man.intro) ?? (stepHint && twins ? "step" : null);
+  }, [tip]);
+  const near = untaught && man.war.gear.some((g) => Math.abs(g.x - man.x) < 300);
+  const hint = dead ? null : lesson ?? tip ?? null;
   deadRef.current = dead;
   const { kills, level } = man.war;
   useEffect(() => keepBest(kills, level), [kills, level]);
@@ -548,7 +578,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     <PowerGauge warrior={man.warrior} kills={kills} level={level} />
     {dead && <FallenScreen level={level} kills={kills} seconds={man.clock} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
     {hint && !screen && <Hint kind={hint} buttons={settings.actions} />}
-    {settings.actions && <Pad keys={keys} warrior={man.warrior} hint={hint} />}
+    {settings.actions && <Pad keys={keys} warrior={man.warrior} hint={hint ?? (near ? "take" : null)} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}
     <canvas ref={sceneRef} className="scene" aria-hidden="true" />

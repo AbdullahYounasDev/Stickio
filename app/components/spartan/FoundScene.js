@@ -28,14 +28,40 @@ export default function FoundScene({ gear, camera, width, ground, time }) {
   });
 }
 
+// The first time: how to take it, with the key or the thumb wheel that does it.
+function Lesson({ buttons, time }) {
+  const beat = 1 + Math.sin(time * 7) * 0.06;
+  const push = Math.min(1, Math.max(0, Math.sin(time * 4) * 1.6 + 0.6)); // the thumb pulling the wheel down
+  return (
+    <g transform={`translate(0 20) scale(${beat})`} fontSize="22" letterSpacing="1" fill="#fff">
+      <text x="-26" y="8" textAnchor="end">HOLD</text>
+      <text x="26" y="8" textAnchor="start">TO TAKE</text>
+      {buttons ? (
+        <g stroke="none">
+          <circle r="19" fill="#160d05" opacity="0.7" />
+          <circle r="19" fill="none" stroke="#ffd35a" strokeWidth="3" />
+          <circle cy={9 * push} r="9" fill="#ffd35a" />
+          <path d={`M-3.5 ${9 * push - 1} L0 ${9 * push + 3} L3.5 ${9 * push - 1}`} fill="none" stroke="#160d05" strokeWidth="2.5" />
+        </g>
+      ) : (
+        <g stroke="none">
+          <path d="M-17 -11 Q-17 -17 -11 -17 H11 Q17 -17 17 -11 V11 Q17 17 11 17 H-11 Q-17 17 -17 11 Z" fill="#ffd35a" />
+          <path d="M0 -9 V8 M-7 2 L0 9 L7 2" fill="none" stroke="#160d05" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+    </g>
+  );
+}
+
 // Its name, and how far he is to taking it: in front of everyone, and higher than his head.
-export function FoundNames({ gear, taking, camera, width, ground }) {
+// lesson: he has never taken one, so show him how ({ buttons }: he plays with the ones on the screen).
+export function FoundNames({ gear, taking, camera, width, ground, lesson, time }) {
   return seen(gear, camera, width).map((g) => {
     const held = taking?.id === g.id ? Math.min(1, taking.t / TAKING) : 0;
     return (
       <g key={g.id} transform={`translate(${g.x - camera} ${ground - g.y - 232})`} fontFamily="Georgia, serif" fontWeight="bold" textAnchor="middle" paintOrder="stroke" stroke={INK} strokeWidth="5">
         <text fontSize="23" fill="#ffe9b0" letterSpacing="1">{WEAPONS[g.weapon].name.toUpperCase()}</text>
-        <text y="20" fontSize="15" fill="#fff" strokeWidth="4">HOLD SIT TO TAKE</text>
+        {lesson ? <g transform="translate(0 6)"><Lesson {...lesson} time={time} /></g> : <text y="20" fontSize="15" fill="#fff" strokeWidth="4">HOLD SIT TO TAKE</text>}
         {held > 0 && <circle cy="-40" r="16" fill="none" stroke="#ffd35a" strokeWidth="6" strokeDasharray={`${101 * held} 101`} transform="rotate(-90 0 -40)" />}
       </g>
     );
