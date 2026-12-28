@@ -8,7 +8,6 @@ import { Axe } from "./ChampionLooks";
 import Spears from "./Spears";
 import { ENEMIES } from "./types";
 import { cueOf } from "./cues";
-import StoryScene, { StoryMarks } from "../story/StoryScene";
 import { spearable } from "./warlord";
 import Warning from "./Warning";
 import Wave, { Crack } from "./Wave";
@@ -89,18 +88,16 @@ export default function BattleScene({ war, camera, width, ground, time }) {
           <Axe />
         </g>
       )}
-      {war.story && <StoryScene story={war.story} foes={war.foes} camera={camera} ground={ground} time={time} />}
       {war.foes.filter((f) => f.attack === "wave" && f.state === "windup").map((f) => <Crack key={f.id} foe={f} camera={camera} ground={ground} time={time} />)}
       {foes.map((foe) => {
         const left = Math.max(0, foe.health) / foe.full;
-        const { size } = ENEMIES[foe.kind];
-        const name = foe.name ?? ENEMIES[foe.kind].name;
+        const { size, name } = ENEMIES[foe.kind];
         const boss = size > 1;
         const wide = boss ? 104 : 52;
         return (
           <g key={foe.id} transform={`translate(${foe.x - camera} ${ground - foe.y})`}>
             <Swordsman foe={foe} time={time} />
-            {foe.state !== "dead" && !foe.idle && (
+            {foe.state !== "dead" && (
               <g transform={`translate(0 ${-178 * size})`}>
                 <rect x={-wide / 2 - 1} width={wide + 2} height={boss ? 11 : 7} rx="3" fill="#000" opacity="0.5" />
                 <rect x={-wide / 2} y="1" width={wide * left} height={boss ? 9 : 5} rx="2" fill={boss ? "#e0342c" : left > 0.5 ? "#8fd35a" : left > 0.25 ? "#ffb84a" : "#ff5a4a"} />
@@ -135,7 +132,6 @@ export default function BattleScene({ war, camera, width, ground, time }) {
           <g transform={`rotate(${war.reaper.turn}) translate(0 40)`}><Axe /></g>
         </g>
       )}
-      {war.story && <StoryMarks story={war.story} foes={war.foes} camera={camera} ground={ground} time={time} />}
       <Spears spears={war.spears.filter((s) => !s.in && seen(s))} camera={camera} ground={ground} />
       <Loose debris={war.debris.filter(seen)} blood={war.blood.filter(seen)} camera={camera} ground={ground} />
     </g>

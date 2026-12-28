@@ -150,16 +150,8 @@ function Key({ code, keys, badge, state }) {
 
 // A warrior gets a movement wheel under the left thumb and his equipment under the right.
 // The other heroes have walk buttons on the left, jump and sit on the right.
-// only: when a story is leading, the buttons that can be used just now (see story/mission1.js).
-export const Pad = ({ keys, warrior, only }) =>
-  only ? (
-    only.length > 0 && (
-      <>
-        <Joystick keys={keys} />
-        <div className="pad arms">{only.includes("Kick") && <Key code="Kick" keys={keys} />}</div>
-      </>
-    )
-  ) : warrior ? (
+export const Pad = ({ keys, warrior }) =>
+  warrior ? (
     <>
       <Joystick keys={keys} />
       <div className="pad arms">
