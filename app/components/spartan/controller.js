@@ -146,7 +146,8 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       action = { ...action, struck: true };
       impact = { x: x + dir * 62, y, t: 0 };
     }
-    if (after >= 1) action = null;
+    // a stroke of several cuts stays one frame past its end, so that none is lost with it
+    if (after >= 1 && !(SWORD[action.move]?.cuts && before < 1)) action = null;
   }
 
   // The case on his back fills up again, one javelin at a time.

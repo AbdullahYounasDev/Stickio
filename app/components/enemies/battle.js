@@ -14,7 +14,9 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null };
+// the very first enemy a new player meets
+const GENTLE = { health: 60, speed: 85, damage: 4, shieldDamage: 4, windup: 0.85, recover: 0.9, fromBehind: 0 };
 
 // How much each weapon's own strokes take from the Warlord, to keep the three even against him.
 const toBoss = (kind, how) => (ENEMIES[kind].tough && !ULTIMATES.has(how) ? Object.values(WEAPONS).find((w) => [...w.chain, w.running, w.air].includes(how))?.boss ?? 1 : 1);
@@ -27,10 +29,9 @@ const SPEAR = {
 const TOO_CLOSE = 96; // inside this the point is past them: the shaft does less, and drives them off
 const CRAMPED = 0.7;
 const SPEAR_RANGE = 180; // where the shaft pushes an ordinary man back to
-// The twin blades' strokes. at: the moments a blade lands; reach: ahead of him.
+// The twin blades' strokes (their moments are in combos.js). reach: ahead of him.
 const TWINS = {
-  slice: { at: [0.34, 0.62], reach: 138 }, cross: { at: [0.4, 0.66], reach: 138 }, flurry: { at: [0.3, 0.45, 0.6, 0.78], reach: 142 },
-  rush: { at: [0.22, 0.38, 0.54, 0.72], reach: 155 }, cyclone: { at: [0.2, 0.45, 0.7], reach: 132, behind: 132 },
+  slice: { reach: 138 }, cross: { reach: 138 }, flurry: { reach: 142 }, rush: { reach: 155 }, cyclone: { reach: 132, behind: 132 },
 };
 const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
@@ -155,7 +156,8 @@ function swordBlows(war, warrior, x, y, dir) {
     if (!struck) return;
     [low, high] = [-60, 148];
   } else if (TWINS[move]) {
-    if (at < TWINS[move].at[0] || at > TWINS[move].at.at(-1) + 0.2) return;
+    const { cuts } = SWORD[move];
+    if (at < cuts[0] || ((action.cut ?? 0) >= cuts.length && at > cuts.at(-1) + 0.2)) return;
     [low, high] = [-(TWINS[move].behind ?? 20), TWINS[move].reach];
   } else if (move === "skewer") {
     if (!struck) return;
@@ -172,16 +174,24 @@ function swordBlows(war, warrior, x, y, dir) {
   }
 
   const ultimate = ULTIMATES.has(move);
-  // the twin blades land more than once in a stroke: each cut is counted by itself
-  const cut = TWINS[move]?.at.filter((moment) => at >= moment).length;
-  const mark = (f) => (cut ? `${f.id}:${cut}` : f.id);
-  const reached = war.foes.filter((f) => {
+  const inReach = (mark) => war.foes.filter((f) => {
     const ahead = (f.x - centre) * facing;
-    return f.state !== "dead" && !hits.includes(mark(f)) && ahead > low && ahead < high && (ultimate || Math.abs(f.y - y) < 110);
+    return f.state !== "dead" && !mark(f) && ahead > low && ahead < high && (ultimate || Math.abs(f.y - y) < 110);
   });
+  // The twin blades land more than once in a stroke: every cut since the last frame, each by itself.
+  if (TWINS[move]) {
+    const due = SWORD[move].cuts.filter((moment) => at >= moment).length;
+    for (let n = Math.min((action.cut ?? 0) + 1, due); n <= due; n++) {
+      const key = (f) => `${f.id}:${n}`;
+      const reached = inReach((f) => (warrior.action.hits ?? []).includes(key(f)));
+      if (reached.length) slash(war, warrior, reached, x, dir, key);
+    }
+    warrior.action = { ...warrior.action, cut: due };
+    return;
+  }
+  const reached = inReach((f) => hits.includes(f.id));
   if (!reached.length) return;
   if (SPEAR[move]) return stab(war, warrior, reached, x, dir);
-  if (cut) return slash(war, warrior, reached, x, dir, mark);
   const power = ultimate ? 1 : BUILD_UP[warrior.fury] ?? 1;
   // An ultimate finishes the kinds marked for it, however strong they have grown.
   reached.forEach((f) => !parry(war, warrior, f, move, centre) && wound(war, f, ultimate && ENEMIES[f.kind].furyKills ? Math.max(DAMAGE[move], f.health) : Math.round(DAMAGE[move] * power), move === "judgement" ? centre - dir : x, move));
@@ -418,7 +428,8 @@ function moveFoe(war, warrior, foe, dt, him, place) {
   } else if (warrior.dead) {
     foe.state = "stand";
   } else if (foe.state === "walk" || foe.state === "stand") {
-    if (far <= place + 8 && Math.abs(y - foe.y) < 70) [foe.state, foe.t] = ["windup", 0];
+    // (the first enemy of all waits until the player has been told how to block)
+    if (far <= place + 8 && Math.abs(y - foe.y) < 70) [foe.state, foe.t] = war.holding ? ["stand", 0] : ["windup", 0];
     else if (far > place + 8) {
       foe.rushing = foe.kind === "swordsman" && far > (foe.rushing ? place + 45 : RUSH_FROM);
       step += foe.dir * foe.power.speed * (foe.rushing ? RUSH : 1);
@@ -461,7 +472,7 @@ function moveFoe(war, warrior, foe, dt, him, place) {
 }
 
 function arrive(war, x, dir, viewWidth, level, kind = "swordsman") {
-  const power = stats(level, ENEMIES[kind]);
+  const power = war.first ? { ...stats(level, ENEMIES[kind]), ...GENTLE } : stats(level, ENEMIES[kind]);
   const boss = Boolean(ENEMIES[kind].tough);
   const side = !boss && Math.random() < power.fromBehind ? -dir : dir;
   // the Warlord leaps down just in front of him; the others walk in from out of sight
@@ -508,6 +519,13 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
       fell = true;
       war.kills += 1;
       beaten.push(foe);
+      // a new player's first victory is always a great one
+      if (war.first) {
+        const away = Math.sign(foe.x - x) || 1;
+        if (!foe.beheaded) behead(war, foe, away, { up: 540 });
+        war.first = false;
+        war.finale = { id: war.next++, x: foe.x, y: foe.y, dir: away };
+      }
       war.heat += heatFromKill;
       if (!warrior.dead && warrior.health < HEALTH) {
         const share = (warrior.health < HEALTH * HEAL.hurtBelow ? HEAL.hurtShare : HEAL.share) * ENEMIES[foe.kind].heal;
@@ -540,7 +558,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   const living = war.foes.filter((f) => f.state !== "dead" && !f.scared);
   const boss = living.some((f) => ENEMIES[f.kind].tough);
   // While the Warlord fights no one new arrives: those already here stay, and that is all.
-  const room = !boss && living.length < now.together;
+  const room = !boss && living.length < (war.first ? 1 : now.together);
   if (war.practice) {
     // the chosen one, alone, and another only if they are somehow left behind
     if (!war.foes.length && (war.wait -= dt) <= 0) {

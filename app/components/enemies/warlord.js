@@ -41,6 +41,8 @@ const UP_CLOSE = ["reap", "grab", "roar"];
 const WINDUPS = { leap: 0.5, wave: 0.75, charge: 0.7, reap: 0.55, grab: 0.55, hurl: 0.75, roar: 0.45 };
 // begun, these are seen through
 const COMMITTED = ["charge", "reap", "grab", "hold", "toss", "hurl", "roar", "hop"];
+// Held off at the spear's length for this long, he grows likely to charge or leap.
+const POKED = { from: 135, to: 270, after: 3, chance: 0.75 };
 const GUARD_HOLDS = 3; // blocked blows before the guard breaks
 const STUNNED = 1.9;
 export const WAVE = { speed: 430, lasts: 1.5 };
@@ -138,6 +140,9 @@ function think(war, warrior, foe, dt, him, place) {
     foe.turning = behind && ["walk", "stand", "taunt", "block", "hurt"].includes(foe.state) ? (foe.turning ?? 0) + dt : 0;
     if (foe.turning >= TURN) [foe.dir, foe.turning] = [Math.sign(dx), 0];
   }
+  // how long he has been kept at arm's length by the spear (it fades when you come in or leave)
+  const held = warrior.weapon === "spear" && far >= POKED.from && far <= POKED.to;
+  foe.poked = Math.max(0, Math.min(POKED.after, (foe.poked ?? 0) + (held ? dt : -dt * 2)));
   // interrupted while his axe was in the air: it is his again
   if (war.axe && foe.state !== "hurl") [war.axe, foe.thrown] = [null, false];
   let step = foe.push;
@@ -193,7 +198,15 @@ function think(war, warrior, foe, dt, him, place) {
       enter(foe, "windup");
     } else if (foe.t >= 0.3) enter(foe, "stand");
   } else if (foe.state === "walk" || foe.state === "stand") {
-    if (dx * foe.dir < 0) foe.state = "stand"; // still coming round to you
+    if (foe.poked >= POKED.after && far >= POKED.from && far <= POKED.to && Math.abs(y - foe.y) < 70 && dx * foe.dir > 0) {
+      // (not every time: now and then he bides another moment)
+      if (Math.random() < POKED.chance) {
+        foe.answers = (foe.answers ?? 0) + 1;
+        Object.assign(foe, { poked: 0, attack: foe.answers % 2 ? "charge" : "leap", crush: false, special: foe.enraged ? 3 : 4.5 });
+        enter(foe, "windup");
+      } else foe.poked = POKED.after - 1;
+    }
+    else if (dx * foe.dir < 0) foe.state = "stand"; // still coming round to you
     else if (dodges(warrior, foe, x)) {
       Object.assign(foe, { fromX: foe.x, fromY: foe.y, toX: foe.x + foe.dir * 90 });
       enter(foe, "hop");

@@ -408,4 +408,17 @@ export function direct(fx, before, after, dt) {
     burst(fx, x + dir * 40, y + 105, { count: 45, color: "#e0a23a", speed: 420, size: 6, life: 0.7, gravity: 900 });
     flash(fx, 0.2, "#ffb36a");
   }
+
+  // the first victory of all (last, so that its cry is the one that shows)
+  const { finale } = after.war;
+  if (finale && finale.id !== before.war.finale?.id) {
+    flash(fx, 0.6, "#ffe9b0");
+    fx.freeze = Math.max(fx.freeze, 0.18);
+    [fx.dark, fx.darkLasts] = [1.4, 1.4];
+    shout(fx, "FOR SPARTA", "#ffd35a");
+    pillar(fx, finale.x, finale.y, { height: 520, color: "#ffd35a", delay: 0, life: 0.8 });
+    [0, 0.1, 0.22].forEach((delay, n) => ring(fx, finale.x, finale.y + 100, { radius: 130 + n * 90, color: n % 2 ? "#ff7a2a" : "#ffe08a", width: 14 - n * 3, life: 0.6, delay }));
+    burst(fx, finale.x, finale.y + 140, { count: 90, color: "#ffc94a", speed: 560, size: 5, life: 0.9 });
+    for (let i = 0; i < (fx.low ? 3 : 6); i++) bolt(fx, [finale.x + between(-160, 160), finale.y + 650], [finale.x, finale.y + 130], { color: "#9ad0ff", width: 4, life: 0.3, delay: i * 0.05 });
+  }
 }

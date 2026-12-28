@@ -7,7 +7,7 @@ import Game from "./Game";
 import Guide from "./menu/guide/Guide";
 import InstallButton from "./menu/InstallButton";
 import PracticePicker from "./menu/PracticePicker";
-import { readBest } from "./menu/records";
+import { isFirstJourney, readBest } from "./menu/records";
 import { useSettings } from "./menu/settings";
 import SettingsPanel from "./menu/SettingsPanel";
 import { music } from "./music";
@@ -27,6 +27,7 @@ export default function App() {
   const [journey, setJourney] = useState(0); // a new number starts the game afresh
   const [practice, setPractice] = useState(null); // whom they are practising against, if anyone
   const [weapon, setWeapon] = useState("sword"); // what they practise with
+  const [first, setFirst] = useState(false); // this journey teaches
   const [picking, setPicking] = useState(false);
   const [learning, setLearning] = useState(false); // the guide is open
   const [options, setOptions] = useState(false);
@@ -45,6 +46,7 @@ export default function App() {
 
   const start = (against = null) => {
     setPractice(against);
+    setFirst(!against && isFirstJourney());
     world.seed = 1 + Math.floor(Math.random() * 9973); // a new world every journey
     music()?.play(); // this tap is what lets the browser play sound
     sfx.unlock();
@@ -56,7 +58,7 @@ export default function App() {
   return (
     <>
       {playing ? (
-        <Game key={journey} practice={practice} weapon={practice ? weapon : "sword"} settings={settings} onRestart={() => start(practice)} onMenu={() => setPlaying(false)} />
+        <Game key={journey} first={first} practice={practice} weapon={practice ? weapon : "sword"} settings={settings} onRestart={() => start(practice)} onMenu={() => setPlaying(false)} />
       ) : learning ? (
         <Guide onPractise={start} onBack={() => setLearning(false)} />
       ) : picking ? (

@@ -7,7 +7,9 @@ import { createMeter } from "./performance/meter";
 import { Pad, useMusic } from "./Controls";
 import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
-import { keepBest, readBest } from "./menu/records";
+import Hint from "./menu/Hint";
+import { firstStepHint, introDone, keepBest, readBest } from "./menu/records";
+import { hintOf, INTRO, updateIntro } from "./intro";
 import Gear from "./menu/Gear";
 import { sfx } from "./sfx";
 import { spartanSounds, warSounds } from "./spartan/sounds";
@@ -102,12 +104,17 @@ function stoop(t) {
   return t > down - 0.06 && t < pose - 0.15 ? 0.95 : 0; // landing deep, and holding it
 }
 
-const opening = (practice, weapon) => ({ ...START, warrior: { ...WARRIOR, weapon }, war: { ...BATTLE, practice } });
+// first: a new player's journey. He starts just off the left of the screen, to walk on.
+const opening = (practice, weapon, first) => ({
+  ...START, warrior: { ...WARRIOR, weapon }, war: { ...BATTLE, practice },
+  ...(first && { intro: INTRO, camera: START.x + 40, war: { ...BATTLE, first: true, holding: true, wait: 4 } }),
+});
 
 // The world's seed is already chosen (see App).
-export default function Game({ practice, weapon = "sword", settings, onRestart, onMenu }) {
+export default function Game({ practice, weapon = "sword", first = false, settings, onRestart, onMenu }) {
   // the weapon is chosen only for practice; a journey starts with the sword
-  const [man, setMan] = useState(() => opening(practice, weapon));
+  const [man, setMan] = useState(() => opening(practice, weapon, first));
+  const [stepHint, setStepHint] = useState(false); // the twin blades' one hint
   // The menu showing, if any (see menu/GameMenu). The game stands still while one is up.
   const [screen, setScreen] = useState(null);
   const screenRef = useRef(null);
@@ -145,7 +152,7 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
 
   useEffect(() => {
     let sceneWidth = 1000;
-    let state = opening(practice, weapon);
+    let state = opening(practice, weapon, first);
     let last = performance.now();
     let frame;
     // A phone starts on the light setting; a slow machine drops to it by itself.
@@ -155,6 +162,7 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
     const backdrop = createBackdrop();
     let painted = false, skip = false, told = 0;
     let seen = null, savour = 0; // the last weapon taken, and the slow moment left
+    let won = null, glory = 0; // the same, for the first victory
 
     // The land first, then everyone on it, on one canvas.
     const paintScene = () => {
@@ -224,7 +232,7 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
       fx.low = low;
       last = now;
 
-      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite } = state;
+      let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite, intro } = state;
       if (screenRef.current || uprightRef.current) {
         frame = requestAnimationFrame(tick);
         return;
@@ -251,21 +259,32 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
         savour -= dt;
         dt *= 0.3;
       }
+      if (war.finale && war.finale.id !== won) {
+        [won, glory] = [war.finale.id, 1.5];
+        introDone();
+      }
+      if (glory > 0) {
+        glory -= dt;
+        dt *= 0.25;
+      }
       // Rising again after a defeat.
       if (warrior.dead && keys.delete("Revive")) {
         warrior = { ...WARRIOR, spent: warrior.spent };
+        [intro, glory] = [null, 0];
         setBefore(readBest());
         // the battle starts again, a little easier than where he fell
         const heat = heatAfterFall(war.heat);
         war = { ...BATTLE, heat, level: 1 + Math.floor(heat), deaths: war.deaths + 1, broken: war.broken }; // smashed stays smashed
       }
-      const held = warrior.dead ? new Set() : keys; // the beaten give no orders
+      if (intro) intro = updateIntro(intro, keys, dt, x);
+      const walking = Boolean(intro?.walk); // walking on: the road is not yet his to command
+      const held = warrior.dead || walking ? new Set() : keys; // the beaten give no orders
       const near = war.foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 700);
 
       warrior = updateWarrior({ ...warrior, foesNear: near.length }, held, dt, { x, y: drawY, facing, crouch, grounded });
       run = warrior.run;
       const trip = warrior.trip;
-      let move = steering(held);
+      let move = walking ? 1 : steering(held);
       // Some sword moves carry his body with them.
       const stroke = warrior.action?.name === "sword" ? warrior.action.move : null;
       const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
@@ -321,8 +340,8 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
 
       // The camera stands back for a crowd, and moves in when the Warlord is upon him (camera/zoom.js).
       const giant = near.some((f) => f.kind === "champion" && Math.abs(f.x - x) < 430);
-      const wanted = zoomFor({ troops: near.length, giant });
-      zoom = zoom === null ? wanted : ease(zoom, wanted, 2, dt);
+      const wanted = glory > 0 ? 1.45 : walking ? 1 : zoomFor({ troops: near.length, giant });
+      zoom = zoom === null ? wanted : ease(zoom, wanted, glory > 0 ? 9 : 2, dt);
       const viewWidth = sceneWidth / zoom;
 
       // Across: walls, ledges and wood stop him unless he is high enough.
@@ -418,17 +437,20 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
 
       // Fresh copies, which the war may change.
       warrior = { ...warrior };
-      war = { ...war, lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })) };
+      war = { ...war, holding: Boolean(intro && !intro.released), lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })) };
       updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth, crouch });
       // no one falls in practice
       if (practice) Object.assign(warrior, { health: HEALTH, shield: SHIELD });
 
       // The camera follows, showing a little more of what lies ahead.
       const target = x - viewWidth * (0.5 - 0.08 * facing);
-      camera = camera === null ? x - viewWidth / 2 : ease(camera, target, 4, dt);
+      camera = camera === null ? x - viewWidth / 2 : walking ? camera
+        // the first victory is framed with both of them in it (quickly, though time is slow)
+        : glory > 0 ? ease(camera, (x + war.finale.x) / 2 - viewWidth / 2, 30, dt)
+        : ease(camera, target, 4, dt);
 
       const before = state;
-      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite };
+      state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite, intro };
       [...spartanSounds(before, state), ...warSounds(before.war, war)].forEach((name) => sfx.play(name));
       direct(fx, before, state, dt);
       updateFx(fx, dt);
@@ -474,11 +496,22 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
       window.removeEventListener("blur", away);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [keys, practice, weapon]);
+  }, [keys, practice, weapon, first]);
 
   // in settings it plays on, so that its level can be heard
   useMusic(settings.music && (!screen || screen === "settings") && !upright);
   const { dead } = man.warrior;
+  const twins = man.warrior.weapon === "twins";
+  useEffect(() => {
+    if (twins && firstStepHint()) setStepHint(true);
+  }, [twins]);
+  useEffect(() => {
+    if (!stepHint) return;
+    const done = setTimeout(() => setStepHint(false), 2000);
+    return () => clearTimeout(done);
+  }, [stepHint]);
+  // the lesson of the first journey, or else the twin blades' own
+  const hint = dead ? null : hintOf(man.intro) ?? (stepHint && twins ? "step" : null);
   deadRef.current = dead;
   const { kills, level } = man.war;
   useEffect(() => keepBest(kills, level), [kills, level]);
@@ -496,7 +529,8 @@ export default function Game({ practice, weapon = "sword", settings, onRestart, 
     {man.warrior.found && <div key={man.warrior.found.id} className="found-name" role="status">{man.warrior.found.name}</div>}
     <PowerGauge warrior={man.warrior} kills={kills} level={level} />
     {dead && <FallenScreen level={level} kills={kills} seconds={man.clock} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
-    {settings.actions && <Pad keys={keys} warrior={man.warrior} />}
+    {hint && !screen && <Hint kind={hint} buttons={settings.actions} />}
+    {settings.actions && <Pad keys={keys} warrior={man.warrior} hint={hint} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}
     <canvas ref={sceneRef} className="scene" aria-hidden="true" />

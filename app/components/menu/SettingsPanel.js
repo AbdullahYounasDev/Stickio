@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { enterFullscreen } from "../Controls";
 import { sfx } from "../sfx";
 import Overlay from "./Overlay";
+import { showHintsAgain } from "./records";
 
 const fullElement = () => document.fullscreenElement ?? document.webkitFullscreenElement;
 const exitFullscreen = () => (document.exitFullscreen ?? document.webkitExitFullscreen).call(document);
@@ -53,6 +54,7 @@ function Sound({ name, on, onSwitch, level, onLevel, onDone }) {
 export default function SettingsPanel({ settings, onBack }) {
   const [full, canFull] = useFullscreen();
   const s = settings;
+  const [asked, setAsked] = useState(false); // for the hints to be shown again
   return (
     <Overlay title="Settings">
       <label>
@@ -79,6 +81,8 @@ export default function SettingsPanel({ settings, onBack }) {
         <input type="checkbox" checked={s.meter} onChange={(e) => s.setMeter(e.target.checked)} />
         Show speed (fps)
       </label>
+      <button onClick={() => { showHintsAgain(); setAsked(true); }}>Show hints again</button>
+      {asked && <p role="status">Your next journey will show them.</p>}
       <button autoFocus onClick={onBack}>Back</button>
     </Overlay>
   );

@@ -6,7 +6,7 @@ import { useClaimTouch } from "./useClaimTouch";
 const KEYS = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Power"];
 const WALK = 0.28, JUMP = -0.55, SIT = 0.62, RUN = 0.9; // how far to push, as a share of the reach
 
-export default function Joystick({ keys }) {
+export default function Joystick({ keys, hinted }) {
   const zone = useRef(null);
   const base = useRef(null);
   const thumb = useRef(null); // the finger working the wheel, and where its centre is
@@ -51,7 +51,7 @@ export default function Joystick({ keys }) {
 
   return (
     <div
-      ref={zone} className="stick-zone" aria-label="Movement wheel"
+      ref={zone} className={hinted ? "stick-zone hinted" : "stick-zone"} aria-label="Movement wheel"
       onPointerDown={press} onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}
       onContextMenu={(e) => e.preventDefault()}
     >

@@ -893,3 +893,69 @@ main {
   .choices .card svg { height: 30vh; min-height: 88px; }
   .select .row .options { padding-top: 6px; padding-bottom: 6px; }
 }
+
+/* one short lesson, above the fight, with its key or button */
+.hint {
+  position: fixed;
+  z-index: 2;
+  top: 27%;
+  left: 50%;
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+  font: bold clamp(17px, 4.6vh, 26px) Georgia, serif;
+  letter-spacing: 3px;
+  color: #fff;
+  text-shadow: 0 2px 4px #1c0704, 0 0 12px rgba(28, 7, 4, 0.8);
+  pointer-events: none;
+}
+
+.hint kbd,
+.hint i {
+  display: grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  font: inherit;
+  font-style: normal;
+  color: #160d05;
+  background: #ffd35a;
+  border-radius: 8px;
+  text-shadow: none;
+}
+
+.hint i {
+  border-radius: 50%;
+}
+
+.hint svg {
+  width: 70%;
+  height: 70%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* and the phone button it speaks of */
+.arms .key.hinted,
+.stick-zone.hinted .stick {
+  animation: hinted 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes hinted {
+  from { box-shadow: 0 0 0 0 rgba(255, 211, 90, 0.9); }
+  to { box-shadow: 0 0 0 12px rgba(255, 211, 90, 0.35); }
+}
+
+/* short screens: the hint clear of the gauges, and Settings without scrolling */
+@media (max-height: 460px) {
+  .hint { top: 32%; }
+  .panel { gap: 4px; padding-top: 8px; padding-bottom: 10px; }
+  .panel h2 { font-size: 18px; }
+  .panel button { padding-top: 5px; padding-bottom: 5px; }
+  .panel label { padding: 1px 0; }
+}
