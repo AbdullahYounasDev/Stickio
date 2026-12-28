@@ -13,7 +13,7 @@ const living = (f) => f.state !== "dead" && !ENEMIES[f.kind].tough;
 
 // Off his feet. fall: which way he goes down; speed: how fast he is sent, signed.
 export function tumble(foe, fall, speed, hop) {
-  Object.assign(foe, { state: "tumble", t: 0, fall, push: speed, hop, hit: false, guard: 0, rushing: false, walk: 0 });
+  Object.assign(foe, { state: "tumble", t: 0, fall, push: speed, hop, hit: false, guard: 0, rushing: false, walk: 0, downFor: undefined });
 }
 
 // The Spartan's boot. hurt(foe, amount, from) takes their health.
@@ -48,7 +48,7 @@ export function tumbling(war, foe, dt, hurt) {
       hurt(other, 14, foe.x - foe.push);
     }
   }
-  if (foe.t >= DOWN) Object.assign(foe, { state: "stand", t: 0 });
+  if (foe.t >= (foe.downFor ?? DOWN)) Object.assign(foe, { state: "stand", t: 0, downFor: undefined });
 }
 
 // A man running or charging who meets a stone goes flying, and his headgear with him.

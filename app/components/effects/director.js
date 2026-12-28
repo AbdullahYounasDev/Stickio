@@ -199,6 +199,13 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state, was }) {
       burst(fx, w.x, w.y + 40, { count: 110, color: "#cfe8ff", speed: 760, size: 6, life: 0.8, gravity: 600 });
     }
   } else if (move === "thousand") {
+    // they fall: a great cross on every one he cut
+    const { felled } = state.war;
+    if (felled && felled.id !== was.war.felled?.id) for (const spot of felled.spots) {
+      cross(fx, spot.x, spot.y, { size: 130, color: "#ff5a1f", life: 0.45 });
+      cross(fx, spot.x, spot.y, { size: 80, color: "#ffd23a", life: 0.32 });
+      burst(fx, spot.x, spot.y, { count: 18, color: "#fff1b8", speed: 460 });
+    }
     const c = state.war.cuts;
     if (!c) return;
     // each flash: a line of light where he went, and two cuts where he arrives
@@ -210,8 +217,6 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state, was }) {
     if (passed(SWORD.thousand.at)) {
       flash(fx, 0.5, "#fff1b8");
       fx.freeze = Math.max(fx.freeze, 0.16);
-      const stops = fx.low ? 3 : 8;
-      for (let i = 0; i < stops; i++) cross(fx, c.x + between(-260, 260), c.y + between(60, 150), { size: between(60, 130), color: i % 2 ? "#ff5a1f" : "#ffd23a", life: between(0.25, 0.45) });
     }
   } else {
     const sky = state.war.sky;

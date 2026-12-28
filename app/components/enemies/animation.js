@@ -33,7 +33,7 @@ const FALL = {
 // Thrown off his feet, lying a moment, then pushing himself up again.
 function tumblePose(foe, time) {
   const down = swordsmanPose({ ...foe, state: "dead", executed: false, t: foe.fall === "forward" ? Math.min(foe.t * 2.6, 1.5) : Math.min(foe.t, 1.3) }, time);
-  const up = ease((foe.t - 1.2) / 0.5);
+  const up = ease((foe.t - ((foe.downFor ?? 1.75) - 0.55)) / 0.5);
   if (!up) return down;
   const stand = swordsmanPose({ ...foe, state: "stand", t: 1 }, time);
   const pose = Object.fromEntries(Object.keys(stand.pose).map((k) => [k, mix(down.pose[k] ?? stand.pose[k], stand.pose[k], up)]));
