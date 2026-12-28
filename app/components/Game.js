@@ -88,6 +88,7 @@ const nearest = (foes, x) => foes.filter((f) => f.state !== "dead" && Math.abs(f
 function braced(stroke, phase) {
   if (stroke === "comet") return phase < 0.16 || (phase > 0.62 && phase < 0.76) ? 0.9 : 0;
   if (stroke === "phalanx") return phase > 0.22 && phase < 0.45 ? 0.85 : 0;
+  if (stroke === "pierce") return phase > 0.4 && phase < 0.82 ? 0.45 : 0; // a deep lunge
   return stroke === "judgement" && phase > 0.54 && phase < 0.84 ? 0.9 : 0;
 }
 
@@ -100,9 +101,12 @@ function stoop(t) {
   return t > down - 0.06 && t < pose - 0.15 ? 0.95 : 0; // landing deep, and holding it
 }
 
+const opening = (practice, weapon) => ({ ...START, warrior: { ...WARRIOR, weapon }, war: { ...BATTLE, practice } });
+
 // The world's seed is already chosen (see App).
-export default function Game({ practice, settings, onRestart, onMenu }) {
-  const [man, setMan] = useState(START);
+export default function Game({ practice, weapon = "sword", settings, onRestart, onMenu }) {
+  // the weapon is chosen only for practice; a journey starts with the sword
+  const [man, setMan] = useState(() => opening(practice, weapon));
   // The menu showing, if any (see menu/GameMenu). The game stands still while one is up.
   const [screen, setScreen] = useState(null);
   const screenRef = useRef(null);
@@ -140,7 +144,7 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
 
   useEffect(() => {
     let sceneWidth = 1000;
-    let state = { ...START, war: { ...BATTLE, practice } };
+    let state = opening(practice, weapon);
     let last = performance.now();
     let frame;
     // A phone starts on the light setting; a slow machine drops to it by itself.
@@ -149,6 +153,7 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
     const measure = createMeter();
     const backdrop = createBackdrop();
     let painted = false, skip = false, told = 0;
+    let seen = null, savour = 0; // the last weapon taken, and the slow moment left
 
     // The land first, then everyone on it, on one canvas.
     const paintScene = () => {
@@ -239,6 +244,12 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       if (falling > 0.43 && falling < 0.56) dt *= 0.45;
       const spearing = warrior.action?.name === "impale" ? warrior.action.t : null;
       if (spearing !== null && spearing > IMPALE.jump - 0.04 && spearing < IMPALE.pierce + 0.14) dt *= 0.3;
+      // a moment to take in a new weapon
+      if (warrior.found && warrior.found.id !== seen) [seen, savour] = [warrior.found.id, 0.5];
+      if (savour > 0) {
+        savour -= dt;
+        dt *= 0.3;
+      }
       // Rising again after a defeat.
       if (warrior.dead && keys.delete("Revive")) {
         warrior = { ...WARRIOR, spent: warrior.spent };
@@ -259,9 +270,10 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       const phase = stroke ? warrior.action.t / SWORD[stroke].time : 0;
       let boost = 0; // a speed that overrides his own
       if (stroke === "wheel" && phase > 0.08 && phase < 0.78) [move, boost] = [dir, 520];
+      if (stroke === "joust" && phase > 0.12 && phase < 0.68) [move, boost] = [dir, 560];
       if (stroke === "comet" && phase > 0.16 && phase < 0.62) [move, boost] = [dir, 1250];
       else if (ULTIMATES.has(stroke)) move = 0; // he stands to call it
-      if (stroke === "dive" && phase > 0.3 && !grounded) vy = Math.min(vy, -640);
+      if ((stroke === "dive" || stroke === "skewer") && phase > 0.3 && !grounded) vy = Math.min(vy, -640);
       if (warrior.leap && grounded && !barrierAt(x, y, 280)) [vy, grounded] = [warrior.leap, false];
       // A stumble slows him; a fall leaves only the slide of a runner.
       if (trip) move = trip.kind === "stumble" ? move * 0.35 : trip.running && trip.t < 0.25 ? dir * 0.5 : 0;
@@ -459,7 +471,7 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
       window.removeEventListener("blur", away);
       document.removeEventListener("visibilitychange", hidden);
     };
-  }, [keys, practice]);
+  }, [keys, practice, weapon]);
 
   // in settings it plays on, so that its level can be heard
   useMusic(settings.music && (!screen || screen === "settings") && !upright);
@@ -478,6 +490,7 @@ export default function Game({ practice, settings, onRestart, onMenu }) {
         <Gear />
       </button>
     </div>
+    {man.warrior.found && <div key={man.warrior.found.id} className="found-name" role="status">{man.warrior.found.name}</div>}
     <PowerGauge warrior={man.warrior} kills={kills} level={level} />
     {dead && <FallenScreen level={level} kills={kills} seconds={man.clock} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
     {settings.actions && <Pad keys={keys} warrior={man.warrior} />}

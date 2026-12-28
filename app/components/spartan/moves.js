@@ -5,7 +5,7 @@ import { EXECUTE, FURY_NEEDS, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { hasItem } from "./controller";
 import { armOf, CARRY, heldAt, hurlOf } from "./impale";
 import { EQUIPMENT } from "./equipment";
-import { SWORD_LENGTH } from "./equipment/Sword";
+import { weaponOf } from "./weapons";
 import { TRIPS } from "./trips";
 
 export const STANCE = 13; // his feet stand this much wider apart than a plain stick man's
@@ -44,6 +44,11 @@ const LEAN = {
   thrust: (t) => 11 * Math.max(0, Math.sin(Math.PI * (t - 0.3) * 1.6)),
   spin: () => 4,
   dive: (t) => 34 * ramp(t, 0.2, 0.5) * (1 - ramp(t, 0.8, 1)),
+  jab: (t) => 9 * ramp(t, 0.24, 0.44) * (1 - ramp(t, 0.66, 1)),
+  drive: (t) => -8 * ramp(t, 0, 0.26) * (1 - ramp(t, 0.3, 0.46)) + 15 * ramp(t, 0.3, 0.5) * (1 - ramp(t, 0.74, 1)),
+  pierce: (t) => -10 * ramp(t, 0, 0.3) * (1 - ramp(t, 0.36, 0.5)) + 28 * ramp(t, 0.36, 0.54) * (1 - ramp(t, 0.82, 1)),
+  joust: (t) => 30 * ramp(t, 0.06, 0.22) * (1 - ramp(t, 0.72, 1)),
+  skewer: (t) => 34 * ramp(t, 0.2, 0.5) * (1 - ramp(t, 0.8, 1)),
   wheel: (t) => 34 * ramp(t, 0.05, 0.2) * (1 - ramp(t, 0.78, 1)),
   comet: (t) => 46 * ramp(t, 0.08, 0.2) * (1 - ramp(t, 0.62, 0.76)) - 14 * ramp(t, 0.76, 0.86) * (1 - ramp(t, 0.94, 1)),
   phalanx: (t) => -16 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.22, 0.28)) + 24 * ramp(t, 0.22, 0.3) * (1 - ramp(t, 0.85, 1)),
@@ -63,13 +68,16 @@ export function spartanPose(base, man) {
   // Shield arm: always forward, the elbow clear of his body.
   let shield = [mix(-46 - 6 * swing * walk, -40 - 16 * swing, run * walk) + breath, mix(-62, -76, run * walk)];
 
-  sword = [mix(sword[0], 20, crouch), mix(sword[1], -92, crouch), mix(sword[2], 80, crouch)];
-  sword = [mix(sword[0], -132, air), mix(sword[1], -46, air), mix(sword[2], -20, air)];
+  // The spear is carried low at his side with the point forward and a little up.
+  const spear = man.warrior.weapon === "spear";
+  if (spear) sword = [mix(18 + 10 * swing * walk, 6 + 26 * swing, run * walk) + breath, mix(-74, -86, run * walk), mix(76, 68, run * walk) + 3 * swing * walk];
+  sword = [mix(sword[0], 20, crouch), mix(sword[1], -92, crouch), mix(sword[2], spear ? 86 : 80, crouch)];
+  sword = [mix(sword[0], spear ? -150 : -132, air), mix(sword[1], spear ? -80 : -46, air), mix(sword[2], spear ? 102 : -20, air)];
   shield = [mix(shield[0], -70, air), mix(shield[1], -54, air)];
 
   // Blocking: the shield comes up before him and the sword waits at his hip.
   shield = [mix(shield[0], -64, block), mix(shield[1], -46, block)];
-  sword = [mix(sword[0], 42, block), mix(sword[1], -106, block), mix(sword[2], 98, block)];
+  sword = [mix(sword[0], 42, block), mix(sword[1], -106, block), mix(sword[2], spear ? 88 : 98, block)];
 
   // Without the shield that arm swings free.
   if (!has("shield")) shield = [mix(12, 40 * -swing - 4, walk), mix(-18, -46, run)];
@@ -98,16 +106,18 @@ export function spartanPose(base, man) {
       // the shield stays square before him, towards the enemy, while he calls the power
       const up = ramp(t, 0.04, 0.14) * (1 - ramp(t, 0.9, 1));
       shield = [mix(shield[0], -66, up), mix(shield[1], -44, up)];
-    } else shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
+    } else if (spear) shield = [mix(shield[0], -66, Math.sin(Math.PI * t)), mix(shield[1], -44, Math.sin(Math.PI * t))]; // the point goes out from behind it
+    else shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
 
     if (t > move.at - 0.04 && t < 0.86) {
       const past = Array.from({ length: 7 }, (_, n) => Math.max(move.at - 0.08, t - 0.16 * (1 - n / 6)));
       const points = (reach) => past.map((at) => bladeAt(along(move.keys, at, rest), lean(at), reach));
-      const straight = action.move === "thrust" || action.move === "comet";
-      trail = { tips: points(SWORD_LENGTH), middles: points(straight ? SWORD_LENGTH - 14 : 42), strength: Math.min(1, (0.86 - t) / 0.2) };
+      const straight = spear || action.move === "thrust" || action.move === "comet";
+      const { length } = weaponOf(man.warrior);
+      trail = { tips: points(length), middles: points(straight ? length - 14 : 42), strength: Math.min(1, (0.86 - t) / 0.2) };
       // a spinning blade leaves a wide band level with his shoulders
       if (action.move === "spin") {
-        const tip = bladeAt(sword, spine, SWORD_LENGTH);
+        const tip = bladeAt(sword, spine, weaponOf(man.warrior).length);
         const band = (dy) => Array.from({ length: 7 }, (_, n) => ({ x: -tip.x + (tip.x * 2 * n) / 6, y: tip.y + dy * Math.sin((Math.PI * n) / 6) }));
         trail = { tips: band(16), middles: band(-6), strength: 0.9 };
       }
@@ -221,7 +231,7 @@ export function spartanPose(base, man) {
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield"), helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.
-  return { pose, gear: { weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+  return { pose, gear: { arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
     front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

@@ -26,6 +26,7 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [journey, setJourney] = useState(0); // a new number starts the game afresh
   const [practice, setPractice] = useState(null); // whom they are practising against, if anyone
+  const [weapon, setWeapon] = useState("sword"); // what they practise with
   const [picking, setPicking] = useState(false);
   const [learning, setLearning] = useState(false); // the guide is open
   const [options, setOptions] = useState(false);
@@ -55,11 +56,11 @@ export default function App() {
   return (
     <>
       {playing ? (
-        <Game key={journey} practice={practice} settings={settings} onRestart={() => start(practice)} onMenu={() => setPlaying(false)} />
+        <Game key={journey} practice={practice} weapon={practice ? weapon : "sword"} settings={settings} onRestart={() => start(practice)} onMenu={() => setPlaying(false)} />
       ) : learning ? (
         <Guide onPractise={start} onBack={() => setLearning(false)} />
       ) : picking ? (
-        <PracticePicker onPick={start} onBack={() => setPicking(false)} />
+        <PracticePicker weapon={weapon} onWeapon={setWeapon} onPick={start} onBack={() => setPicking(false)} />
       ) : (
         <div className="select">
           <h1>STICKIO · SPARTA</h1>

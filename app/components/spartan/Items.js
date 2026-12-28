@@ -1,6 +1,7 @@
 // How the loose things look lying about, and the stones that knocked them off.
 import { CaseBody } from "./equipment/JavelinCase";
 import Helmet from "./equipment/Helmet";
+import LongSpear from "./equipment/LongSpear";
 import { RETURN_AFTER } from "./equipment";
 import { BrokenShield, ShieldFront } from "./equipment/Shield";
 import Sword from "./equipment/Sword";
@@ -10,7 +11,7 @@ import { stonesBetween } from "./stones";
 
 const LOOK = {
   shield: () => <ShieldFront turn={13} />,
-  sword: () => <g transform="translate(0 36)"><Sword /></g>,
+  sword: ({ weapon }) => (weapon === "spear" ? <g transform="translate(0 46)"><LongSpear /></g> : <g transform="translate(0 36)"><Sword /></g>),
   helmet: () => <Helmet />,
   case: ({ javelins }) => <CaseBody count={javelins} />,
 };
@@ -26,7 +27,7 @@ export function DroppedItems({ dropped, javelins, camera, ground, time }) {
     return (
       <g key={item.id}>
         <g transform={`translate(${x} ${y}) scale(0.75) rotate(${item.angle})`} strokeLinecap="round">
-          <Look javelins={javelins} />
+          <Look javelins={javelins} weapon={item.weapon} />
         </g>
         {item.age > 0.8 && !item.broken && (
           <g transform={`translate(${x} ${y - 66 + bob})`} fill="none" strokeLinecap="round">

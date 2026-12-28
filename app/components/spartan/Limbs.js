@@ -5,6 +5,7 @@ import { Axe } from "../enemies/ChampionLooks";
 import Trophy from "../enemies/Trophy";
 import { Bracer, Greave, Pauldron, Sandal } from "./armour/Guards";
 import Javelin from "./equipment/Javelin";
+import LongSpear from "./equipment/LongSpear";
 import { ArmStrap, Cracks, ShieldFront, ShieldInside } from "./equipment/Shield";
 import Sword from "./equipment/Sword";
 import { INK } from "./palette";
@@ -84,13 +85,15 @@ function Arm({ color, ...props }) {
 }
 
 // angle: where the weapon points in the world, in degrees from straight up, towards the front.
-export function SwordArm({ pose, color, weapon, angle, ready, time = 0 }) {
+// weapon "sword": whatever he fights with is in his hand; arm says which that is.
+export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm }) {
   const held =
     weapon === "sword" ? (
       <g transform={`rotate(${angle})`}>
         {/* the blade burns gold when Spartan Fury is ready */}
-        {ready && <path d="M-6 -14 C-6 -30 -14 -46 -11 -64 Q-8 -78 0 -93 Q8 -78 11 -64 C14 -46 6 -30 6 -14 Z" fill="#ffd35a" stroke="#ffd35a" strokeWidth={15 + Math.sin(time * 12) * 5} opacity="0.75" strokeLinejoin="round" />}
-        <Sword />
+        {ready && arm === "spear" && <ellipse cy="-178" rx={13 + Math.sin(time * 12) * 3} ry="34" fill="#ffd35a" opacity="0.6" />}
+        {ready && arm !== "spear" && <path d="M-6 -14 C-6 -30 -14 -46 -11 -64 Q-8 -78 0 -93 Q8 -78 11 -64 C14 -46 6 -30 6 -14 Z" fill="#ffd35a" stroke="#ffd35a" strokeWidth={15 + Math.sin(time * 12) * 5} opacity="0.75" strokeLinejoin="round" />}
+        {arm === "spear" ? <LongSpear /> : <Sword />}
       </g>
     )
     : weapon === "trophy" ? <Trophy angle={angle} />

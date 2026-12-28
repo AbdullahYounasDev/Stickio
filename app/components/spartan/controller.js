@@ -6,6 +6,7 @@ import { HURL, IMPALE } from "./impale";
 import { ceiling, PIT, surface } from "../level";
 import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
 import { drop, updateDrops } from "./drops";
+import { weaponOf } from "./weapons";
 import { EQUIPMENT } from "./equipment";
 import { KNOCK } from "./knock";
 import { stoneHit, tripOver, TRIPS } from "./trips";
@@ -16,6 +17,7 @@ export const MARCH = 1.08; // how much brisker he walks than the other heroes
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
   health: HEALTH, shield: SHIELD, hurt: 0, blocked: 0, dead: false,
+  weapon: "sword", taking: null, took: false, found: null,
   trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0, knock: null,
 };
 
@@ -43,7 +45,8 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       if (hit) {
         trip = { kind: hit.kind, t: 0, running: warrior.run > 0.5 };
         action = null;
-        dropped = [...dropped, ...hit.lost.map((kind) => drop(kind, { x, y, dir: Math.sign(x - lastX) }))];
+        // (his hand's slot is called "sword", whichever weapon is in it)
+        dropped = [...dropped, ...hit.lost.map((kind) => ({ ...drop(kind, { x, y, dir: Math.sign(x - lastX) }), weapon: warrior.weapon }))];
       }
     }
   }
@@ -108,10 +111,11 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     else if (booted && grounded && crouch < 0.5) action = { name: "kick", t: 0 };
     // (he finishes a boss with the boss's own axe, so then he needs no sword of his own)
     else if ((queued || down) && (has("sword") || warrior.canExecute)) {
-      const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0 });
+      const weapon = weaponOf(warrior);
+      const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0, weapon });
       action = { name: "sword", move, t: 0, struck: false };
       queued = false;
-      [chain, since] = [move === "cut" || move === "thrust" || move === "spin" ? chain + 1 : 0, 0];
+      [chain, since] = [weapon.chain.includes(move) ? chain + 1 : 0, 0];
       fury = ULTIMATES.has(move) ? 0 : Math.min(FURY_NEEDS, fury + 1);
     } else if (keys.has("Throw") && ((has("case") && javelins > 0) || warrior.canImpale)) action = { name: "javelin", t: 0 };
   } else {
@@ -125,7 +129,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     }
     if (action.move === "wheel" && grounded && before < 0.06 && after >= 0.06) leap = WHEEL_LEAP;
     // A dive ends in a blow to the ground.
-    if (action.move === "dive" && !action.struck && grounded && after >= 0.3) {
+    if ((action.move === "dive" || action.move === "skewer") && !action.struck && grounded && after >= 0.3) {
       action = { ...action, struck: true };
       impact = { x: x + dir * 62, y, t: 0 };
     }

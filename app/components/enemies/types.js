@@ -47,7 +47,8 @@ export const HEAL = { share: 0.08, hurtShare: 0.1, hurtBelow: 0.5 };
 export const NEW_SHIELD_AFTER = 20; // seconds after it breaks
 
 // What each of his attacks takes from an enemy.
-export const DAMAGE = { cut: 20, thrust: 25, spin: 35, wheel: 55, dive: 40, javelin: 50, comet: 125, phalanx: 120, judgement: 150 };
+// (the spear hits less often than the sword, from further off)
+export const DAMAGE = { jab: 18, drive: 22, pierce: 40, joust: 45, skewer: 35, cut: 20, thrust: 25, spin: 35, wheel: 55, dive: 40, javelin: 50, comet: 125, phalanx: 120, judgement: 150 };
 export const HEAVY = 40; // a blow this strong stops an enemy mid-swing
 export const HEADSHOT = 1.6; // a javelin in the head does this much more
 // How often a killing sword stroke of each kind takes the head off (see dismember.js).

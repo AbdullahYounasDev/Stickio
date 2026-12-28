@@ -20,7 +20,22 @@ const stepOf = (count) => STEPS[Math.max(1, Math.min(FURY_NEEDS, count)) - 1];
 // The blade's path for each kind of stroke, as angles (0 forwards, a quarter turn = down).
 const SWEEPS = { cut: [-2.3, 0.9], thrust: [-0.25, 0.2], spin: [-3.3, 2.9], wheel: [-3.1, 3.1], dive: [-1.9, 1.4] };
 
+const LANCES = { jab: 190, drive: 196, pierce: 228, joust: 200, skewer: 170 };
+
+// A spear throws no crescent: a needle of sparks along its line, and a point of light.
+function lance(fx, move, count, x, y, dir) {
+  const step = stepOf(count);
+  const low = move === "skewer";
+  const [tip, height] = [x + dir * LANCES[move], y + (low ? 40 : move === "drive" ? 128 : 108)];
+  burst(fx, x + dir * 90, height, { count: step.sparks + 6, color: step.color, speed: 620 * step.power, gravity: 0, angle: dir > 0 ? (low ? -0.5 : 0) : Math.PI + (low ? 0.5 : 0), fan: 0.12 });
+  ring(fx, tip, height, { radius: (move === "pierce" ? 44 : 26) * step.power, color: "#fff6d8", width: 6, life: 0.2 });
+  if (move === "pierce") burst(fx, tip, height, { count: 18, color: "#ffc94a", speed: 420, angle: dir > 0 ? 0 : Math.PI, fan: 0.7 });
+  if (step.flash) flash(fx, step.flash, step.color);
+  if (step.title) shout(fx, step.title, step.color);
+}
+
 function stroke(fx, move, count, x, y, dir) {
+  if (LANCES[move]) return lance(fx, move, count, x, y, dir);
   const step = stepOf(count);
   const cy = y + 112;
   const radius = 84 * (0.8 + step.power * 0.25);
@@ -239,6 +254,14 @@ export function direct(fx, before, after, dt) {
       if (now > 0.1 && now < 0.8) burst(fx, x, y + 90, { count: 3, color: "#ffc94a", speed: 140, size: 4, life: 0.35, gravity: -60 });
     }
     if (move === "dive" && !is.action.struck && now > 0.3) burst(fx, x, y + 120, { count: 5, color: "#ffc94a", speed: 80, size: 6, life: 0.3, gravity: -200, streak: false });
+  }
+
+  // the point goes in, and comes out behind them
+  const stab = after.war.stabbed;
+  if (stab && stab.id !== before.war.stabbed?.id) {
+    burst(fx, stab.x + stab.dir * 16, stab.y, { count: 20, color: "#fff1c4", speed: 560, gravity: 100, angle: stab.dir > 0 ? 0 : Math.PI, fan: 0.45 });
+    ring(fx, stab.x, stab.y, { radius: 30, color: "#fff", width: 9, life: 0.16 });
+    fx.freeze = Math.max(fx.freeze, 0.05);
   }
 
   if (is.impact && is.impact.t === 0) {

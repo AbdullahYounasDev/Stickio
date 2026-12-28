@@ -76,6 +76,7 @@ export function spartanSounds(before, after) {
   if (is.dropped.some((d) => d.broken) && !was.dropped.some((d) => d.broken)) sounds.push("break");
 
   if (is.trip && !was.trip) sounds.push(is.trip.kind === "fall" ? "fall" : "trip");
+  if (is.found && is.found.id !== was.found?.id) sounds.push("found");
   // Each thing has its own clatter as it strikes the ground.
   for (const d of is.dropped) {
     if (was.dropped.some((o) => o.id === d.id && o.bounces < d.bounces && d.bounces < 4)) sounds.push(`${d.kind}Drop`);
@@ -89,6 +90,9 @@ export function spartanSounds(before, after) {
 export function warSounds(before, after) {
   const sounds = [];
   if ((after.booted ?? 0) > (before.booted ?? 0)) sounds.push("land", "strikeHit");
+  if (after.stabbed && after.stabbed.id !== before.stabbed?.id) sounds.push("spearHit");
+  // a weapon coming down on the road
+  if (after.gear.some((g) => g.vy === 0 && before.gear.some((old) => old.id === g.id && old.vy < 0))) sounds.push("swordDrop");
   if (after.waves.some((w) => !before.waves.some((old) => old.id === w.id))) sounds.push("rumble");
     for (const foe of after.foes) {
     const was = before.foes.find((f) => f.id === foe.id);

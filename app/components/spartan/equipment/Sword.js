@@ -1,7 +1,5 @@
 import { BRONZE, BRONZE_DARK, BRONZE_LIGHT, CRIMSON, INK, LEATHER, STEEL, STEEL_DARK } from "../palette";
 
-export const SWORD_LENGTH = 90; // from the grip to the point
-
 // A xiphos, the leaf-bladed short sword. (0, 0) is the middle of the grip; the blade points up.
 export default function Sword() {
   return (

@@ -1,4 +1,5 @@
 // What the Spartan adds to the screen beyond himself: thrown javelins and his gauges.
+import { WEAPONS, weaponOf } from "./weapons";
 import { FURY_NEEDS } from "./combos";
 import Javelin from "./equipment/Javelin";
 import { EQUIPMENT, LOOSE } from "./equipment";
@@ -28,6 +29,7 @@ function Bar({ name, value, kind }) {
 
 export function PowerGauge({ warrior, kills, level }) {
   const broken = warrior.dropped.some((d) => d.broken);
+  const lostName = (d) => (d.kind === "sword" ? (WEAPONS[d.weapon] ?? WEAPONS.sword).lost : LOOSE[d.kind].name);
   return (
     <div className="gauge">
       <Bar name="Health" kind="health" value={warrior.health} />
@@ -41,8 +43,9 @@ export function PowerGauge({ warrior, kills, level }) {
         {Array.from({ length: FURY_NEEDS }, (_, n) => <s key={n} className={n < warrior.fury ? "full" : ""} />)}
         {warrior.fury >= FURY_NEEDS && " FURY!"}
       </span>
+      <span>{weaponOf(warrior).name}</span>
       <span>Level {level} · Defeated {kills}</span>
-      {warrior.dropped.length > 0 && <em>{warrior.dropped.map((d) => (d.broken ? "shield broken" : `lost ${LOOSE[d.kind].name}`)).join(", ")}</em>}
+      {warrior.dropped.length > 0 && <em>{warrior.dropped.map((d) => (d.broken ? "shield broken" : `lost ${lostName(d)}`)).join(", ")}</em>}
     </div>
   );
 }

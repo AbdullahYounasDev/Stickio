@@ -2,6 +2,7 @@
 import Swordsman from "../enemies/Swordsman";
 import { ENEMIES } from "../enemies/types";
 import { LAND } from "../sparta";
+import { WEAPONS } from "../spartan/weapons";
 
 // Each stands ready, framed so that nothing of them is cut off.
 const CHOICES = [
@@ -14,11 +15,16 @@ const figure = (kind, pose) => ({
   id: 1, kind, x: 0, y: 0, dir: 1, health: 1, full: 1, push: 0, walk: 0, cycle: 0, swings: 0, stuck: [], lost: {}, headHits: 0, snap: 0, seed: 1, attack: "cleave", guard: 0, lasts: 1, power: ENEMIES[kind], ...pose,
 });
 
-export default function PracticePicker({ onPick, onBack }) {
+export default function PracticePicker({ weapon, onWeapon, onPick, onBack }) {
   return (
     <div className="select">
       <h1>PRACTICE</h1>
       <p>One enemy, and no one dies. Learn their moves calmly.</p>
+      <div className="row" role="group" aria-label="Your weapon">
+        {Object.entries(WEAPONS).map(([kind, { name }]) => (
+          <button key={kind} className={`options${weapon === kind ? " chosen" : ""}`} aria-pressed={weapon === kind} onClick={() => onWeapon(kind)}>{name}</button>
+        ))}
+      </div>
       <div className="choices">
         {CHOICES.map(({ kind, name, tip, frame, pose }) => (
           <button key={kind} className="card" onClick={() => onPick(kind)}>

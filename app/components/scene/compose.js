@@ -12,6 +12,7 @@ import { DroppedItems, Stones } from "../spartan/Items";
 import { knockPose } from "../spartan/knock";
 import { spartanPose, STANCE } from "../spartan/moves";
 import Spartan from "../spartan/Spartan";
+import FoundScene, { FoundNames } from "../spartan/FoundScene";
 import { CometFlame, Phalanx, SkySword } from "../spartan/Ultimates";
 
 export const SCALE = 0.75; // size of the man in the scene
@@ -60,6 +61,7 @@ export function composeScene(man, width) {
   const art = (
     <g>
       <RoadObstacles camera={camera} width={view.width} lift={man.lift} />
+      <FoundScene gear={man.war.gear} camera={camera} width={view.width} ground={ground} time={man.time} />
       <BattleScene war={man.war} camera={camera} width={view.width} ground={ground} time={man.time} />
       {man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={ground} time={man.time} scale={SCALE} lite={man.lite} />}
       {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09}>{hero}</g>)}
@@ -75,6 +77,7 @@ export function composeScene(man, width) {
       <Spears spears={man.war.spears.filter((s) => s.in)} camera={camera} ground={ground} />
       <Stones broken={man.war.broken} camera={camera} width={view.width} ground={ground} />
       <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={ground} time={man.time} />
+      <FoundNames gear={man.war.gear} taking={man.warrior.taking} camera={camera} width={view.width} ground={ground} />
       {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
       <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={ground} />
       <Weather lite={man.lite} width={view.width} top={view.top} time={man.time} camera={camera} />

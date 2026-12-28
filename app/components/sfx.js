@@ -131,6 +131,13 @@ const SOUNDS = {
   spin: () => { air({ length: 0.3, from: 600, to: 3400, level: 0.5, q: 2.5, attack: 0.1 }); air({ at: 0.22, length: 0.3, from: 3400, to: 700, level: 0.45, q: 2.5, attack: 0.06 }); ring(2500, 0.02, 0.35, 0.1); grunt(155, 0.08); },
   lunge: () => { grunt(140, 0.13); air({ length: 0.34, from: 800, to: 4500, level: 0.55, q: 2.2, attack: 0.08 }); ring(2900, 0.025, 0.25, 0.1); },
   tap: () => { ring(430, 0.14, 0.3); ring(2200, 0.03, 0.15); air({ length: 0.05, from: 3000, to: 1400, level: 0.2 }); },
+  // The spear: a short whistle of the shaft, a heavier one, and a long drive with a shout.
+  spearJab: () => { air({ length: 0.14, from: 1800, to: 5200, level: 0.42, q: 5, attack: 0.04 }); tone({ length: 0.08, from: 300, to: 190, level: 0.14, type: "triangle" }); grunt(165, 0.05); },
+  spearDrive: () => { air({ length: 0.2, from: 900, to: 4400, level: 0.45, q: 4, attack: 0.07 }); tone({ length: 0.12, from: 240, to: 140, level: 0.18, type: "triangle" }); grunt(140, 0.09); },
+  spearLunge: () => { grunt(122, 0.17); air({ length: 0.3, from: 700, to: 5200, level: 0.55, q: 3.5, attack: 0.1 }); tone({ length: 0.2, from: 200, to: 90, level: 0.25, type: "triangle" }); ring(2700, 0.02, 0.2, 0.12); },
+  spearHit: () => { tone({ length: 0.09, from: 520, to: 120, level: 0.4, type: "square" }); air({ length: 0.07, from: 4200, to: 900, level: 0.4 }); tone({ at: 0.05, length: 0.22, from: 210, to: 180, level: 0.1, type: "triangle" }); },
+  // a new weapon in his hand
+  found: () => { ring(660, 0.09, 0.6); ring(990, 0.07, 0.7, 0.12); ring(1320, 0.06, 0.9, 0.26); tone({ length: 0.5, from: 110, to: 110, level: 0.2, type: "sawtooth" }); },
   // a long "HA-OOH" from several voices a little apart
   warcry: () => {
     [112, 147, 168, 224].forEach((pitch, n) => tone({ at: n * 0.015, length: 0.75, from: pitch * 1.12, to: pitch * 0.82, level: 0.075, type: "sawtooth" }));
