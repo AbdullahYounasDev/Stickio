@@ -143,6 +143,8 @@ const SOUNDS = {
   twinCross: () => { air({ length: 0.1, from: 2600, to: 8000, level: 0.4, q: 6, attack: 0.03 }); air({ at: 0.03, length: 0.1, from: 7800, to: 2800, level: 0.34, q: 6, attack: 0.03 }); ring(3900, 0.018, 0.14, 0.07); },
   twinFlurry: () => { for (let i = 0; i < 4; i++) air({ at: i * 0.065, length: 0.06, from: 3000 + i * 450, to: 8200, level: 0.3, q: 8, attack: 0.015 }); grunt(176, 0.08); },
   twinHit: () => { tone({ length: 0.04, from: 1500, to: 500, level: 0.22, type: "square" }); air({ length: 0.05, from: 7000, to: 2200, level: 0.32 }); ring(5100, 0.012, 0.09, 0.02); },
+  // the great cross: two steels screaming past each other, over a deep blow
+  twinCrash: () => { air({ length: 0.2, from: 8200, to: 1200, level: 0.55, q: 3 }); air({ at: 0.04, length: 0.2, from: 1200, to: 8200, level: 0.45, q: 3 }); tone({ length: 0.36, from: 130, to: 36, level: 0.7, type: "sine" }); ring(3100, 0.04, 0.3, 0.02); ring(4200, 0.025, 0.24, 0.05); },
   dodge: () => { air({ length: 0.16, from: 1400, to: 300, level: 0.4, q: 2, attack: 0.03 }); },
   // a new weapon in his hand
   found: () => { ring(660, 0.09, 0.6); ring(990, 0.07, 0.7, 0.12); ring(1320, 0.06, 0.9, 0.26); tone({ length: 0.5, from: 110, to: 110, level: 0.2, type: "sawtooth" }); },

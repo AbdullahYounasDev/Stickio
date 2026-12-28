@@ -51,7 +51,9 @@ export function composeScene(man, width) {
   const through = move ? man.warrior.action.t / SWORD[move].time : 0;
   const charging = move === "comet" && through > 0.16 && through < 0.66;
   // the wheel and the comet leave copies of him hanging in the air behind
-  const echoes = !man.lite && (charging || (move === "wheel" && through > 0.12 && through < 0.8)) ? [4, 3, 2, 1] : [];
+  // the twins leave fading copies of him too: fewer on a phone
+  const storm = man.warrior.weapon === "twins" && ["slice", "cross", "flurry", "rush"].includes(move) && through > 0.1 && through < 0.85;
+  const echoes = storm ? (man.lite ? [1.4] : [2.6, 1.7, 0.8]) : !man.lite && (charging || (move === "wheel" && through > 0.12 && through < 0.8)) ? [4, 3, 2, 1] : [];
 
   const hero = (
     <g transform={`translate(${x} ${pelvisY}) scale(${SCALE * turn} ${SCALE}) rotate(${thrown ? thrown.roll : gear?.roll ?? 0} 0 -30)`}>
@@ -65,7 +67,7 @@ export function composeScene(man, width) {
       <FoundScene gear={man.war.gear} camera={camera} width={view.width} ground={ground} time={man.time} />
       <BattleScene war={man.war} camera={camera} width={view.width} ground={ground} time={man.time} />
       {man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={ground} time={man.time} scale={SCALE} lite={man.lite} />}
-      {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : 40)} 0)`} opacity={0.5 - n * 0.09}>{hero}</g>)}
+      {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : storm ? 24 : 40)} 0)`} opacity={storm ? 0.34 - n * 0.09 : 0.5 - n * 0.09}>{hero}</g>)}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
       {hero}
       {man.warrior.annoyed > 0 && !man.warrior.dead && (

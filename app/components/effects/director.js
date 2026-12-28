@@ -3,7 +3,7 @@
 // and Spartan Fury at the end.
 import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES } from "../spartan/combos";
 import { IMPALE } from "../spartan/impale";
-import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout } from "./particles";
+import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout, cross } from "./particles";
 
 const between = (a, b) => a + Math.random() * (b - a);
 
@@ -36,6 +36,8 @@ function lance(fx, move, count, x, y, dir) {
 
 // The twin blades: thin arcs crossing one another, more of them the longer the stroke.
 const STORMS = { slice: 2, cross: 2, flurry: 4, rush: 4, cyclone: 3 };
+// hotter along the combo: white, gold, fire
+const HEATS = { slice: ["#e9fbff", "#bfe8ff"], cross: ["#ffd23a", "#fff1b8"], flurry: ["#ff6a1f", "#ffc94a"], rush: ["#ff8a2a", "#ffd23a"], cyclone: ["#ff6a1f", "#ffd23a"] };
 
 function storm(fx, move, count, x, y, dir) {
   const step = stepOf(count);
@@ -43,7 +45,7 @@ function storm(fx, move, count, x, y, dir) {
   for (let n = 0; n < STORMS[move]; n++) {
     const up = n % 2 ? 1 : -1;
     const [from, to] = round ? [-3.1, 3.1] : up > 0 ? [-1.6, 0.7] : [1.2, -1.1];
-    arc(fx, x + dir * (18 + n * 6), y + 108 + up * 14, { dir, radius: 66 + n * 7, color: n % 2 ? step.color : "#e9fbff", from, to, width: 6 * step.power, life: 0.14 + n * 0.035 });
+    arc(fx, x + dir * (18 + n * 6), y + 108 + up * 14, { dir, radius: 66 + n * 7, color: HEATS[move][n % 2], from, to, width: (move === "slice" ? 9 : move === "cross" ? 12 : 14) * step.power, life: 0.14 + n * 0.035 });
   }
   if (step.flash) flash(fx, step.flash, step.color);
   if (step.title) shout(fx, step.title, step.color);
@@ -275,6 +277,10 @@ export function direct(fx, before, after, dt) {
   // a strong hit of the spear: the picture holds an instant
   const { heavy } = after.war;
   if (heavy && heavy.id !== before.war.heavy?.id) {
+    if (heavy.cross) {
+      cross(fx, heavy.x, heavy.y, { size: 190, color: "#ff5a1f", life: 0.34 });
+      cross(fx, heavy.x, heavy.y, { size: 120, color: "#ffd23a", life: 0.24 });
+    }
     fx.freeze = Math.max(fx.freeze, 0.09);
     ring(fx, heavy.x, heavy.y, { radius: 90, color: "#fff6d8", width: 11, life: 0.24 });
     ring(fx, heavy.x, after.drawY + 6, { radius: 140, color: "#ffb04a", flat: 0.22, width: 9, life: 0.4 });
@@ -301,6 +307,9 @@ export function direct(fx, before, after, dt) {
     fx.cracks.push({ x: is.impact.x, y: is.impact.y, size: 0.5, t: 0, life: 1.2 });
     burst(fx, is.impact.x, is.impact.y + 6, { count: 24, color: "#ffc94a", speed: 330, angle: Math.PI / 2, fan: 2.6 });
   }
+
+  // the drill: rings of fire spun off him all the way down
+  if (is.action?.move === "cyclone" && Math.random() < dt * (fx.low ? 14 : 34)) arc(fx, x, after.drawY + between(50, 130), { dir: Math.random() < 0.5 ? 1 : -1, radius: between(80, 140), color: Math.random() < 0.5 ? "#ff6a1f" : "#ffd23a", from: -3.1, to: 3.1, width: 9, life: 0.16 });
 
   // With Fury ready he burns with it.
   if (is.fury >= FURY_NEEDS && !is.dead) {

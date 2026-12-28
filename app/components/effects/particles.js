@@ -6,7 +6,7 @@ const between = (a, b) => a + Math.random() * (b - a);
 
 export const createFx = (low = false) => ({
   low, // fewer particles and a coarser picture, for phones and slow machines
-  parts: [], rings: [], arcs: [], bolts: [], pillars: [], cracks: [],
+  parts: [], rings: [], arcs: [], bolts: [], pillars: [], cracks: [], crosses: [],
   flash: 0, flashColor: "#fff", dark: 0, darkLasts: 1, title: null, freeze: 0,
 });
 
@@ -32,6 +32,8 @@ export const ring = (fx, x, y, { radius, color, life = 0.4, flat = 1, width = 8,
 export const arc = (fx, x, y, { dir, radius, color, from, to, width, life = 0.22 }) => fx.arcs.push({ x, y, dir, radius, color, from, to, width, life, t: 0 });
 export const bolt = (fx, from, to, { color, life = 0.18, width = 3, delay = 0 }) => fx.bolts.push({ from, to, color, life, width, t: -delay, seed: Math.random() * 1000 });
 export const pillar = (fx, x, y, { height, color, delay, life = 0.5 }) => fx.pillars.push({ x, y, height, color, life, t: -delay });
+// Two great cuts of light, one over the other.
+export const cross = (fx, x, y, { size, color, life = 0.3 }) => fx.crosses.push({ x, y, size, color, life, t: 0 });
 export const flash = (fx, strength, color = "#fff") => {
   if (strength > fx.flash) [fx.flash, fx.flashColor] = [strength, color];
 };
@@ -51,10 +53,11 @@ export function updateFx(fx, dt) {
   fx.bolts = age(fx.bolts, dt);
   fx.pillars = age(fx.pillars, dt);
   fx.cracks = age(fx.cracks, dt);
+  fx.crosses = age(fx.crosses, dt);
   fx.flash = Math.max(0, fx.flash - dt * 4);
   fx.dark = Math.max(0, fx.dark - dt);
   if (fx.title && (fx.title.t += dt) > 1.3) fx.title = null;
 }
 
 export const busy = (fx) =>
-  fx.parts.length + fx.rings.length + fx.arcs.length + fx.bolts.length + fx.pillars.length + fx.cracks.length > 0 || fx.flash > 0 || fx.dark > 0 || Boolean(fx.title);
+  fx.parts.length + fx.rings.length + fx.arcs.length + fx.bolts.length + fx.pillars.length + fx.cracks.length + fx.crosses.length > 0 || fx.flash > 0 || fx.dark > 0 || Boolean(fx.title);

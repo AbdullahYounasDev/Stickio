@@ -88,6 +88,9 @@ function steering(held) {
 
 const nearest = (foes, x) => foes.filter((f) => f.state !== "dead" && Math.abs(f.x - x) < 600).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0];
 
+// The twin blades' steps in: [from, to, speed], by how far through the stroke he is.
+const TWIN_STEPS = { slice: [[0.14, 0.6, 250]], cross: [[0.18, 0.64, 260]], flurry: [[0.06, 0.36, 170], [0.63, 0.76, 480]] };
+
 // How low he gets in the powerful strokes. phase: 0..1 through the stroke.
 function braced(stroke, phase) {
   if (stroke === "comet") return phase < 0.16 || (phase > 0.62 && phase < 0.76) ? 0.9 : 0;
@@ -299,9 +302,13 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       if (stroke === "wheel" && phase > 0.08 && phase < 0.78) [move, boost] = [dir, 520];
       if (stroke === "joust" && phase > 0.12 && phase < 0.68) [move, boost] = [dir, 560];
       if (stroke === "rush" && phase > 0.1 && phase < 0.7) [move, boost] = [dir, 500];
+      // the twins press forward with every cut, but never walk into the one being cut
+      const press = TWIN_STEPS[stroke]?.find(([from, to]) => phase > from && phase < to);
+      if (press && !war.foes.some((f) => f.state !== "dead" && (f.x - x) * dir > -10 && (f.x - x) * dir < 92)) [move, boost] = [dir, press[2]];
       if (stroke === "comet" && phase > 0.16 && phase < 0.62) [move, boost] = [dir, 1250];
       else if (ULTIMATES.has(stroke)) move = 0; // he stands to call it
       if ((stroke === "dive" || stroke === "skewer") && phase > 0.3 && !grounded) vy = Math.min(vy, -640);
+      if (stroke === "cyclone" && phase > 0.2 && !grounded) vy = Math.min(vy, -330); // drilling down
       if (warrior.leap && grounded && !barrierAt(x, y, 280)) [vy, grounded] = [warrior.leap, false];
       // A stumble slows him; a fall leaves only the slide of a runner.
       if (trip) move = trip.kind === "stumble" ? move * 0.35 : trip.running && trip.t < 0.25 ? dir * 0.5 : 0;

@@ -35,7 +35,8 @@ const CRAMPED = 0.7;
 const SPEAR_RANGE = 180; // where the shaft pushes an ordinary man back to
 // The twin blades' strokes (their moments are in combos.js). reach: ahead of him.
 const TWINS = {
-  slice: { reach: 138 }, cross: { reach: 138 }, flurry: { reach: 142 }, rush: { reach: 155 }, cyclone: { reach: 132, behind: 132 },
+  slice: { reach: 142 }, cross: { reach: 142 }, flurry: { reach: 146, finish: 185 }, // finish: the great cross
+  rush: { reach: 158 }, cyclone: { reach: 150, behind: 150, height: 190 },
 };
 const BUILD_UP = { 4: 1.35, 5: 1.7 }; // by how many strokes he has strung together
 const CORPSE_LASTS = 5; // a beaten enemy lies this long before he is gone
@@ -179,17 +180,18 @@ function swordBlows(war, warrior, x, y, dir) {
   }
 
   const ultimate = ULTIMATES.has(move);
-  const inReach = (mark) => war.foes.filter((f) => {
+  const inReach = (mark, far = high) => war.foes.filter((f) => {
     const ahead = (f.x - centre) * facing;
-    return f.state !== "dead" && !mark(f) && ahead > low && ahead < high && (ultimate || Math.abs(f.y - y) < 110);
+    return f.state !== "dead" && !mark(f) && ahead > low && ahead < far && (ultimate || Math.abs(f.y - y) < (TWINS[move]?.height ?? 110));
   });
   // The twin blades land more than once in a stroke: every cut since the last frame, each by itself.
   if (TWINS[move]) {
     const due = SWORD[move].cuts.filter((moment) => at >= moment).length;
     for (let n = Math.min((action.cut ?? 0) + 1, due); n <= due; n++) {
       const key = (f) => `${f.id}:${n}`;
-      const reached = inReach((f) => (warrior.action.hits ?? []).includes(key(f)));
-      if (reached.length) slash(war, warrior, reached, x, dir, key);
+      const great = TWINS[move].finish !== undefined && n === SWORD[move].cuts.length;
+      const reached = inReach((f) => (warrior.action.hits ?? []).includes(key(f)), great ? TWINS[move].finish : high);
+      if (reached.length) slash(war, warrior, reached, x, dir, key, great);
     }
     warrior.action = { ...warrior.action, cut: due };
     return;
@@ -204,11 +206,20 @@ function swordBlows(war, warrior, x, y, dir) {
 }
 
 // One cut of the twin blades: light, and it hardly moves them, so the next one finds them too.
-function slash(war, warrior, reached, x, dir, mark) {
+function slash(war, warrior, reached, x, dir, mark, great) {
   const { move, hits = [] } = warrior.action;
   for (const f of reached) {
     if (parry(war, warrior, f, move, x)) continue;
-    wound(war, f, Math.round(DAMAGE[move] * (BUILD_UP[warrior.fury] ?? 1)), x, move, false, 0.4);
+    wound(war, f, Math.round(DAMAGE[great ? "xslash" : move] * (BUILD_UP[warrior.fury] ?? 1)), x, move, false, 0.4);
+    // the great cross sends him flying
+    if (great && !ENEMIES[f.kind].tough) {
+      Object.assign(f, { flight: { t: THROWN.lift, dir }, push: 0, fall: "back" });
+      if (f.state !== "dead") Object.assign(f, { state: "tumble", t: 0, hop: 0 });
+    }
+    if (great) {
+      thud(war, f.x, f.y + 112 * ENEMIES[f.kind].size, dir);
+      war.heavy.cross = true;
+    }
     war.sliced = { id: war.next++, x: f.x, y: f.y + 112 * ENEMIES[f.kind].size, dir };
   }
   warrior.action = { ...warrior.action, hits: [...hits, ...reached.map(mark)] };

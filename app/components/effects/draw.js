@@ -89,6 +89,28 @@ export function drawFx(ctx, fx, view) {
     }
   }
 
+  // the great cross: each stroke a long blade of light, drawn out fast and fading
+  for (const c of fx.crosses) {
+    const [x, y] = at(c.x, c.y);
+    const u = c.t / c.life;
+    const long = c.size * s * Math.min(1, 0.35 + u * 3);
+    for (const tilt of [-0.75, 0.75]) {
+      const [dx, dy] = [Math.cos(tilt) * long, Math.sin(tilt) * long];
+      for (const [wide, color, alpha] of [[24, c.color, 0.5], [11, c.color, 0.85], [4, "#ffffff", 1]]) {
+        // thickest in the middle, a point at each end
+        const [nx, ny] = [(-Math.sin(tilt) * wide * s * (1 - u)) / 2, (Math.cos(tilt) * wide * s * (1 - u)) / 2];
+        ctx.globalAlpha = alpha * (1 - u * u);
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x - dx, y - dy);
+        ctx.lineTo(x + nx, y + ny);
+        ctx.lineTo(x + dx, y + dy);
+        ctx.lineTo(x - nx, y - ny);
+        ctx.fill();
+      }
+    }
+  }
+
   for (const b of fx.bolts) {
     if (b.t < 0) continue;
     const [x1, y1] = at(...b.from);

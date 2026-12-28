@@ -92,7 +92,7 @@ export function warSounds(before, after) {
   const sounds = [];
   if ((after.booted ?? 0) > (before.booted ?? 0)) sounds.push("land", "strikeHit");
   if (after.finale && after.finale.id !== before.finale?.id) sounds.push("slam", "armyCry");
-  if (after.heavy && after.heavy.id !== before.heavy?.id) sounds.push("spearHeavy");
+  if (after.heavy && after.heavy.id !== before.heavy?.id) sounds.push(after.heavy.cross ? "twinCrash" : "spearHeavy");
   if (after.stabbed && after.stabbed.id !== before.stabbed?.id) sounds.push("spearHit");
   if (after.sliced && after.sliced.id !== before.sliced?.id) sounds.push("twinHit");
   // a weapon coming down on the road

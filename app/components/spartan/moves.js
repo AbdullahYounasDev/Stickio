@@ -49,9 +49,9 @@ const LEAN = {
   pierce: (t) => -10 * ramp(t, 0, 0.3) * (1 - ramp(t, 0.36, 0.5)) + 28 * ramp(t, 0.36, 0.54) * (1 - ramp(t, 0.82, 1)),
   joust: (t) => 30 * ramp(t, 0.06, 0.22) * (1 - ramp(t, 0.72, 1)),
   skewer: (t) => 34 * ramp(t, 0.2, 0.5) * (1 - ramp(t, 0.8, 1)),
-  slice: (t) => 12 * Math.sin(Math.PI * t),
-  cross: (t) => 14 * Math.sin(Math.PI * t),
-  flurry: (t) => 18 * ramp(t, 0.05, 0.25) * (1 - ramp(t, 0.82, 1)),
+  slice: (t) => 18 * Math.sin(Math.PI * t),
+  cross: (t) => 21 * Math.sin(Math.PI * t),
+  flurry: (t) => 20 * ramp(t, 0.03, 0.12) * (1 - ramp(t, 0.38, 0.5)) - 14 * ramp(t, 0.4, 0.54) * (1 - ramp(t, 0.62, 0.7)) + 34 * ramp(t, 0.63, 0.72) * (1 - ramp(t, 0.88, 1)),
   rush: (t) => 26 * ramp(t, 0.05, 0.2) * (1 - ramp(t, 0.78, 1)),
   cyclone: () => 10,
   wheel: (t) => 34 * ramp(t, 0.05, 0.2) * (1 - ramp(t, 0.78, 1)),
@@ -117,8 +117,11 @@ export function spartanPose(base, man) {
       [shield, offAngle] = [[s, e], a];
     }
 
-    if (action.move === "cyclone") spin = t > 0.14 && t < 0.86 ? Math.cos(((t - 0.14) / 0.72) * Math.PI * 4) : 1;
-    else if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
+    if (action.move === "cyclone") {
+      // the drill: pitched over, whirling round and round
+      spin = t > 0.1 && t < 0.88 ? Math.cos(((t - 0.1) / 0.78) * Math.PI * 8) : 1;
+      roll = 38 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.82, 1));
+    } else if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
     else if (action.move === "wheel") roll = 360 * ramp(t, 0.1, 0.8);
     else if (ULTIMATES.has(action.move)) {
       // the shield stays square before him, towards the enemy, while he calls the power
@@ -131,22 +134,29 @@ export function spartanPose(base, man) {
     else shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
 
     if (t > move.at - 0.04 && t < 0.86) {
-      const past = Array.from({ length: 7 }, (_, n) => Math.max(move.at - 0.08, t - 0.16 * (1 - n / 6)));
+      const samples = twins ? 14 : 7; // the twins swing fast: more points keep the curve round
+      const past = Array.from({ length: samples }, (_, n) => Math.max(move.at - 0.08, t - 0.16 * (1 - n / (samples - 1))));
       const points = (reach) => past.map((at) => bladeAt(along(move.keys, at, rest), lean(at), reach));
       const straight = spear || action.move === "thrust" || action.move === "comet";
       const { length } = weaponOf(man.warrior);
       trail = { tips: points(length), middles: points(straight ? length - 14 : 42), strength: Math.min(1, (0.86 - t) / 0.2) };
+      // The twins' are broad and bright, and grow hotter along the combo: white, gold, fire.
+      if (twins && !ULTIMATES.has(action.move)) {
+        const heat = action.move === "slice" ? "#dff6ff" : action.move === "cross" ? "#ffd23a" : "#ff6a1f";
+        const wide = action.move === "slice" ? 1.2 : action.move === "cross" ? 1.35 : 1.45;
+        trail = { tips: points(length * wide), middles: points(48), strength: trail.strength, color: heat };
+      }
       // and the other blade leaves its own
       if (move.off) {
         const arm = (at) => along(move.off, at, [...shield, offAngle]);
         const other = (reach) => past.map((at) => bladeAt(arm(at), lean(at), reach));
-        trail.second = { tips: other(length), middles: other(42) };
+        trail.second = { tips: other(trail.color ? length * 1.25 : length), middles: other(trail.color ? 48 : 42), color: trail.color };
       }
       // a spinning blade leaves a wide band level with his shoulders
-      if (action.move === "spin") {
+      if (action.move === "spin" || action.move === "cyclone") {
         const tip = bladeAt(sword, spine, weaponOf(man.warrior).length);
         const band = (dy) => Array.from({ length: 7 }, (_, n) => ({ x: -tip.x + (tip.x * 2 * n) / 6, y: tip.y + dy * Math.sin((Math.PI * n) / 6) }));
-        trail = { tips: band(16), middles: band(-6), strength: 0.9 };
+        trail = { tips: band(action.move === "cyclone" ? 34 : 16), middles: band(-6), strength: 0.9, color: action.move === "cyclone" ? "#ff8a2a" : undefined };
       }
     }
   } else if (action?.name === "execute") {
@@ -201,14 +211,18 @@ export function spartanPose(base, man) {
   // With the spear the whole body strikes: he coils over the back foot, then steps deep, the
   // hips and shoulders turning, the back leg driving, the cloak snapping out behind.
   let sink = 0, twist = 0, snap = 0;
-  if (spear && action?.name === "sword" && !ULTIMATES.has(action.move) && action.move !== "skewer" && !air) {
+  const stabbing = spear && ["jab", "drive", "pierce", "joust"].includes(action?.move);
+  const cutting = twins && ["slice", "cross", "flurry"].includes(action?.move);
+  if (action?.name === "sword" && (stabbing || cutting) && !air) {
     const { time, at } = SWORD[action.move];
     const t = Math.min(1, action.t / time);
-    const hit = action.move === "joust" ? 0.76 : at; // the run ends in the slam
-    const coil = action.move === "joust" ? 0 : ramp(t, 0, hit - 0.1) * (1 - ramp(t, hit - 0.08, hit + 0.04));
+    const hit = action.move === "joust" ? 0.76 : action.move === "flurry" ? 0.68 : at; // the run ends in the slam
+    const coil = action.move === "joust" || action.move === "slice" || action.move === "cross" ? 0
+      : ramp(t, action.move === "flurry" ? 0.4 : 0, hit - 0.1) * (1 - ramp(t, hit - 0.08, hit + 0.04));
     const lunge = ramp(t, hit - 0.08, hit + 0.08) * (1 - ramp(t, 0.82, 1));
-    const deep = { jab: 0.8, drive: 0.9, pierce: 1.15, joust: 0.9 }[action.move];
-    const step = lunge * deep;
+    const deep = { jab: 0.8, drive: 0.9, pierce: 1.15, joust: 0.9, slice: 0.55, cross: 0.65, flurry: 1.1 }[action.move];
+    // (the flurry is a step of its own, before the great one)
+    const step = lunge * deep + (action.move === "flurry" ? 0.55 * ramp(t, 0.02, 0.12) * (1 - ramp(t, 0.36, 0.46)) : 0);
     const leg = (side, hip, knee, toe) => {
       const h = mix(mix(base[`${side}Hip`], side === "right" ? -14 : 8, coil), hip, step);
       const k = mix(mix(base[`${side}Knee`], side === "right" ? 24 : 50, coil), knee, step);
@@ -220,7 +234,7 @@ export function spartanPose(base, man) {
     twist = coil;
     snap = lunge;
     spine -= 10 * coil;
-    shield = [mix(mix(shield[0], -82, coil), 26, step * 0.8), mix(mix(shield[1], -40, coil), -84, step * 0.8)]; // shoulders turn
+    if (spear) shield = [mix(mix(shield[0], -82, coil), 26, step * 0.8), mix(mix(shield[1], -40, coil), -84, step * 0.8)]; // shoulders turn
   }
   // The quick step back: weight thrown onto the rear foot, blades left out in front.
   if (man.warrior.step) {
