@@ -20,7 +20,7 @@ export function keepBest(kills, level) {
 // The first journey teaches; it is over once its first enemy is beaten. Someone who has
 // played before is not taught again unless they ask (Settings).
 const INTRO = "stickio-intro", HINT = "stickio-hint-";
-const ONCE = ["step", "keep", "run", "guard", "take", "hurl"]; // the hints shown one time only
+const ONCE = ["step", "keep", "run", "guard", "take", "hurl", "bounce"]; // the hints shown one time only
 
 export function isFirstJourney() {
   try {

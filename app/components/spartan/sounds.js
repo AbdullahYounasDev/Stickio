@@ -74,7 +74,7 @@ export function spartanSounds(before, after) {
   if (is.flying.some((j) => j.stuck && was.flying.some((o) => o.id === j.id && !o.stuck))) sounds.push("hit");
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");
   if (is.step && !was.step) sounds.push("dodge");
-  if (is.thrown?.phase === "back" && was.thrown?.phase === "hang") sounds.push("hammerThrow");
+  if (is.thrown?.phase === "back" && was.thrown && was.thrown.phase !== "back") sounds.push(is.thrown.kind === "aegis" ? "aegisThrow" : "hammerThrow");
   if (is.weapon === "twins" && is.storm > was.storm && is.storm === STORM.steps) sounds.push("storm");
 
   // The fight.
@@ -98,7 +98,9 @@ export function spartanSounds(before, after) {
 export function warSounds(before, after) {
   const sounds = [];
   if ((after.booted ?? 0) > (before.booted ?? 0)) sounds.push("land", "strikeHit");
-  if (after.caught && after.caught.id !== before.caught?.id) sounds.push("hammerCatch");
+  if (after.caught && after.caught.id !== before.caught?.id) sounds.push(after.caught.kind === "aegis" ? "aegisCatch" : "hammerCatch");
+  // the Aegis rings on each it strikes, and higher at every bounce of the Ricochet
+  if ((after.rung ?? 0) > (before.rung ?? 0)) sounds.push(after.ricochet && after.ricochet.id !== before.ricochet?.id ? `ring${Math.min(5, after.ricochet.count)}` : "ring1");
   if ((after.hammered ?? 0) > (before.hammered ?? 0)) sounds.push("hammerHit");
   if (after.turned && after.turned.id !== before.turned?.id) sounds.push("shieldBreak");
   // higher with each one he goes through

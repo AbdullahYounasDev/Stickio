@@ -99,6 +99,7 @@ function braced(stroke, phase) {
   if (stroke === "wrath") return phase < 0.13 || (phase > 0.62 && phase < 0.8) ? 0.9 : 0;
   if (stroke === "thousand") return phase > 0.66 && phase < 0.9 ? 0.6 : 0;
   if (stroke === "forge") return phase > 0.2 && phase < 0.34 ? 0.5 : 0;
+  if (stroke === "crash") return phase > 0.4 && phase < 0.84 ? 0.7 : 0;
   if (stroke === "quake") return phase > 0.56 && phase < 0.86 ? 0.8 : 0;
   return stroke === "judgement" && phase > 0.54 && phase < 0.84 ? 0.9 : 0;
 }
@@ -326,6 +327,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       let boost = 0; // a speed that overrides his own
       if (stroke === "wheel" && phase > 0.08 && phase < 0.78) [move, boost] = [dir, 520];
       if (stroke === "joust" && phase > 0.12 && phase < 0.68) [move, boost] = [dir, 560];
+      if (stroke === "shove" && phase > 0.12 && phase < 0.68) [move, boost] = [dir, 500];
       if (stroke === "ram" && phase > 0.12 && phase < 0.66) [move, boost] = [dir, 470];
       if (stroke === "rush" && phase > 0.1 && phase < 0.7) [move, boost] = [dir, 500];
       // the twins press forward with every cut, but never walk into the one being cut
@@ -362,7 +364,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       // Behind a raised shield he keeps facing the enemy, and steps back without turning.
       // Calling an ultimate, he first turns to those it is meant for.
       const guarding = held.has("Block") && !trip && !stroke && crouch < 0.5;
-      const calling = (["judgement", "phalanx", "wrath", "thousand", "forge"].includes(stroke) && warrior.action.t < 0.05) || (warrior.action?.name === "hurl" && warrior.action.t < 0.05);
+      const calling = (["judgement", "phalanx", "wrath", "thousand", "forge", "ricochet"].includes(stroke) && warrior.action.t < 0.05) || (warrior.action?.name === "hurl" && warrior.action.t < 0.05);
       const foe = (guarding || calling) && nearest(war.foes, x);
       if (foe) dir = Math.sign(foe.x - x) || dir;
       if (warrior.step) [move, boost] = [-dir, STEP.speed]; // back, still facing them
@@ -549,7 +551,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   }, [found]);
   // What each weapon can do is said once, the first time it is in his hand; and the sword's
   // when he has first been hurt by a blow the shield would have stopped.
-  const lessons = held === "hammer" ? "hurl" : held === "twins" ? "step keep" : held === "spear" ? "run" : unguarded && !man.war.first ? "guard" : "";
+  const lessons = held === "hammer" ? "hurl" : held === "aegis" ? "bounce" : held === "twins" ? "step keep" : held === "spear" ? "run" : unguarded && !man.war.first ? "guard" : "";
   // (after its name, which is written large across the same place, has gone)
   const named = Boolean(found);
   useEffect(() => {

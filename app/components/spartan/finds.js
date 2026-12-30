@@ -1,6 +1,6 @@
 // Weapons found on the journey: when an enemy lets one fall, where it lands, and how he takes it.
 import { ceiling, surface, terrain } from "../level";
-import { ENEMIES } from "../enemies/types";
+import { ENEMIES, SHIELD } from "../enemies/types";
 import { stonesBetween } from "./stones";
 import { FOUND, weaponOf } from "./weapons";
 
@@ -61,5 +61,10 @@ export function updateFinds(war, warrior, dt, { x, y, crouch }) {
   const left = lie(war, warrior.weapon, lost ? landing(lost.x) : under.x);
   war.gear = [...war.gear.filter((g) => g.id !== under.id), left];
   warrior.dropped = warrior.dropped.filter((d) => d.kind !== "sword");
+  // the Aegis takes the old shield's place; a sound one is his again when he gives it up
+  if (under.weapon === "aegis") {
+    warrior.dropped = warrior.dropped.filter((d) => d.kind !== "shield");
+    warrior.shield = SHIELD;
+  }
   Object.assign(warrior, { weapon: under.weapon, taking: null, took: true, chain: 0, step: null, spark: 0, storm: 0, found: { id: left.id, name: weaponOf({ weapon: under.weapon }).name } });
 }

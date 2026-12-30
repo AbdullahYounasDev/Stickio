@@ -7,7 +7,7 @@ import { GUARD, untouchable, weaponOf } from "../spartan/weapons";
 import { spurt } from "./gore";
 
 const REELS = 300; // no one further off than this is stunned by his shield
-const holdsShield = (warrior) => !weaponOf(warrior).noShield && !warrior.dropped.some((d) => d.kind === "shield");
+const holdsShield = (warrior) => (weaponOf(warrior).aegis ? !warrior.thrown : !weaponOf(warrior).noShield && !warrior.dropped.some((d) => d.kind === "shield"));
 
 // An enemy's blow lands on him, or on his shield. from: where it comes from.
 // heavy: twice as hard, and half of it comes through the shield.
@@ -43,15 +43,16 @@ export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = f
   if (shielded && warrior.block <= 0.6 && holdsShield(warrior)) warrior.unguarded += 1;
   if (shielded && warrior.block > 0.6) {
     if (great || driven) shove("slide");
-    warrior.shield = Math.max(0, warrior.shield - Math.round(foe.power.shieldDamage * weight));
+    const { aegis } = weaponOf(warrior); // the Aegis does not wear down
+    if (!aegis) warrior.shield = Math.max(0, warrior.shield - Math.round(foe.power.shieldDamage * weight));
     warrior.blocked += 1;
     foe.push = dir * 90; // he bounces off the bronze
-    if (warrior.shield === 0) {
+    if (warrior.shield === 0 && !aegis) {
       warrior.dropped = [...warrior.dropped, { ...drop("shield", { x, y, dir }), broken: true }];
       warrior.block = 0;
     }
     if (!heavy) return "shield";
-    harm = Math.round(harm / 2);
+    harm = Math.round(harm / (aegis ? 4 : 2)); // a crushing blow still hurts, even so
   } else if (great) shove("fall");
   warrior.health = Math.max(0, warrior.health - harm);
   warrior.hurt = 0.35;

@@ -32,6 +32,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   const dir = facing < 0 ? -1 : 1;
   // (with the twin blades he carries no shield, so no stone can take it from him)
   const has = (kind) => !dropped.some((d) => d.kind === kind) && !(kind === "shield" && weaponOf(warrior).noShield);
+  const { aegis, throws } = weaponOf(warrior);
 
   // A stone underfoot.
   if (trip) {
@@ -42,7 +43,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     const stone = stoneHit(lastX, x, spent);
     if (stone) {
       spent = [...spent.slice(-40), stone.id]; // each stone catches him only once
-      const hit = tripOver(warrior.run > 0.5, has);
+      const hit = tripOver(warrior.run > 0.5, (kind) => has(kind) && !(aegis && kind !== "helmet" && kind !== "case"));
       if (hit) {
         trip = { kind: hit.kind, t: 0, running: warrior.run > 0.5 };
         action = null;
@@ -93,7 +94,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   const still = !warrior.trophy && !keys.size && !warrior.dead && !warrior.foesNear && grounded && !trip && (!action || action.name === "taunt");
   idle = still ? idle + dt : 0;
   if (action?.name === "taunt" && !still) action = null;
-  else if (!action && idle > TAUNT.after && has("sword")) [action, idle] = [{ name: "taunt", t: 0 }, -TAUNT.time];
+  else if (!action && idle > TAUNT.after && has("sword") && !aegis) [action, idle] = [{ name: "taunt", t: 0 }, -TAUNT.time];
 
   // Lost things fly, lie, and come back to him.
   const found = updateDrops(dropped, dt, { x, y, grounded, busy: Boolean(trip) || warrior.dead });
@@ -110,7 +111,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   // Power builds while held and drains when let go. Walking becomes running in between.
   power = Math.min(1, Math.max(0, power + dt * (keys.has("Power") && !trip ? 2.4 : trip ? -3 : -0.7)));
   // The shield comes forward when D is held, whatever else he is doing, and on its own when he sits.
-  const guard = !warrior.dead && has("shield") && trip?.kind !== "fall" && (!knock || knock.kind === "slide") && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
+  const guard = !warrior.dead && has("shield") && !(aegis && thrown) && trip?.kind !== "fall" && (!knock || knock.kind === "slide") && (keys.has("Block") || keys.has("ArrowDown") || crouch > 0.5);
   block += ((guard ? 1 : 0) - block) * (1 - Math.exp(-18 * dt));
   const run = smooth(Math.min(1, Math.max(0, (power - 0.3) / 0.45))) * (1 - crouch) * (1 - 0.85 * block);
 
@@ -143,7 +144,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     }
     // a weapon that can be thrown is thrown instead of a javelin
     else if (keys.has("Throw") && weaponOf(warrior).throws && !warrior.canImpale) {
-      if (has("sword") && !thrown && !throwWait && !warrior.dead) action = { name: "sword", move: "fling", t: 0, struck: false };
+      if (has("sword") && !thrown && !throwWait && !warrior.dead) action = { name: "sword", move: throws.move, t: 0, struck: false };
     } else if (keys.has("Throw") && ((has("case") && javelins > 0) || warrior.canImpale)) action = { name: "javelin", t: 0 };
   } else {
     const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : action.name === "kick" ? KICK.time : spear.time;
@@ -155,19 +156,21 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       javelins -= 1;
       flying = [...flying.slice(-7), { id: performance.now(), x: x + dir * 34, y: y + 150, vx: dir * (spear.speed + warrior.run * 220), vy: spear.loft, stuck: 0 }];
     }
-    if ((action.move === "fling" || action.move === "forge") && !thrown && before < SWORD[action.move].at && after >= SWORD[action.move].at) {
-      const from = { x: x + dir * 30, y: y + 150 };
-      thrown = { kind: warrior.weapon, phase: action.move === "forge" ? "storm" : "out", x: from.x, y: from.y, start: from, from: y + 112, dir, t: 0, gone: 0, met: [], back: [] };
-      if (action.move === "fling") throwWait = weaponOf(warrior).throws.wait;
+    const full = ULTIMATES.has(action.move);
+    if (throws && (action.move === throws.move || action.move === weaponOf(warrior).ultimate) && !thrown && before < SWORD[action.move].at && after >= SWORD[action.move].at) {
+      const from = { x: x + dir * 30, y: y + (aegis ? 112 : 150) };
+      thrown = { kind: warrior.weapon, phase: full ? "storm" : aegis ? "bounce" : "out", x: from.x, y: from.y, start: from, from: y + 112, dir, t: 0, gone: 0, met: [], back: [] };
+      if (!full) throwWait = throws.wait;
     }
     if (action.move === "wheel" && grounded && before < 0.06 && after >= 0.06) leap = WHEEL_LEAP;
     // A dive ends in a blow to the ground.
-    if (["dive", "skewer", "meteor"].includes(action.move) && !action.struck && grounded && after >= 0.3) {
+    if (["dive", "skewer", "meteor", "crash"].includes(action.move) && !action.struck && grounded && after >= 0.3) {
       action = { ...action, struck: true };
       impact = { x: x + dir * 62, y, t: 0 };
     }
     // a stroke of several cuts stays one frame past its end, so that none is lost with it
-    if (after >= 1 && !(SWORD[action.move]?.cuts && before < 1)) action = null;
+    // (a full power that throws his weapon lasts until it is home again)
+    if (after >= 1 && !(SWORD[action.move]?.cuts && before < 1) && !(full && thrown?.phase === "storm")) action = null;
   }
 
   // The case on his back fills up again, one javelin at a time.

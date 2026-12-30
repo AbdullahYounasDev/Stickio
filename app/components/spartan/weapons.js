@@ -22,7 +22,12 @@ export const untouchable = (warrior) => Boolean(warrior.step) && warrior.step.t 
 // The hammer in flight. wait: from one throw to the next. most: how many it knocks down on
 // the way out. far, speed: of that flight. back, quicken: how fast it returns, and how much
 // faster each second. longest: after so long on the way back it is simply in his hand.
-export const HURL_WEAPON = { wait: 2.5, most: 3, far: 440, speed: 920, hang: 0.18, back: 760, quicken: 2600, longest: 1.2, catch: 0.32 };
+export const HURL_WEAPON = { move: "fling", hits: ["fling", "flingBack"], icon: "Hammer", say: "Throw the hammer", wait: 2.5, most: 3, far: 440, speed: 920, hang: 0.18, back: 760, quicken: 2600, longest: 1.2, catch: 0.32 };
+// The Aegis in flight: from one enemy to the next, up to most. reach: how far ahead it looks
+// for the first; hop: and from each for another.
+export const HURL_AEGIS = { move: "discus", hits: ["discus"], icon: "Aegis", say: "Throw the Aegis", wait: 2, most: 4, reach: 460, hop: 320, far: 330, speed: 1050, hang: 0, back: 900, quicken: 2800, longest: 1.1, catch: 0.26 };
+// Aegis Ricochet: seconds for the first bounce, and how much quicker each one is, down to least.
+export const RICOCHET = { first: 0.24, quicker: 0.84, least: 0.07 };
 // The Forge Storm: seconds for the whole path, and how much of the view each way it visits.
 export const STORM_PATH = { time: 1.2, sight: 0.62 };
 
@@ -34,6 +39,8 @@ export const WEAPONS = {
   sword: { name: "Xiphos", lost: "sword", chain: ["cut", "thrust", "spin"], running: "wheel", air: "dive", length: SWORD_LENGTH },
   spear: { name: "Long Spear", lost: "spear", chain: ["jab", "drive", "pierce"], running: "joust", air: "skewer", ultimate: "wrath", length: SPEAR_LENGTH, boss: 0.62 },
   hammer: { name: "Hammer of Hephaestus", lost: "hammer", chain: ["maul", "backswing", "quake"], running: "ram", air: "meteor", ultimate: "forge", length: HAMMER_LENGTH + 14, boss: 0.95, throws: HURL_WEAPON },
+  // (aegis: it is his shield and his weapon both; it never wears and no stone takes it from him)
+  aegis: { name: "The Aegis", lost: "shield", chain: ["rap", "edge", "whirl"], running: "shove", air: "crash", ultimate: "ricochet", length: 40, boss: 0.3, throws: HURL_AEGIS, aegis: true },
   twins: { name: "Twin Blades", lost: "blades", chain: ["slice", "cross", "flurry"], running: "rush", air: "cyclone", ultimate: "thousand", length: TWIN_LENGTH, noShield: true, fury: 0.6, boss: 0.9 },
 };
 
@@ -41,4 +48,4 @@ export const weaponOf = (warrior) => WEAPONS[warrior.weapon] ?? WEAPONS.sword;
 
 // What he can come across on the road. The xiphos he starts with is left behind when he
 // takes another, so it is not among them.
-export const FOUND = ["spear", "twins", "hammer"];
+export const FOUND = ["spear", "twins", "hammer", "aegis"];

@@ -5,6 +5,7 @@ import { Axe } from "../enemies/ChampionLooks";
 import Trophy from "../enemies/Trophy";
 import { Bracer, Greave, Pauldron, Sandal } from "./armour/Guards";
 import Javelin from "./equipment/Javelin";
+import { AegisArm } from "./equipment/Aegis";
 import Hammer from "./equipment/Hammer";
 import LongSpear from "./equipment/LongSpear";
 import { ArmStrap, Cracks, ShieldFront, ShieldInside } from "./equipment/Shield";
@@ -109,7 +110,8 @@ function Hot({ heat, time }) {
 // weapon "sword": whatever he fights with is in his hand; arm says which that is.
 export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm, heat = 0 }) {
   const held =
-    weapon === "sword" ? (
+    weapon === "sword" && arm === "aegis" ? null // (it is on his other arm)
+    : weapon === "sword" ? (
       <g transform={`rotate(${angle})`}>
         {/* the blade burns gold when Spartan Fury is ready */}
         {ready && arm === "spear" && <ellipse cy="-178" rx={13 + Math.sin(time * 12) * 3} ry="34" fill="#ffd35a" opacity="0.6" />}
@@ -127,10 +129,28 @@ export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm, hea
 }
 
 // outside: the shield is on the near side of his arm. raised: 0..1 as it comes up to block.
-export function ShieldArm({ pose, color, outside, raised = 0, armed = true, wear = 0, off = null, heat = 0, time = 0 }) {
+export function ShieldArm({ pose, color, outside, raised = 0, armed = true, wear = 0, off = null, heat = 0, time = 0, aegis = false, ready = false }) {
   // no shield: the hand is empty, or holds the second blade
   if (!armed) return <Arm side="left" pose={pose} color={color} held={off !== null && <g transform={`rotate(${off})`}><Hot heat={heat} time={time} /></g>} />;
   const upright = uprightAt(pose, "left");
+  // The Aegis shows its face whichever arm of his is the nearer to us.
+  if (aegis) {
+    const at = 26 + raised * 12;
+    return (
+      <Arm
+        side="left" pose={pose} color={color}
+        overHand={
+          <g transform={`translate(0 ${at}) rotate(${upright})`}>
+            <g transform={`translate(6 0) rotate(${-6 * (1 - raised)}) scale(${1 + raised * 0.12})`}>
+              {/* it burns gold when Spartan Fury is ready */}
+              {ready && <ellipse cx="3" rx={32 + Math.sin(time * 12) * 3} ry="52" fill="#ffd35a" opacity="0.55" />}
+              <AegisArm />
+            </g>
+          </g>
+        }
+      />
+    );
+  }
   // along: how far down the forearm the middle of the shield sits.
   const place = (part, along) => (
     <g transform={`translate(0 ${along}) rotate(${upright})`}>

@@ -36,7 +36,7 @@ export function PowerGauge({ warrior, kills, level }) {
       {/* on a line of its own at the top, so that it never wraps into the others */}
       <span className="weapon">{weaponOf(warrior).name}</span>
       <Bar name="Health" kind="health" value={warrior.health} filling={warrior.mending} />
-      <Bar name="Shield" kind={weaponOf(warrior).noShield ? "guard away" : "guard"} value={broken ? 0 : warrior.shield} />
+      <Bar name="Shield" kind={weaponOf(warrior).noShield ? "guard away" : "guard"} value={weaponOf(warrior).aegis ? (warrior.thrown ? 0 : 100) : broken ? 0 : warrior.shield} />
       <Bar name="Stamina" kind="stamina" value={warrior.power * 100} />
       <span>{warrior.run > 0.5 ? "RUN" : "WALK"}</span>
       <span aria-label={`${warrior.javelins} javelins`}>

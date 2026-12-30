@@ -37,6 +37,20 @@ function heavy(fx, move, count, x, y, dir) {
   if (step.title) shout(fx, step.title, step.color);
 }
 
+// The Aegis: a ring of pale gold where its face or edge strikes.
+const BASHES = { rap: [68, 116], edge: [84, 118], whirl: [96, 108], shove: [78, 100], crash: [62, 24] };
+
+function bash(fx, move, count, x, y, dir) {
+  const step = stepOf(count);
+  const [out, high] = BASHES[move];
+  if (move === "edge") arc(fx, x + dir * 12, y + 112, { dir, radius: 88, color: "#ffe9a8", from: -2.2, to: 0.6, width: 14 * step.power, life: 0.2 });
+  if (move === "whirl") [-1, 1].forEach((side) => arc(fx, x, y + 108, { dir: side, radius: 98, color: side > 0 ? "#ffe9a8" : "#ffc94a", from: -0.9, to: 0.9, width: 16 * step.power, life: 0.26 }));
+  ring(fx, x + dir * out, y + high, { radius: (move === "rap" ? 26 : 46) * step.power, color: "#ffe9a8", width: 7, life: 0.22 });
+  burst(fx, x + dir * out, y + high, { count: step.sparks, color: "#ffc94a", speed: 260 * step.power, angle: dir > 0 ? 0 : Math.PI, fan: 2 });
+  if (move === "crash") ring(fx, x + dir * out, y + 6, { radius: 150, color: "#ffd35a", flat: 0.22, width: 12, life: 0.45 });
+  if (step.title) shout(fx, step.title, step.color);
+}
+
 const LANCES = { jab: 190, drive: 196, pierce: 228, joust: 200, skewer: 170 };
 
 // A spear throws no crescent: a needle of sparks along its line, and a point of light.
@@ -69,6 +83,8 @@ function storm(fx, move, count, x, y, dir) {
 }
 
 function stroke(fx, move, count, x, y, dir) {
+  if (BASHES[move]) return bash(fx, move, count, x, y, dir);
+  if (move === "discus" || move === "ricochet") return;
   if (BLOWS[move]) return heavy(fx, move, count, x, y, dir);
   if (move === "fling" || move === "forge") return;
   if (STORMS[move]) return storm(fx, move, count, x, y, dir);
@@ -170,17 +186,17 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state, was }) {
     }
   };
   if (passed(0)) {
-    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT", wrath: "WRATH OF OLYMPUS", forge: "FORGE STORM", thousand: "THOUSAND CUTS" }[move], "#ffd35a");
+    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT", wrath: "WRATH OF OLYMPUS", forge: "FORGE STORM", ricochet: "AEGIS RICOCHET", thousand: "THOUSAND CUTS" }[move], "#ffd35a");
     // (Thousand Cuts darkens the world itself, behind him: scene/compose.js)
     if (move !== "judgement" && move !== "thousand") [fx.dark, fx.darkLasts] = [1.6, 1.6];
     ring(fx, x, y + 6, { radius: 170, color: "#ffc94a", flat: 0.24, width: 12, life: 0.6 });
   }
   if (now < SWORD[move].at) gather(move === "comet" ? 4 : 3, move === "judgement" || move === "wrath" ? "#9ad0ff" : "#ffc94a");
 
-  if (move === "forge") {
-    if (passed(SWORD.forge.at)) {
+  if (move === "forge" || move === "ricochet") {
+    if (passed(SWORD[move].at)) {
       flash(fx, 0.3, "#ffb04a");
-      ring(fx, x, y + 120, { radius: 130, color: "#ff8a2a", width: 14, life: 0.35 });
+      ring(fx, x, y + 120, { radius: 130, color: move === "forge" ? "#ff8a2a" : "#ffe9a8", width: 14, life: 0.35 });
     }
     return;
   }
@@ -340,9 +356,17 @@ export function direct(fx, before, after, dt) {
 
   // the hammer in flight trails fire, and each thing it strikes bursts
   const hammer = is.thrown;
+  const count = after.war.ricochet;
+  if (count && count.id !== before.war.ricochet?.id && count.count >= 3) {
+    shout(fx, `AEGIS RICOCHET ×${count.count}`, count.count > 4 ? "#ff7a2a" : "#ffd35a");
+  }
   if (hammer && hammer.phase !== "drop") {
-    burst(fx, hammer.x, hammer.y, { count: hammer.phase === "storm" ? 7 : 3, color: "#ff8a2a", speed: 110, size: 5, life: 0.3, gravity: 0 });
+    burst(fx, hammer.x, hammer.y, { count: hammer.phase === "storm" ? 7 : 3, color: hammer.kind === "aegis" ? "#ffe9a8" : "#ff8a2a", speed: 110, size: 5, life: 0.3, gravity: 0 });
     mote(fx, { x: hammer.x, y: hammer.y, life: hammer.phase === "storm" ? 0.26 : 0.14, size: hammer.phase === "storm" ? 17 : 11, color: "#ffc94a" });
+  }
+  if (((after.war.rung ?? 0) > (before.war.rung ?? 0)) && after.war.smack) {
+    ring(fx, after.war.smack.x, after.war.smack.y, { radius: 58, color: "#fff1b8", width: 9, life: 0.24 });
+    burst(fx, after.war.smack.x, after.war.smack.y, { count: 18, color: "#ffc94a", speed: 440 });
   }
   if ((after.war.hammered ?? 0) > (before.war.hammered ?? 0) && after.war.smack) {
     const { x: sx, y: sy, great } = after.war.smack;

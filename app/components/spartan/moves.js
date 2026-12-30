@@ -67,6 +67,13 @@ const LEAN = {
   fling: (t) => -12 * ramp(t, 0.05, 0.35) * (1 - ramp(t, 0.38, 0.5)) + 20 * ramp(t, 0.4, 0.55) * (1 - ramp(t, 0.8, 1)),
   punch: (t) => 9 * ramp(t, 0.1, 0.45) * (1 - ramp(t, 0.65, 1)),
   forge: (t) => -14 * ramp(t, 0.05, 0.16) * (1 - ramp(t, 0.18, 0.24)) + 16 * ramp(t, 0.2, 0.28) * (1 - ramp(t, 0.3, 0.4)),
+  rap: (t) => 9 * ramp(t, 0.1, 0.45) * (1 - ramp(t, 0.65, 1)),
+  edge: (t) => -10 * ramp(t, 0.05, 0.3) * (1 - ramp(t, 0.34, 0.45)) + 14 * ramp(t, 0.35, 0.55) * (1 - ramp(t, 0.75, 1)),
+  whirl: (t) => 10 * ramp(t, 0.1, 0.3) * (1 - ramp(t, 0.75, 1)),
+  shove: (t) => 24 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.8, 1)),
+  crash: (t) => -14 * ramp(t, 0.05, 0.25) * (1 - ramp(t, 0.28, 0.42)) + 38 * ramp(t, 0.3, 0.5) * (1 - ramp(t, 0.84, 1)),
+  discus: (t) => -14 * ramp(t, 0.05, 0.34) * (1 - ramp(t, 0.38, 0.5)) + 18 * ramp(t, 0.4, 0.55) * (1 - ramp(t, 0.8, 1)),
+  ricochet: (t) => -14 * ramp(t, 0.04, 0.16) * (1 - ramp(t, 0.2, 0.28)) + 16 * ramp(t, 0.22, 0.32) * (1 - ramp(t, 0.36, 0.46)),
   judgement: (t) => -16 * ramp(t, 0.1, 0.3) * (1 - ramp(t, 0.45, 0.55)) + 42 * ramp(t, 0.45, 0.56) * (1 - ramp(t, 0.86, 1)),
 };
 
@@ -89,6 +96,9 @@ export function spartanPose(base, man) {
   // The hammer is too heavy to hold up: it hangs low behind him.
   const hammer = man.warrior.weapon === "hammer";
   if (hammer) sword = [mix(30 + 8 * swing * walk, 20 + 30 * swing, run * walk) + breath, mix(-26, -48, run * walk), mix(-118, -104, run * walk) + 3 * swing * walk];
+  // With the Aegis the other hand is empty: a fist held ready.
+  const aegis = man.warrior.weapon === "aegis";
+  if (aegis) sword = [mix(8 + 20 * swing * walk, 4 + 44 * swing, run * walk) + breath, -96, 40];
   sword = [mix(sword[0], 20, crouch), mix(sword[1], -92, crouch), mix(sword[2], spear ? 86 : 80, crouch)];
   sword = [mix(sword[0], spear ? -150 : -132, air), mix(sword[1], spear ? -80 : -46, air), mix(sword[2], spear ? 102 : -20, air)];
   shield = [mix(shield[0], -70, air), mix(shield[1], -54, air)];
@@ -109,7 +119,10 @@ export function spartanPose(base, man) {
   }
 
   // His hand goes up to take the hammer out of the air.
-  if (man.warrior.caught && !action) {
+  if (man.warrior.caught && !action && aegis) {
+    const up = Math.min(1, man.warrior.caught / 0.2);
+    shield = [mix(shield[0], -128, up), mix(shield[1], -20, up)];
+  } else if (man.warrior.caught && !action) {
     const up = Math.min(1, man.warrior.caught / 0.22);
     sword = [mix(sword[0], -150, up), mix(sword[1], -22, up), mix(sword[2], 6, up)];
   }
@@ -140,14 +153,15 @@ export function spartanPose(base, man) {
       // the drill: pitched over, whirling round and round
       spin = t > 0.1 && t < 0.88 ? Math.cos(((t - 0.1) / 0.78) * Math.PI * 8) : 1;
       roll = 38 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.82, 1));
-    } else if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
+    } else if (action.move === "whirl") spin = t > 0.2 && t < 0.82 ? Math.cos(((t - 0.2) / 0.62) * Math.PI * 2) : 1;
+    else if (action.move === "spin") spin = t > 0.18 && t < 0.82 ? Math.cos(((t - 0.18) / 0.64) * Math.PI * 2) : 1;
     else if (action.move === "wheel") roll = 360 * ramp(t, 0.1, 0.8);
-    else if (ULTIMATES.has(action.move) && !twins) {
+    else if (ULTIMATES.has(action.move) && !twins && !aegis) {
       // the shield stays square before him, towards the enemy, while he calls the power
       const up = ramp(t, 0.04, 0.14) * (1 - ramp(t, 0.9, 1));
       shield = [mix(shield[0], -66, up), mix(shield[1], -44, up)];
       offAngle = mix(offAngle, 40, up);
-    } else if (twins) {
+    } else if (twins || aegis) {
       // both arms are the move's own
     } else if (spear) shield = [mix(shield[0], -66, Math.sin(Math.PI * t)), mix(shield[1], -44, Math.sin(Math.PI * t))]; // the point goes out from behind it
     else shield = [mix(shield[0], -16, Math.sin(Math.PI * t) * 0.6 * (1 - block)), shield[1]]; // opens as he cuts
@@ -167,7 +181,7 @@ export function spartanPose(base, man) {
         trail = { tips: points(length * wide), middles: points(48), strength: trail.strength, color: full ? "#ff5a1f" : heat };
       }
       // and the other blade leaves its own
-      if (move.off) {
+      if (move.off && !aegis) {
         const arm = (at) => along(move.off, at, [...shield, offAngle]);
         const other = (reach) => past.map((at) => bladeAt(arm(at), lean(at), reach));
         trail.second = { tips: other(trail.color ? length * 1.25 : length), middles: other(trail.color ? 48 : 42), color: trail.color };
@@ -336,14 +350,17 @@ export function spartanPose(base, man) {
     ...legs,
   };
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
-  if (man.warrior.thrown && weapon === "sword") [weapon, trail] = ["none", null];
+  if (man.warrior.thrown && weapon === "sword" && !aegis) [weapon, trail] = ["none", null];
+  if (aegis) trail = null;
   if (["fling", "punch", "forge"].includes(action?.move)) trail = null;
+  // (the Aegis out of his hand, the arm is bare)
+  const bare = aegis && Boolean(man.warrior.thrown);
   if (thrownAway) [weapon, trail] = ["none", null];
-  const worn = { sword: has("sword"), shield: has("shield") && !twins, helmet: has("helmet"), case: has("case") };
+  const worn = { sword: has("sword"), shield: has("shield") && !twins && !bare, helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.
   // the other blade: not while that hand is at the axe or the javelin, nor when both are lost
   const off = twins && has("sword") && !dead && !["execute", "impale", "hurl", "javelin"].includes(action?.name) && !man.warrior.trophy ? offAngle : null;
-  return { pose, gear: { sink, twist, snap, off, heat: twins ? man.warrior.storm : 0, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+  return { pose, gear: { aegis, sink, twist, snap, off, heat: twins ? man.warrior.storm : 0, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
     front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

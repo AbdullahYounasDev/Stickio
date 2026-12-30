@@ -23,6 +23,14 @@ export const SWORD = {
   meteor: { time: 0.56, at: 0.3, sound: "hammerHeavy", keys: [[0.28, -204, -30, -42], [0.5, -60, -6, 138], [0.84, -40, -16, 156]] }, // from the air
   fling: { time: 0.42, at: 0.45, sound: "hammerThrow", keys: [[0.34, -208, -46, -100], [0.52, -80, -4, 90], [0.8, -70, -12, 100]] },
   punch: { time: 0.26, at: 0.4, sound: "swing", keys: [[0.24, 30, -116, 80], [0.46, -88, -4, 90], [0.64, -86, -6, 90]] }, // while the hammer is away
+  // The Aegis: the right hand's keys, and off for the arm that carries it.
+  rap: { time: 0.28, at: 0.4, sound: "swing", keys: [[0.24, 30, -116, 80], [0.46, -88, -4, 90], [0.66, -86, -6, 90]], off: [[0.3, -34, -84, 0], [0.7, -46, -62, 0]] },
+  edge: { time: 0.34, at: 0.4, sound: "aegisSwing", keys: [[0.3, 36, -90, 60], [0.6, 40, -80, 60]], off: [[0.28, -156, -52, 0], [0.5, -84, -6, 0], [0.68, -28, -16, 0], [0.84, -34, -40, 0]] },
+  whirl: { time: 0.5, at: 0.22, sound: "aegisWhirl", keys: [[0.14, 44, -60, 70], [0.3, 60, -30, 70], [0.8, 56, -30, 70]], off: [[0.14, 36, -60, 0], [0.3, -94, -4, 0], [0.8, -90, -4, 0]] },
+  shove: { time: 0.66, at: 0.16, sound: "aegisWhirl", keys: [[0.2, 34, -96, 70], [0.8, 34, -96, 70]], off: [[0.14, -76, -40, 0], [0.34, -88, -18, 0], [0.8, -86, -20, 0]] }, // running
+  crash: { time: 0.48, at: 0.3, sound: "aegisSwing", keys: [[0.24, -150, -40, 40], [0.5, 20, -60, 80]], off: [[0.24, -178, -24, 0], [0.48, -58, -8, 0], [0.84, -40, -20, 0]] }, // from the air
+  discus: { time: 0.36, at: 0.45, sound: "aegisThrow", keys: [[0.34, -96, -20, 90], [0.6, 30, -70, 60], [0.82, 20, -80, 60]], off: [[0.34, 62, -70, 0], [0.52, -96, -6, 0], [0.8, -84, -14, 0]] },
+  ricochet: { time: 1.2, at: 0.24, sound: "aegisThrow", keys: [[0.12, -120, -30, 60], [0.3, 34, -70, 60], [0.92, 34, -70, 60]], off: [[0.14, 70, -74, 0], [0.26, -100, -4, 0], [0.4, -150, -14, 0], [0.92, -154, -14, 0]] },
   // (cuts: the moments a blade lands; each is counted, however far apart the frames are)
   // The twin blades: keys for the right hand, off for the left, and quick.
   slice: { cuts: [0.34, 0.62], time: 0.22, at: 0.3, sound: "twinCut", keys: [[0.18, -172, -36, -24], [0.42, -62, -8, 122], [0.7, -44, -20, 134]], off: [[0.4, -22, -96, -96], [0.6, -152, -40, -8], [0.82, -62, -12, 122]] },
@@ -46,7 +54,7 @@ export const SWORD = {
 export const CHAIN_WINDOW = 0.6; // how long after a stroke the next press still continues it
 export const FURY_NEEDS = 5; // strokes in a row before Spartan Fury is ready
 export const WHEEL_LEAP = 390;
-export const ULTIMATES = new Set(["comet", "phalanx", "judgement", "wrath", "thousand", "forge"]);
+export const ULTIMATES = new Set(["comet", "phalanx", "judgement", "wrath", "thousand", "forge", "ricochet"]);
 export const TAUNT = { after: 5, time: 2.8, taps: [0.12, 0.26, 0.4], cry: 0.55 }; // standing still
 
 // Which move a press of the sword gives, from what he is doing at that moment.

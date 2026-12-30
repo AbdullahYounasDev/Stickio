@@ -114,6 +114,7 @@ export const ICONS = {
   Kick: <path d="M-7 -10 V2 L-2 4 L8 4 Q11 9 6 10 H-9 V-10 Z" />,
   Throw: <path d="M-9 9 L8 -8 M2 -9 H9 V-2" />,
   Hammer: <path d="M-10 -9 H5 V-2 H-10 Z M-3 -2 L6 10" />,
+  Aegis: <path d="M0 -10 A10 10 0 1 0 0.1 -10 M0 -4 A4 4 0 1 0 0.1 -4 M0 -10 V-4 M0 4 V10 M-10 0 H-4 M4 0 H10" />,
   Block: <path d="M0 -10 L8 -6 Q8 6 0 10 Q-8 6 -8 -6 Z" />,
   Wheel: <path d="M-3 -8 L0 -11 L3 -8 M-3 8 L0 11 L3 8 M-8 -3 L-11 0 L-8 3 M8 -3 L11 0 L8 3 M-4 0 A4 4 0 1 0 4 0 A4 4 0 1 0 -4 0" />,
   Step: <path d="M1 -7 L-6 0 L1 7 M9 -7 L2 0 L9 7" />, // Shield, with no shield
@@ -162,12 +163,12 @@ export const Pad = ({ keys, warrior, hint }) =>
       <div className="pad arms">
         <Key code="Strike" keys={keys} state={["attack", "run", "keep"].includes(hint) ? "hinted" : warrior.fury >= FURY_NEEDS ? "ready" : undefined} />
         {weaponOf(warrior).throws
-          ? <Key code="Throw" icon="Hammer" name="Throw the hammer" keys={keys} state={hint === "hurl" ? "hinted" : warrior.thrown || warrior.throwWait ? "broken" : undefined} />
+          ? <Key code="Throw" icon={weaponOf(warrior).throws.icon} name={weaponOf(warrior).throws.say} keys={keys} state={hint === "hurl" || hint === "bounce" ? "hinted" : warrior.thrown || warrior.throwWait ? "broken" : undefined} />
           : <Key code="Throw" keys={keys} badge={warrior.javelins} state={warrior.javelins ? undefined : "broken"} />}
         <Key code="Kick" keys={keys} />
         {weaponOf(warrior).noShield
           ? <Key code="Block" icon="Step" name="Step back" keys={keys} state={hint === "step" ? "hinted" : warrior.stepWait ? "broken" : undefined} />
-          : <Key code="Block" keys={keys} state={hint === "block" || hint === "guard" ? "hinted" : warrior.dropped.some((d) => d.kind === "shield") ? "broken" : undefined} />}
+          : <Key code="Block" keys={keys} state={hint === "block" || hint === "guard" ? "hinted" : (weaponOf(warrior).aegis ? warrior.thrown : warrior.dropped.some((d) => d.kind === "shield")) ? "broken" : undefined} />}
       </div>
     </>
   ) : (

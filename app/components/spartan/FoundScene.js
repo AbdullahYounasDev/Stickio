@@ -1,5 +1,6 @@
 // Weapons lying on the road: standing in the ground, glowing, with the name above.
 import { INK } from "./palette";
+import { AegisFace } from "./equipment/Aegis";
 import Hammer from "./equipment/Hammer";
 import LongSpear from "./equipment/LongSpear";
 import Sword from "./equipment/Sword";
@@ -9,6 +10,7 @@ import { WEAPONS } from "./weapons";
 
 const PLANTED = {
   twins: <><g transform="translate(-16 -58) rotate(158)"><TwinBlade /></g><g transform="translate(16 -58) rotate(202) scale(-1 1)"><TwinBlade /></g></>,
+  aegis: <g transform="translate(0 -44)"><AegisFace /></g>,
   hammer: <g transform="translate(0 -74) rotate(176)"><Hammer /></g>,
   spear: <g transform="translate(0 -56) rotate(7)"><LongSpear /></g>,
   sword: <g transform="translate(0 -62) rotate(186)"><Sword /></g>,

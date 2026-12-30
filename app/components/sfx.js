@@ -148,6 +148,11 @@ const SOUNDS = {
   hammerThrow: () => { [0, 0.09, 0.18, 0.27].forEach((at, i) => air({ at, length: 0.09, from: 500 + i * 140, to: 1500 + i * 200, level: 0.32 - i * 0.04, q: 3, attack: 0.03 })); grunt(130, 0.12); },
   hammerHit: () => { tone({ length: 0.22, from: 150, to: 40, level: 0.6 }); tone({ length: 0.1, from: 420, to: 130, level: 0.3, type: "square" }); ring(520, 0.09, 0.35); air({ length: 0.09, from: 2400, to: 500, level: 0.4 }); },
   hammerCatch: () => { ring(470, 0.24, 0.8); ring(1180, 0.1, 0.5, 0.01); ring(2230, 0.05, 0.3, 0.02); tone({ length: 0.18, from: 130, to: 52, level: 0.5 }); air({ length: 0.07, from: 4000, to: 1200, level: 0.35 }); },
+  aegisSwing: () => { air({ length: 0.2, from: 900, to: 3400, level: 0.36, q: 3, attack: 0.07 }); ring(740, 0.03, 0.2, 0.08); grunt(150, 0.07); },
+  aegisWhirl: () => { [0, 0.13].forEach((at) => air({ at, length: 0.16, from: 700, to: 3000, level: 0.34, q: 3, attack: 0.05 })); ring(620, 0.04, 0.4, 0.1); grunt(138, 0.1); },
+  aegisThrow: () => { [0, 0.07, 0.14, 0.21].forEach((at, i) => air({ at, length: 0.07, from: 1500 + i * 250, to: 4200 + i * 300, level: 0.28 - i * 0.04, q: 6, attack: 0.02 })); ring(880, 0.05, 0.5, 0.02); },
+  aegisCatch: () => { ring(660, 0.2, 0.9); ring(990, 0.1, 0.7, 0.01); tone({ length: 0.14, from: 160, to: 70, level: 0.35 }); air({ length: 0.06, from: 4500, to: 1500, level: 0.3 }); },
+  ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`ring${n}`, () => { const base = 560 * 1.122 ** (n - 1); ring(base, 0.2, 0.75); ring(base * 1.5, 0.1, 0.55, 0.01); ring(base * 2.76, 0.05, 0.35, 0.02); air({ length: 0.06, from: 3800, to: 1100, level: 0.3 }); tone({ length: 0.1, from: 180, to: 60, level: 0.35 }); }])),
   spearHit: () => { tone({ length: 0.09, from: 520, to: 120, level: 0.4, type: "square" }); air({ length: 0.07, from: 4200, to: 900, level: 0.4 }); tone({ at: 0.05, length: 0.22, from: 210, to: 180, level: 0.1, type: "triangle" }); },
   // The twin blades: thin, quick whisks, one after another, and a bright double tick as they bite.
   twinCut: () => { air({ length: 0.07, from: 3200, to: 7800, level: 0.36, q: 7, attack: 0.02 }); air({ at: 0.07, length: 0.07, from: 3600, to: 8400, level: 0.32, q: 7, attack: 0.02 }); grunt(190, 0.04); },
