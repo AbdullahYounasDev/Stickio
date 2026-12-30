@@ -10,7 +10,7 @@ import PracticePicker from "./menu/PracticePicker";
 import { isFirstJourney, readBest } from "./menu/records";
 import { useSettings } from "./menu/settings";
 import SuitShop from "./menu/SuitShop";
-import { canBuy, worn } from "./coins/purse";
+import { axeUnlocked, canBuy, newPrize, worn } from "./coins/purse";
 import SettingsPanel from "./menu/SettingsPanel";
 import { music } from "./music";
 import { makePose } from "./pose";
@@ -19,6 +19,7 @@ import { sfx } from "./sfx";
 import { LAND } from "./sparta";
 import { WARRIOR } from "./spartan/controller";
 import { spartanPose, STANCE } from "./spartan/moves";
+import { SUITS } from "./spartan/suits";
 import Spartan from "./spartan/Spartan";
 
 const still = { walk: 0, crouch: 0, air: 0, cycle: 0, time: 0 };
@@ -41,7 +42,7 @@ export default function App() {
   useEffect(() => {
     if (playing) return;
     setBest(readBest());
-    setPurse({ suit: worn(), canBuy: canBuy() });
+    setPurse({ suit: worn(), canBuy: canBuy(), prize: newPrize() });
   }, [playing, shopping]);
   useEffect(() => {
     if (!options) return;
@@ -52,6 +53,7 @@ export default function App() {
 
   const start = (against = null) => {
     setPractice(against);
+    if (weapon === "zeus" && !axeUnlocked()) setWeapon("sword");
     setFirst(!against && isFirstJourney());
     world.seed = 1 + Math.floor(Math.random() * 9973); // a new world every journey
     music()?.play(); // this tap is what lets the browser play sound
@@ -80,11 +82,11 @@ export default function App() {
               <Spartan pose={guard.pose} gear={{ ...guard.gear, suit: purse.suit }} wind={0.25} />
             </svg>
             <b>Begin the journey</b>
-            <span>The Hoplite</span>
+            <span>The {SUITS[purse.suit].name}</span>
           </button>
           {best?.kills > 0 && <p>Best: level {best.level} · {best.kills} enemies defeated</p>}
           <div className="row">
-            <button className="options suits" onClick={() => setShopping(true)}>Suits{purse.canBuy && <i className="dot" aria-label="a new suit is within reach" />}</button>
+            <button className="options suits" onClick={() => setShopping(true)}>Suits{(purse.canBuy || purse.prize) && <i className="dot" aria-label="there is something new" />}</button>
             <button className="options" onClick={() => setPicking(true)}>Practice</button>
             <button className="options" onClick={() => setLearning(true)}>How to beat them</button>
             <button className="options" onClick={() => setOptions(true)}>Settings</button>

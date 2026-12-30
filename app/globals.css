@@ -894,7 +894,7 @@ main {
 
 /* a phone on its side: room for the weapons above those to practise against */
 @media (max-height: 460px) {
-  .choices .card svg { height: 30vh; min-height: 88px; }
+  .choices .card svg { height: 28vh; min-height: 88px; }
   .select .row .options { padding-top: 6px; padding-bottom: 6px; }
 }
 
@@ -1249,4 +1249,52 @@ main {
   50% {
     opacity: 0.1;
   }
+}
+
+/* something unlocked: under the bars, clear of the fight and of a weapon's name */
+.unlocked {
+  position: fixed;
+  z-index: 3;
+  top: 21%;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  padding: 4px 18px;
+  font: bold clamp(17px, 5.5vh, 34px) Georgia, serif;
+  letter-spacing: 2px;
+  color: #ffd35a;
+  background: rgba(28, 12, 6, 0.75);
+  border: 1px solid #e8b84a;
+  border-radius: 30px;
+  pointer-events: none;
+}
+
+/* the axe not yet won */
+.select .options.locked {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+  opacity: 0.85;
+  cursor: default;
+}
+
+.select .options.locked:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.locked svg {
+  height: 30px;
+  width: 24px;
+  margin: -4px 0;
+}
+
+.locked .shade {
+  filter: brightness(0) invert(0.36);
+}
+
+.locked span {
+  font-size: 0.8em;
 }

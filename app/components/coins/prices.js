@@ -15,3 +15,9 @@ export const SUIT_PRICES = [
 ];
 // Not for sale: it is his when he has beaten the Warlord so many times.
 export const PRIZE_SUIT = { id: "zeus", name: "Son of Zeus", warlords: 3 };
+export const AXE_WARLORDS = 1; // beaten so often, the Axe of Zeus is his to practise with
+// What is told to him, once, when he has beaten that many.
+export const NEWS = [
+  { id: "axe", warlords: AXE_WARLORDS, text: "AXE OF ZEUS UNLOCKED" },
+  { id: PRIZE_SUIT.id, warlords: PRIZE_SUIT.warlords, text: "SON OF ZEUS UNLOCKED" },
+];

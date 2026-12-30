@@ -8,7 +8,8 @@ import { Pad, useMusic } from "./Controls";
 import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
 import { flyCoins } from "./coins/fly";
-import { beatWarlord, daily, earn, readPurse, worn } from "./coins/purse";
+import { beatWarlord, daily, earn, readPurse, tell, untold, worn } from "./coins/purse";
+import { SUITS } from "./spartan/suits";
 import Hint from "./menu/Hint";
 import { introDone, isNew, keepBest, learnt, readBest } from "./menu/records";
 import { hintOf, INTRO, updateIntro } from "./intro";
@@ -25,7 +26,7 @@ import { heatAfterFall } from "./enemies/difficulty";
 import { STANCE } from "./spartan/moves";
 import { STEP } from "./spartan/weapons";
 import { viewOf, zoomFor } from "./camera/zoom";
-import { EXECUTE, leapOf, SWORD, ULTIMATES } from "./spartan/combos";
+import { EXECUTE, leapOf, SCENES, SWORD, ULTIMATES } from "./spartan/combos";
 import { heightOf, stoopZeus, ZEUS } from "./spartan/zeus";
 import { distanceOf, IMPALE, riseOf, stoopOf } from "./spartan/impale";
 import { direct } from "./effects/director";
@@ -150,11 +151,12 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   const gained = useRef(0); // and what this life has brought him
   const counterRef = useRef(null);
   const flightRef = useRef(null);
-  const [gift, setGift] = useState(0); // the day's gift, while it is being announced
+  const [notices, setNotices] = useState([]); // the day's gift and what he has unlocked: one at a time
+  const announce = (news) => setNotices((all) => [...all, ...news.filter((n) => !all.some((o) => o.id === n.id))]);
   const giftRef = useRef(null);
   const takeGift = () => {
     const got = practice ? 0 : daily();
-    if (got) setGift(got);
+    if (got) announce([{ id: "gift", amount: got }]);
     setCoins(readPurse().coins);
     return got;
   };
@@ -182,21 +184,13 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     setUntaught(isNew("take"));
     gained.current += takeGift();
   }, []);
-  // the gift is shown for a moment, off to the side, and its coins fly to the counter
-  useEffect(() => {
-    if (!gift) return;
-    const box = giftRef.current?.getBoundingClientRect();
-    if (box) flyCoins(flightRef.current, [box.left + 14, box.top + box.height / 2], counterRef.current, 4);
-    sfx.play("coin");
-    const done = setTimeout(() => setGift(0), 2000);
-    return () => clearTimeout(done);
-  }, [gift]);
-
   useEffect(() => {
     let sceneWidth = 1000;
     let state = opening(practice, weapon, first);
     let last = performance.now();
     let frame;
+    // seconds of calm still to pass before he is told what he has unlocked (none: nothing to tell)
+    let owed = practice ? null : 0.8;
     // A phone starts on the light setting; a slow machine drops to it by itself.
     const fx = createFx(matchMedia("(pointer: coarse)").matches);
     const govern = createGovernor(fx.low);
@@ -528,11 +522,19 @@ export default function Game({ practice, weapon = "sword", first = false, settin
         const total = war.pay.reduce((sum, p) => sum + p.amount, 0);
         gained.current += total;
         setCoins(earn(total));
-        if (war.pay.some((p) => p.kind === "champion")) beatWarlord();
+        if (war.pay.some((p) => p.kind === "champion")) {
+          beatWarlord();
+          owed = 0.8;
+        }
         const view = viewOf(zoom, sceneWidth, GROUND);
         const s = window.innerHeight / view.height;
         for (const p of war.pay) flyCoins(flightRef.current, [(p.x - (camera ?? x - viewWidth / 2)) * s, (GROUND + lift - p.y - view.top) * s], counterRef.current, fx.low ? 3 : 4);
         sfx.play("coin");
+      }
+      // (not until the final blow has ended)
+      if (owed !== null && !warrior.dead && !SCENES.has(warrior.action?.name) && (owed -= dt) <= 0) {
+        owed = null;
+        announce(untold());
       }
       // no one falls in practice
       if (practice) Object.assign(warrior, { health: HEALTH, shield: SHIELD });
@@ -631,12 +633,25 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   // the Warlord kneels before the Axe of Zeus
   const hint = dead ? null : man.war.press && !man.warrior.action ? "finish" : lesson ?? tip ?? null;
   deadRef.current = dead;
+  // (they wait while a menu or the fallen screen is up)
+  const notice = dead || screen ? undefined : notices[0];
+  useEffect(() => {
+    if (!notice) return;
+    if (notice.amount) {
+      // the gift is off to the side, and its coins fly to the counter
+      const box = giftRef.current?.getBoundingClientRect();
+      if (box) flyCoins(flightRef.current, [box.left + 14, box.top + box.height / 2], counterRef.current, 4);
+    } else tell(notice.id);
+    sfx.play(notice.amount ? "coin" : "levelUp");
+    const done = setTimeout(() => setNotices((all) => all.slice(1)), notice.amount ? 2000 : 2600);
+    return () => clearTimeout(done);
+  }, [notice]);
   const { kills, level } = man.war;
   useEffect(() => keepBest(kills, level), [kills, level]);
 
   return (
     <>
-    <div className="hud left">{practice ? `Practice · ${ENEMIES[practice].name}` : "Sparta · The Hoplite"}</div>
+    <div className="hud left">{practice ? `Practice · ${ENEMIES[practice].name}` : `Sparta · The ${(SUITS[man.warrior.suit] ?? SUITS.hoplite).name}`}</div>
     <div className="hud right">
       {!practice && <span ref={counterRef} className="coins" aria-label={`${coins} coins`}><i />{coins}</span>}
       <span>{Math.floor(man.clock)} s</span>
@@ -652,7 +667,9 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     {settings.actions && <Pad keys={keys} warrior={man.warrior} hint={hint ?? (near ? "take" : null)} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}
-    {gift > 0 && <div ref={giftRef} className="daily-gift" role="status"><i />DAILY GIFT +{gift}</div>}
+    {notice && (notice.amount
+      ? <div key={notice.id} ref={giftRef} className="daily-gift" role="status"><i />DAILY GIFT +{notice.amount}</div>
+      : <div key={notice.id} className="unlocked" role="status">{notice.text}</div>)}
     <div ref={flightRef} className="coin-flight" aria-hidden="true" />
     <canvas ref={sceneRef} className="scene" aria-hidden="true" />
     <canvas ref={canvasRef} className="fx" aria-hidden="true" />

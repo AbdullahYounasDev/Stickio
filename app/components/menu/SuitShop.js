@@ -2,7 +2,7 @@
 // on at once, bought or not.
 import { useEffect, useState } from "react";
 import { PRIZE_SUIT, SUIT_PRICES } from "../coins/prices";
-import { buy, has, readPurse, wear, worn } from "../coins/purse";
+import { buy, has, readPurse, seenShop, wear, worn } from "../coins/purse";
 import { makePose } from "../pose";
 import { sfx } from "../sfx";
 import { LAND } from "../sparta";
@@ -19,7 +19,7 @@ function Hero({ suit, time = 0, raise = 0, calm = false, small = false }) {
   const man = { ...still, calm, lite: small, warrior: { ...WARRIOR, suit, raise } };
   const { pose, gear } = spartanPose(makePose({ ...still, spread: STANCE }).pose, man);
   return (
-    <svg viewBox={small ? "-85 -190 170 310" : "-110 -215 220 345"} preserveAspectRatio="xMidYMax meet" aria-hidden="true" style={{ background: `linear-gradient(${LAND.sky.join(", ")})` }}>
+    <svg viewBox={small ? "-85 -190 170 310" : "-110 -275 220 405"} /* (room for the raised sword) */ preserveAspectRatio="xMidYMax meet" aria-hidden="true" style={{ background: `linear-gradient(${LAND.sky.join(", ")})` }}>
       <rect x="-600" y="106" width="1200" height="60" fill={LAND.soil} />
       <Spartan pose={pose} gear={gear} time={time} wind={0.25} />
     </svg>
@@ -32,6 +32,7 @@ export default function SuitShop({ calm, onBack }) {
   const [time, setTime] = useState(0);
   const [bought, setBought] = useState(null); // when, for the flash and the salute
 
+  useEffect(() => void seenShop(), []); // the dot for a prize suit goes once he has looked
   // he breathes, and his cape stirs
   useEffect(() => {
     let frame, last = 0;

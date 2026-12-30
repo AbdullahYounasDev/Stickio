@@ -1,6 +1,7 @@
 // Shown when he has been beaten.
 import { useEffect, useState } from "react";
-import { nextSuit } from "../coins/purse";
+import { has, nextSuit, readPurse } from "../coins/purse";
+import { PRIZE_SUIT } from "../coins/prices";
 import { readBest } from "./records";
 
 const COUNTS = 900; // ms for what he earned to count up
@@ -9,6 +10,11 @@ const COUNTS = 900; // ms for what he earned to count up
 function Earned({ coins }) {
   const [shown, setShown] = useState(0);
   const [next] = useState(nextSuit);
+  // every suit for sale is his: what is left is the one to be won
+  const [prize] = useState(() => {
+    const purse = readPurse();
+    return nextSuit(purse) || has(PRIZE_SUIT.id, purse) ? null : `Beat the Warlord: ${purse.warlords} of ${PRIZE_SUIT.warlords} for ${PRIZE_SUIT.name}`;
+  });
   useEffect(() => {
     let frame, began;
     const step = (now) => {
@@ -24,6 +30,7 @@ function Earned({ coins }) {
     <p className="earned">
       <b><i />+{shown} coins</b>
       {next && <span>{next.short ? `${next.short} more for ${next.name}` : `Enough for ${next.name}`}</span>}
+      {prize && <span>{prize}</span>}
     </p>
   );
 }

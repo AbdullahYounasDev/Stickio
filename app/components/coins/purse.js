@@ -1,7 +1,7 @@
 // His coins, kept in this browser. Saved the moment they are earned, so that closing the tab
 // loses nothing. Missing or broken data counts as an empty purse; where the browser will not
 // save, they are kept for as long as the page is open.
-import { DAILY, PRIZE_SUIT, SUIT_PRICES } from "./prices";
+import { AXE_WARLORDS, DAILY, NEWS, PRIZE_SUIT, SUIT_PRICES } from "./prices";
 
 const KEY = "stickio-coins";
 let held = null; // the purse, once the browser has refused to save it
@@ -10,7 +10,8 @@ const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 const clean = (saved) => {
   const purse = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
   return { ...purse, coins: whole(purse.coins), day: typeof purse.day === "string" ? purse.day : "", owned: Array.isArray(purse.owned) ? purse.owned : [],
-    wearing: typeof purse.wearing === "string" ? purse.wearing : "hoplite", warlords: whole(purse.warlords) };
+    wearing: typeof purse.wearing === "string" ? purse.wearing : "hoplite", warlords: whole(purse.warlords),
+    told: Array.isArray(purse.told) ? purse.told : [] };
 };
 
 export function readPurse() {
@@ -73,6 +74,21 @@ export function beatWarlord() {
   const purse = readPurse();
   keep({ ...purse, warlords: purse.warlords + 1 });
 }
+
+export const axeUnlocked = (purse = readPurse()) => purse.warlords >= AXE_WARLORDS;
+
+// What he has earned and has not been told of yet.
+export const untold = (purse = readPurse()) => NEWS.filter((n) => purse.warlords >= n.warlords && !purse.told.includes(n.id));
+
+export function tell(id) {
+  const purse = readPurse();
+  if (!purse.told.includes(id)) keep({ ...purse, told: [...purse.told, id] });
+}
+
+// A prize suit he has not yet seen in the shop.
+const SEEN = `${PRIZE_SUIT.id}-seen`;
+export const newPrize = (purse = readPurse()) => has(PRIZE_SUIT.id, purse) && !purse.told.includes(SEEN);
+export const seenShop = () => newPrize() && tell(SEEN);
 
 // The next suit to save for, and how far off it is. null: he has them all.
 export function nextSuit(purse = readPurse()) {
