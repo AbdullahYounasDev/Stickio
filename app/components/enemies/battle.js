@@ -10,11 +10,12 @@ import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumble, tumbl
 import { parry, spearable, updateAxe, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
 import { CHARGE_SPEED, LOCKED, spearMoves, updateSpears } from "./spear";
+import { updateThrown } from "./thrown";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEALTH, HEAVY, MEND, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null, turned: null, skewered: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null, caught: null, lastBlow: null, hammered: 0, smack: null, turned: null, skewered: null };
 const NEAR_WRATH = 360; // how far the lightning reaches each way
 const NEAR_CUTS = 430; // and how far he flashes to find them
 // Run through by the third stroke: up on the point, then away into those behind.
@@ -31,7 +32,7 @@ const IN_SIGHT = 0.6;
 const GENTLE = { health: 60, speed: 85, damage: 4, shieldDamage: 4, windup: 0.85, recover: 0.9, fromBehind: 0 };
 
 // How much each weapon's own strokes take from the Warlord, to keep the three even against him.
-const toBoss = (kind, how) => (ENEMIES[kind].tough && !ULTIMATES.has(how) ? Object.values(WEAPONS).find((w) => [...w.chain, w.running, w.air].includes(how))?.boss ?? 1 : 1);
+const toBoss = (kind, how) => (ENEMIES[kind].tough && !ULTIMATES.has(how) ? Object.values(WEAPONS).find((w) => [...w.chain, w.running, w.air, ...(w.throws ? ["fling", "flingBack"] : [])].includes(how))?.boss ?? 1 : 1);
 
 // The spear's strokes. reach: how far ahead the point finds them; through: how many it passes.
 const SPEAR = {
@@ -40,6 +41,12 @@ const SPEAR = {
 };
 const TOO_CLOSE = 96; // inside this the point is past them: the shaft does less, and drives them off
 const CRAMPED = 0.7;
+// The hammer's strokes. reach: how far ahead and behind the head finds them; push: how
+// hard it drives them back (a push dies away as e^-9t).
+const HAMMER = {
+  maul: { reach: 165, behind: 20, push: 560 }, backswing: { reach: 170, behind: 50, push: 620 }, quake: { reach: 190, behind: 120, push: 700, down: true },
+  ram: { reach: 165, behind: 20, push: 760, down: true }, meteor: { reach: 160, behind: 150, push: 500, down: true }, punch: { reach: 92, behind: 10, push: 260 },
+};
 const SPEAR_RANGE = 180; // where the shaft pushes an ordinary man back to
 // The twin blades' strokes (their moments are in combos.js). reach: ahead of him.
 const TWINS = {
@@ -130,6 +137,7 @@ function swordBlows(war, warrior, x, y, dir) {
   war.charge = war.sky = war.wrath = war.cuts = null;
   if (action?.name !== "sword") return;
   const { move, t, struck } = action;
+  if (move === "forge" || move === "fling") return; // the hammer does its own work in the air
   const at = t / SWORD[move].time;
   if (action.carry !== undefined) carry(war, warrior, x, y, dir, at);
   if (move === "thousand") return thousandCuts(war, warrior, x, y, dir, at);
@@ -188,6 +196,10 @@ function swordBlows(war, warrior, x, y, dir) {
     const { cuts } = SWORD[move];
     if (at < cuts[0] || ((action.cut ?? 0) >= cuts.length && at > cuts.at(-1) + 0.2)) return;
     [low, high] = [-(TWINS[move].behind ?? 20), TWINS[move].reach];
+  } else if (HAMMER[move]) {
+    const { at: from } = SWORD[move];
+    if (move === "meteor" ? !struck : move === "ram" ? at < from || at > 0.8 : at < from || at > from + 0.24) return;
+    [low, high] = [-HAMMER[move].behind, HAMMER[move].reach];
   } else if (move === "skewer") {
     if (!struck) return;
     [low, high] = [-30, SPEAR.skewer.reach];
@@ -222,10 +234,52 @@ function swordBlows(war, warrior, x, y, dir) {
   const reached = inReach((f) => hits.includes(f.id));
   if (!reached.length) return;
   if (SPEAR[move]) return stab(war, warrior, reached, x, y, dir);
+  if (HAMMER[move]) return maul(war, warrior, reached, x, dir);
   const power = ultimate ? 1 : BUILD_UP[warrior.fury] ?? 1;
   // An ultimate finishes the kinds marked for it, however strong they have grown.
   reached.forEach((f) => !parry(war, warrior, f, move, centre) && wound(war, f, ultimate && ENEMIES[f.kind].furyKills ? Math.max(DAMAGE[move], f.health) : Math.round(DAMAGE[move] * power), move === "judgement" || move === "wrath" ? centre - dir : x, move));
   warrior.action = { ...warrior.action, hits: [...hits, ...reached.map((f) => f.id)] };
+}
+
+// The hammer lands: whoever it meets is driven back, and the ground feels it.
+function maul(war, warrior, reached, x, dir) {
+  const { move, hits = [] } = warrior.action;
+  const { push, down } = HAMMER[move];
+  for (const f of reached) {
+    const { tough } = ENEMIES[f.kind];
+    if (parry(war, warrior, f, move, x)) continue;
+    wound(war, f, Math.round(DAMAGE[move] * (BUILD_UP[warrior.fury] ?? 1)), x, move);
+    if (move !== "punch") war.smack = { x: f.x, y: f.y + 110 };
+    if (tough) continue;
+    const away = Math.sign(f.x - x) || dir;
+    if (down && f.state !== "dead") tumble(f, "back", away * 300, 34);
+    else if (!f.flight) f.push = away * push;
+  }
+  if (move !== "punch") war.hammered = (war.hammered ?? 0) + 1;
+  if (move !== "punch") war.quake = Math.max(war.quake, move === "quake" || move === "meteor" ? 0.3 : 0.15);
+  warrior.action = { ...warrior.action, hits: [...hits, ...reached.map((f) => f.id)] };
+}
+
+// A blow from the weapon in flight.
+function flown(war, warrior, f, how, from, x) {
+  war.hammered = (war.hammered ?? 0) + 1;
+  war.smack = { x: f.x, y: f.y + 110, great: how === "forge" };
+  const { tough } = ENEMIES[f.kind];
+  const away = Math.sign(f.x - from) || 1;
+  if (how === "forge") {
+    // every ordinary man in its path is finished; the Warlord is only hurt
+    wound(war, f, tough ? DAMAGE.forge : Math.max(f.health, DAMAGE.forge), from, how);
+    thud(war, f.x, f.y + 110, away);
+    if (!tough) hurlBack(f, x, away);
+    war.quake = Math.max(war.quake, 0.2);
+    return;
+  }
+  wound(war, f, DAMAGE[how], from, how);
+  thud(war, f.x, f.y + 110, away);
+  war.quake = Math.max(war.quake, 0.1);
+  if (tough) return;
+  if (f.state === "dead") hurlBack(f, x, away);
+  else tumble(f, "back", away * 260, 40);
 }
 
 // Thousand Cuts. He goes through each of them in turn and back to where he stood; they are
@@ -714,6 +768,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   swordBlows(war, warrior, x, y, dir);
   kicks(war, warrior, { x, y, dir }, (who, amount, from) => wound(war, who, amount, from, "kick"));
   javelinBlows(war, warrior);
+  updateThrown(war, warrior, dt, { x, y, viewWidth }, (f, how, from) => flown(war, warrior, f, how, from, x));
   const spot = places(war, x);
   // a run broken off lets the carried man drop
   for (const f of war.foes) if (f.carried && warrior.action?.carry !== f.id) Object.assign(f, { carried: false, y: floorOf(f.x, y), hop: 0, state: f.state === "dead" ? "dead" : "tumble", t: 0.4, push: 0, downFor: undefined });

@@ -143,6 +143,11 @@ const SOUNDS = {
   spearLunge: () => { grunt(122, 0.17); air({ length: 0.3, from: 700, to: 5200, level: 0.55, q: 3.5, attack: 0.1 }); tone({ length: 0.2, from: 200, to: 90, level: 0.25, type: "triangle" }); ring(2700, 0.02, 0.2, 0.12); },
   // a strong one: a deep boom under a crack, and the low ring of the shaft
   spearHeavy: () => { tone({ length: 0.34, from: 120, to: 34, level: 0.75, type: "sine" }); tone({ length: 0.22, from: 190, to: 52, level: 0.35, type: "square" }); air({ length: 0.14, from: 2600, to: 200, level: 0.55, q: 1.2 }); ring(230, 0.05, 0.45, 0.04); },
+  hammerSwing: () => { air({ length: 0.3, from: 300, to: 1500, level: 0.45, q: 2, attack: 0.12 }); grunt(108, 0.14); },
+  hammerHeavy: () => { grunt(96, 0.22); air({ length: 0.4, from: 220, to: 1700, level: 0.5, q: 2, attack: 0.18 }); tone({ at: 0.3, length: 0.4, from: 92, to: 28, level: 0.75 }); air({ at: 0.3, length: 0.25, from: 1400, to: 160, level: 0.5, type: "lowpass" }); },
+  hammerThrow: () => { [0, 0.09, 0.18, 0.27].forEach((at, i) => air({ at, length: 0.09, from: 500 + i * 140, to: 1500 + i * 200, level: 0.32 - i * 0.04, q: 3, attack: 0.03 })); grunt(130, 0.12); },
+  hammerHit: () => { tone({ length: 0.22, from: 150, to: 40, level: 0.6 }); tone({ length: 0.1, from: 420, to: 130, level: 0.3, type: "square" }); ring(520, 0.09, 0.35); air({ length: 0.09, from: 2400, to: 500, level: 0.4 }); },
+  hammerCatch: () => { ring(470, 0.24, 0.8); ring(1180, 0.1, 0.5, 0.01); ring(2230, 0.05, 0.3, 0.02); tone({ length: 0.18, from: 130, to: 52, level: 0.5 }); air({ length: 0.07, from: 4000, to: 1200, level: 0.35 }); },
   spearHit: () => { tone({ length: 0.09, from: 520, to: 120, level: 0.4, type: "square" }); air({ length: 0.07, from: 4200, to: 900, level: 0.4 }); tone({ at: 0.05, length: 0.22, from: 210, to: 180, level: 0.1, type: "triangle" }); },
   // The twin blades: thin, quick whisks, one after another, and a bright double tick as they bite.
   twinCut: () => { air({ length: 0.07, from: 3200, to: 7800, level: 0.36, q: 7, attack: 0.02 }); air({ at: 0.07, length: 0.07, from: 3600, to: 8400, level: 0.32, q: 7, attack: 0.02 }); grunt(190, 0.04); },

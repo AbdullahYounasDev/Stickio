@@ -51,7 +51,7 @@ export function updateFinds(war, warrior, dt, { x, y, crouch }) {
     });
   const sitting = crouch > 0.6;
   if (!sitting) warrior.took = false; // up again, and ready to choose again
-  const free = !warrior.dead && !warrior.trip && !warrior.knock && !warrior.action && !warrior.trophy;
+  const free = !warrior.dead && !warrior.trip && !warrior.knock && !warrior.action && !warrior.trophy && !warrior.thrown;
   const under = sitting && free && !warrior.took && war.gear.find((g) => Math.abs(g.x - x) < NEAR && Math.abs(g.y - y) < 40);
   warrior.taking = under ? { id: under.id, t: (warrior.taking?.id === under.id ? warrior.taking.t : 0) + dt } : null;
   if (!under || warrior.taking.t < TAKING) return;

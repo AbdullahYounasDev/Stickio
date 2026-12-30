@@ -57,6 +57,7 @@ export function spartanSounds(before, after) {
       if (move === "wrath" && passed(0.38)) sounds.push("spearLunge");
       if (move === "wrath" && passed(0.5)) sounds.push("slam", "spearHeavy", "break");
       if (move === "thousand" && passed(0.8)) sounds.push("twinCrash", "slam");
+      if ((move === "quake" || move === "meteor") && passed(SWORD[move].at + 0.08)) sounds.push("slam");
       if (passed(SWORD[move].at)) sounds.push(SWORD[move].sound);
     } else if (name === "kick") {
       if (passed(0.2)) sounds.push("throw");
@@ -73,6 +74,7 @@ export function spartanSounds(before, after) {
   if (is.flying.some((j) => j.stuck && was.flying.some((o) => o.id === j.id && !o.stuck))) sounds.push("hit");
   if (was.block <= 0.5 && is.block > 0.5) sounds.push("shield");
   if (is.step && !was.step) sounds.push("dodge");
+  if (is.thrown?.phase === "back" && was.thrown?.phase === "hang") sounds.push("hammerThrow");
   if (is.weapon === "twins" && is.storm > was.storm && is.storm === STORM.steps) sounds.push("storm");
 
   // The fight.
@@ -96,6 +98,8 @@ export function spartanSounds(before, after) {
 export function warSounds(before, after) {
   const sounds = [];
   if ((after.booted ?? 0) > (before.booted ?? 0)) sounds.push("land", "strikeHit");
+  if (after.caught && after.caught.id !== before.caught?.id) sounds.push("hammerCatch");
+  if ((after.hammered ?? 0) > (before.hammered ?? 0)) sounds.push("hammerHit");
   if (after.turned && after.turned.id !== before.turned?.id) sounds.push("shieldBreak");
   // higher with each one he goes through
   if (after.skewered && after.skewered.id !== before.skewered?.id && after.skewered.count > 1) sounds.push("land", `pin${Math.min(4, after.skewered.count)}`);

@@ -17,7 +17,7 @@ export const MARCH = 1.08; // how much brisker he walks than the other heroes
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
   health: HEALTH, shield: SHIELD, rest: 0, felt: HEALTH, mending: false, hurt: 0, blocked: 0, dead: false,
-  weapon: "sword", taking: null, took: false, found: null, step: null, stepWait: 0, guardDown: false, spark: 0, guardAge: 9, guardRest: 0, storm: 0, stormFor: 0, unguarded: 0,
+  weapon: "sword", taking: null, took: false, found: null, step: null, stepWait: 0, guardDown: false, spark: 0, guardAge: 9, guardRest: 0, storm: 0, stormFor: 0, unguarded: 0, thrown: null, throwWait: 0, caught: 0,
   trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0, knock: null,
 };
 
@@ -69,6 +69,9 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   }
   if (knock) [action, queued, trip] = [null, false, null];
   let leap = 0;
+  let { thrown, throwWait, caught } = warrior;
+  throwWait = Math.max(0, throwWait - dt);
+  caught = Math.max(0, caught - dt);
   // With no shield, a press of Shield is a quick step back, out of a plain stroke too.
   const guardPressed = keys.has("Block") && !guardDown;
   guardDown = keys.has("Block");
@@ -128,14 +131,19 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     // (he finishes a boss with the boss's own axe, so then he needs no sword of his own)
     else if ((queued || down) && (has("sword") || warrior.canExecute)) {
       const weapon = weaponOf(warrior);
-      const move = chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0, weapon });
+      // with the weapon away he has his fist (and his fury waits for its return)
+      const move = thrown ? "punch" : chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0, weapon });
       action = { name: "sword", move, t: 0, struck: false };
       queued = false;
       [chain, since] = [weapon.chain.includes(move) ? chain + 1 : 0, 0];
       // a light weapon needs more strokes to earn each step of it
-      spark += weapon.fury ?? 1;
+      spark += thrown ? 0 : weapon.fury ?? 1;
       fury = ULTIMATES.has(move) ? 0 : Math.min(FURY_NEEDS, fury + Math.floor(spark));
       spark %= 1;
+    }
+    // a weapon that can be thrown is thrown instead of a javelin
+    else if (keys.has("Throw") && weaponOf(warrior).throws && !warrior.canImpale) {
+      if (has("sword") && !thrown && !throwWait && !warrior.dead) action = { name: "sword", move: "fling", t: 0, struck: false };
     } else if (keys.has("Throw") && ((has("case") && javelins > 0) || warrior.canImpale)) action = { name: "javelin", t: 0 };
   } else {
     const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : action.name === "kick" ? KICK.time : spear.time;
@@ -147,9 +155,14 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       javelins -= 1;
       flying = [...flying.slice(-7), { id: performance.now(), x: x + dir * 34, y: y + 150, vx: dir * (spear.speed + warrior.run * 220), vy: spear.loft, stuck: 0 }];
     }
+    if ((action.move === "fling" || action.move === "forge") && !thrown && before < SWORD[action.move].at && after >= SWORD[action.move].at) {
+      const from = { x: x + dir * 30, y: y + 150 };
+      thrown = { kind: warrior.weapon, phase: action.move === "forge" ? "storm" : "out", x: from.x, y: from.y, start: from, from: y + 112, dir, t: 0, gone: 0, met: [], back: [] };
+      if (action.move === "fling") throwWait = weaponOf(warrior).throws.wait;
+    }
     if (action.move === "wheel" && grounded && before < 0.06 && after >= 0.06) leap = WHEEL_LEAP;
     // A dive ends in a blow to the ground.
-    if ((action.move === "dive" || action.move === "skewer") && !action.struck && grounded && after >= 0.3) {
+    if (["dive", "skewer", "meteor"].includes(action.move) && !action.struck && grounded && after >= 0.3) {
       action = { ...action, struck: true };
       impact = { x: x + dir * 62, y, t: 0 };
     }
@@ -182,5 +195,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor };
+  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor, thrown, throwWait, caught };
 }

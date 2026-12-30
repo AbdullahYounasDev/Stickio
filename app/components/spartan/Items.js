@@ -1,5 +1,6 @@
 // How the loose things look lying about, and the stones that knocked them off.
 import { CaseBody } from "./equipment/JavelinCase";
+import Hammer from "./equipment/Hammer";
 import Helmet from "./equipment/Helmet";
 import LongSpear from "./equipment/LongSpear";
 import { RETURN_AFTER } from "./equipment";
@@ -12,7 +13,8 @@ import { stonesBetween } from "./stones";
 
 const LOOK = {
   shield: () => <ShieldFront turn={13} />,
-  sword: ({ weapon }) => (weapon === "spear" ? <g transform="translate(0 46)"><LongSpear /></g>
+  sword: ({ weapon }) => (weapon === "hammer" ? <g transform="translate(0 34)"><Hammer /></g>
+    : weapon === "spear" ? <g transform="translate(0 46)"><LongSpear /></g>
     : weapon === "twins" ? <g transform="translate(0 28)"><g transform="rotate(-34)"><TwinBlade /></g><g transform="rotate(34) scale(-1 1)"><TwinBlade /></g></g>
     : <g transform="translate(0 36)"><Sword /></g>),
   helmet: () => <Helmet />,

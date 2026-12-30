@@ -59,6 +59,14 @@ const LEAN = {
   phalanx: (t) => -16 * ramp(t, 0.06, 0.2) * (1 - ramp(t, 0.22, 0.28)) + 24 * ramp(t, 0.22, 0.3) * (1 - ramp(t, 0.85, 1)),
   wrath: (t) => -18 * ramp(t, 0.16, 0.3) * (1 - ramp(t, 0.34, 0.4)) + 34 * ramp(t, 0.34, 0.42) * (1 - ramp(t, 0.82, 1)),
   thousand: (t) => 34 * ramp(t, 0.08, 0.16) * (1 - ramp(t, 0.62, 0.7)) - 8 * ramp(t, 0.68, 0.76) * (1 - ramp(t, 0.9, 1)),
+  maul: (t) => -10 * ramp(t, 0.1, 0.45) * (1 - ramp(t, 0.48, 0.58)) + 24 * ramp(t, 0.48, 0.6) * (1 - ramp(t, 0.8, 1)),
+  backswing: (t) => 8 * ramp(t, 0.1, 0.35) * (1 - ramp(t, 0.4, 0.55)) - 12 * ramp(t, 0.45, 0.65) * (1 - ramp(t, 0.8, 1)),
+  quake: (t) => -18 * ramp(t, 0.1, 0.5) * (1 - ramp(t, 0.54, 0.64)) + 40 * ramp(t, 0.54, 0.66) * (1 - ramp(t, 0.86, 1)),
+  ram: (t) => 20 * ramp(t, 0.1, 0.35) * (1 - ramp(t, 0.75, 1)),
+  meteor: (t) => -14 * ramp(t, 0.05, 0.28) * (1 - ramp(t, 0.3, 0.45)) + 40 * ramp(t, 0.32, 0.5) * (1 - ramp(t, 0.85, 1)),
+  fling: (t) => -12 * ramp(t, 0.05, 0.35) * (1 - ramp(t, 0.38, 0.5)) + 20 * ramp(t, 0.4, 0.55) * (1 - ramp(t, 0.8, 1)),
+  punch: (t) => 9 * ramp(t, 0.1, 0.45) * (1 - ramp(t, 0.65, 1)),
+  forge: (t) => -14 * ramp(t, 0.05, 0.16) * (1 - ramp(t, 0.18, 0.24)) + 16 * ramp(t, 0.2, 0.28) * (1 - ramp(t, 0.3, 0.4)),
   judgement: (t) => -16 * ramp(t, 0.1, 0.3) * (1 - ramp(t, 0.45, 0.55)) + 42 * ramp(t, 0.45, 0.56) * (1 - ramp(t, 0.86, 1)),
 };
 
@@ -78,6 +86,9 @@ export function spartanPose(base, man) {
   // The spear is carried low at his side with the point forward and a little up.
   const spear = man.warrior.weapon === "spear";
   if (spear) sword = [mix(18 + 10 * swing * walk, 6 + 26 * swing, run * walk) + breath, mix(-74, -86, run * walk), mix(76, 68, run * walk) + 3 * swing * walk];
+  // The hammer is too heavy to hold up: it hangs low behind him.
+  const hammer = man.warrior.weapon === "hammer";
+  if (hammer) sword = [mix(30 + 8 * swing * walk, 20 + 30 * swing, run * walk) + breath, mix(-26, -48, run * walk), mix(-118, -104, run * walk) + 3 * swing * walk];
   sword = [mix(sword[0], 20, crouch), mix(sword[1], -92, crouch), mix(sword[2], spear ? 86 : 80, crouch)];
   sword = [mix(sword[0], spear ? -150 : -132, air), mix(sword[1], spear ? -80 : -46, air), mix(sword[2], spear ? 102 : -20, air)];
   shield = [mix(shield[0], -70, air), mix(shield[1], -54, air)];
@@ -95,6 +106,12 @@ export function spartanPose(base, man) {
   if (twins) {
     sword = [mix(mix(mix(-14 + 14 * swing * walk, 4 + 40 * swing, run * walk) + breath, -30, crouch), -150, air), mix(mix(-66, -92, crouch), -40, air), mix(mix(74, 84, crouch), -30, air)];
     shield = [mix(mix(40 - 14 * swing * walk, 50 - 36 * swing, run * walk) - breath, 20, crouch), mix(mix(-34, -70, crouch), -30, air)];
+  }
+
+  // His hand goes up to take the hammer out of the air.
+  if (man.warrior.caught && !action) {
+    const up = Math.min(1, man.warrior.caught / 0.22);
+    sword = [mix(sword[0], -150, up), mix(sword[1], -22, up), mix(sword[2], 6, up)];
   }
 
   let spine = base.spine + (twins ? 9 : 0);
@@ -319,6 +336,8 @@ export function spartanPose(base, man) {
     ...legs,
   };
   if (weapon === "sword" && !has("sword")) [weapon, trail] = ["none", null];
+  if (man.warrior.thrown && weapon === "sword") [weapon, trail] = ["none", null];
+  if (["fling", "punch", "forge"].includes(action?.move)) trail = null;
   if (thrownAway) [weapon, trail] = ["none", null];
   const worn = { sword: has("sword"), shield: has("shield") && !twins, helmet: has("helmet"), case: has("case") };
   // While a javelin is in his hand it is no longer in the case.

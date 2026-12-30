@@ -13,6 +13,7 @@ import { knockPose } from "../spartan/knock";
 import { spartanPose, STANCE } from "../spartan/moves";
 import Spartan from "../spartan/Spartan";
 import FoundScene, { FoundNames } from "../spartan/FoundScene";
+import ThrownWeapon from "../spartan/Thrown";
 import { CometFlame, Phalanx, SkySword, ThrownSpear } from "../spartan/Ultimates";
 
 export const SCALE = 0.75; // size of the man in the scene
@@ -89,6 +90,7 @@ export function composeScene(man, width) {
       <FoundNames gear={man.war.gear} taking={man.warrior.taking} camera={camera} width={view.width} ground={ground} lesson={man.lesson} time={man.time} />
       {man.war.wrath && <ThrownSpear wrath={man.war.wrath} camera={camera} ground={ground} />}
       {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
+      <ThrownWeapon thrown={man.warrior.thrown} camera={camera} ground={ground} time={man.time} />
       <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={ground} />
       <Weather lite={man.lite} width={view.width} top={view.top} time={man.time} camera={camera} />
     </g>

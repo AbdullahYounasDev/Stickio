@@ -15,6 +15,14 @@ export const SWORD = {
   pierce: { time: 0.64, at: 0.42, sound: "spearLunge", keys: [[0.34, 46, -104, 88], [0.52, -92, -2, 91], [0.82, -90, -2, 92]] }, // all his weight behind it
   joust: { time: 0.72, at: 0.18, sound: "spearLunge", keys: [[0.12, 24, -116, 90], [0.24, -72, -34, 82], [0.66, -98, -30, 76], [0.8, -44, -8, 126], [0.9, -44, -8, 128]] }, // running: up on the point, and down
   skewer: { time: 0.52, at: 0.3, sound: "spearDrive", keys: [[0.24, -176, -62, 132], [0.46, -82, -14, 142], [0.8, -58, -20, 148]] }, // from the air
+  // The hammer: slow to lift, heavy when it lands.
+  maul: { time: 0.56, at: 0.5, sound: "hammerSwing", keys: [[0.34, -194, -54, -52], [0.46, -202, -46, -62], [0.58, -72, -6, 110], [0.72, -40, -10, 150], [0.86, -34, -28, 140]] },
+  backswing: { time: 0.6, at: 0.46, sound: "hammerSwing", keys: [[0.34, 42, -52, 138], [0.56, -96, -10, 90], [0.72, -152, -20, 18], [0.86, -138, -30, 12]] },
+  quake: { time: 0.76, at: 0.56, sound: "hammerHeavy", keys: [[0.4, -198, -30, -40], [0.52, -206, -28, -50], [0.64, -54, -8, 130], [0.84, -48, -14, 142]] },
+  ram: { time: 0.7, at: 0.2, sound: "hammerSwing", keys: [[0.18, 40, -62, 128], [0.4, -90, -8, 92], [0.76, -100, -10, 86]] }, // running
+  meteor: { time: 0.56, at: 0.3, sound: "hammerHeavy", keys: [[0.28, -204, -30, -42], [0.5, -60, -6, 138], [0.84, -40, -16, 156]] }, // from the air
+  fling: { time: 0.42, at: 0.45, sound: "hammerThrow", keys: [[0.34, -208, -46, -100], [0.52, -80, -4, 90], [0.8, -70, -12, 100]] },
+  punch: { time: 0.26, at: 0.4, sound: "swing", keys: [[0.24, 30, -116, 80], [0.46, -88, -4, 90], [0.64, -86, -6, 90]] }, // while the hammer is away
   // (cuts: the moments a blade lands; each is counted, however far apart the frames are)
   // The twin blades: keys for the right hand, off for the left, and quick.
   slice: { cuts: [0.34, 0.62], time: 0.22, at: 0.3, sound: "twinCut", keys: [[0.18, -172, -36, -24], [0.42, -62, -8, 122], [0.7, -44, -20, 134]], off: [[0.4, -22, -96, -96], [0.6, -152, -40, -8], [0.82, -62, -12, 122]] },
@@ -29,6 +37,8 @@ export const SWORD = {
   judgement: { time: 2, at: 0.55, sound: "spin", keys: [[0.14, -176, -6, 0], [0.44, -190, -10, -6], [0.55, -54, -8, 122], [0.84, -44, -12, 140]] }, // one
   // Wrath of Olympus, the spear's: he leaps, hurls it down as lightning, and takes it up again
   wrath: { time: 1.8, at: 0.5, sound: "lunge", keys: [[0.12, 34, -104, 90], [0.3, -188, -44, 104], [0.4, -62, -4, 136], [0.62, -46, -12, 138], [0.86, -40, -40, 90]] },
+  // Forge Storm, the hammer's: round his head, away, and his hand held up until it is home
+  forge: { time: 1.66, at: 0.2, sound: "hammerThrow", keys: [[0.05, -100, -20, 88], [0.09, -182, -20, -6], [0.13, -150, -14, -100], [0.17, -196, -30, -80], [0.24, -80, -4, 92], [0.36, -166, -12, 0], [0.92, -168, -12, 0]] },
   // Thousand Cuts, the twins': through every one of them, then stillness, and they fall
   thousand: { time: 2.1, at: 0.8, sound: "twinFlurry", keys: [[0.1, 26, -112, 90], [0.18, -100, -4, 82], [0.26, 24, -112, 90], [0.34, -106, -4, 100], [0.42, 24, -112, 90], [0.5, -96, -4, 82], [0.6, 24, -112, 90], [0.68, -48, -26, 150], [0.9, -48, -26, 150]], off: [[0.1, -96, -4, 104], [0.18, 24, -112, 92], [0.26, -104, -4, 78], [0.34, 24, -112, 92], [0.42, -96, -6, 96], [0.5, 24, -112, 92], [0.6, -100, -4, 80], [0.68, -30, -30, 140], [0.9, -30, -30, 140]] },
 };
@@ -36,7 +46,7 @@ export const SWORD = {
 export const CHAIN_WINDOW = 0.6; // how long after a stroke the next press still continues it
 export const FURY_NEEDS = 5; // strokes in a row before Spartan Fury is ready
 export const WHEEL_LEAP = 390;
-export const ULTIMATES = new Set(["comet", "phalanx", "judgement", "wrath", "thousand"]);
+export const ULTIMATES = new Set(["comet", "phalanx", "judgement", "wrath", "thousand", "forge"]);
 export const TAUNT = { after: 5, time: 2.8, taps: [0.12, 0.26, 0.4], cry: 0.55 }; // standing still
 
 // Which move a press of the sword gives, from what he is doing at that moment.

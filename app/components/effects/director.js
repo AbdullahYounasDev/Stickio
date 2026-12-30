@@ -21,6 +21,22 @@ const stepOf = (count) => STEPS[Math.max(1, Math.min(FURY_NEEDS, count)) - 1];
 // The blade's path for each kind of stroke, as angles (0 forwards, a quarter turn = down).
 const SWEEPS = { cut: [-2.3, 0.9], thrust: [-0.25, 0.2], spin: [-3.3, 2.9], wheel: [-3.1, 3.1], dive: [-1.9, 1.4] };
 
+// The hammer: a heavy sweep of fire, and dust where it strikes the ground.
+const BLOWS = { maul: [-2.4, 0.9, 62], backswing: [1.1, -1.5, 66], quake: [-2.6, 1.3, 70], ram: [-0.6, 0.5, 92], meteor: [-2.2, 1.4, 60], punch: [-0.15, 0.15, 56] };
+
+function heavy(fx, move, count, x, y, dir) {
+  const step = stepOf(count);
+  const [from, to, out] = BLOWS[move];
+  if (move === "punch") return ring(fx, x + dir * out, y + 118, { radius: 18, color: "#fff6d8", width: 5, life: 0.16 });
+  arc(fx, x + dir * 12, y + 108, { dir, radius: 92 * step.power, color: "#ff8a2a", from, to, width: 24 * step.power, life: 0.24 });
+  burst(fx, x + dir * (out + 30), y + 60, { count: step.sparks + 8, color: "#ffc94a", speed: 340 * step.power, angle: dir > 0 ? 0 : Math.PI, fan: 2 });
+  if (move === "quake" || move === "meteor") {
+    ring(fx, x + dir * out, y + 6, { radius: 150, color: "#ff9a3a", flat: 0.22, width: 13, life: 0.45, delay: 0.08 });
+    burst(fx, x + dir * out, y + 8, { count: 30, color: "#c9a271", speed: 330, size: 6, life: 0.6, angle: Math.PI / 2, fan: 2.4, streak: false });
+  }
+  if (step.title) shout(fx, step.title, step.color);
+}
+
 const LANCES = { jab: 190, drive: 196, pierce: 228, joust: 200, skewer: 170 };
 
 // A spear throws no crescent: a needle of sparks along its line, and a point of light.
@@ -53,6 +69,8 @@ function storm(fx, move, count, x, y, dir) {
 }
 
 function stroke(fx, move, count, x, y, dir) {
+  if (BLOWS[move]) return heavy(fx, move, count, x, y, dir);
+  if (move === "fling" || move === "forge") return;
   if (STORMS[move]) return storm(fx, move, count, x, y, dir);
   if (LANCES[move]) return lance(fx, move, count, x, y, dir);
   const step = stepOf(count);
@@ -152,13 +170,20 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state, was }) {
     }
   };
   if (passed(0)) {
-    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT", wrath: "WRATH OF OLYMPUS", thousand: "THOUSAND CUTS" }[move], "#ffd35a");
+    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT", wrath: "WRATH OF OLYMPUS", forge: "FORGE STORM", thousand: "THOUSAND CUTS" }[move], "#ffd35a");
     // (Thousand Cuts darkens the world itself, behind him: scene/compose.js)
     if (move !== "judgement" && move !== "thousand") [fx.dark, fx.darkLasts] = [1.6, 1.6];
     ring(fx, x, y + 6, { radius: 170, color: "#ffc94a", flat: 0.24, width: 12, life: 0.6 });
   }
   if (now < SWORD[move].at) gather(move === "comet" ? 4 : 3, move === "judgement" || move === "wrath" ? "#9ad0ff" : "#ffc94a");
 
+  if (move === "forge") {
+    if (passed(SWORD.forge.at)) {
+      flash(fx, 0.3, "#ffb04a");
+      ring(fx, x, y + 120, { radius: 130, color: "#ff8a2a", width: 14, life: 0.35 });
+    }
+    return;
+  }
   if (move === "comet") {
     if (passed(0.16)) {
       flash(fx, 0.4, "#ffe9b0");
@@ -311,6 +336,24 @@ export function direct(fx, before, after, dt) {
       if (now > 0.1 && now < 0.8) burst(fx, x, y + 90, { count: 3, color: "#ffc94a", speed: 140, size: 4, life: 0.35, gravity: -60 });
     }
     if (move === "dive" && !is.action.struck && now > 0.3) burst(fx, x, y + 120, { count: 5, color: "#ffc94a", speed: 80, size: 6, life: 0.3, gravity: -200, streak: false });
+  }
+
+  // the hammer in flight trails fire, and each thing it strikes bursts
+  const hammer = is.thrown;
+  if (hammer && hammer.phase !== "drop") {
+    burst(fx, hammer.x, hammer.y, { count: hammer.phase === "storm" ? 7 : 3, color: "#ff8a2a", speed: 110, size: 5, life: 0.3, gravity: 0 });
+    mote(fx, { x: hammer.x, y: hammer.y, life: hammer.phase === "storm" ? 0.26 : 0.14, size: hammer.phase === "storm" ? 17 : 11, color: "#ffc94a" });
+  }
+  if ((after.war.hammered ?? 0) > (before.war.hammered ?? 0) && after.war.smack) {
+    const { x: sx, y: sy, great } = after.war.smack;
+    fx.freeze = Math.max(fx.freeze, great ? 0.05 : 0.06);
+    ring(fx, sx, sy, { radius: great ? 110 : 66, color: "#fff1c4", width: 11, life: 0.24 });
+    burst(fx, sx, sy, { count: great ? 40 : 20, color: "#ffc94a", speed: great ? 600 : 420 });
+    if (great) bolt(fx, [sx + between(-70, 70), sy + 420], [sx, sy], { color: "#ffb04a", width: 4, life: 0.16 });
+  }
+  if (after.war.caught && after.war.caught.id !== before.war.caught?.id) {
+    ring(fx, after.war.caught.x, after.war.caught.y, { radius: 62, color: "#ffe08a", width: 9, life: 0.22 });
+    burst(fx, after.war.caught.x, after.war.caught.y, { count: 14, color: "#ffc94a", speed: 300 });
   }
 
   // a strong hit of the spear: the picture holds an instant

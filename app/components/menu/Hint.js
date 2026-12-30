@@ -8,6 +8,7 @@ const WORDS = {
   // one for each weapon, the first time it matters
   step: { say: "SHIELD = STEP BACK", keys: ["D"], icon: "Step" },
   keep: { say: "KEEP HITTING = FASTER", keys: ["A"], icon: "Strike" },
+  hurl: { say: "THROW IT: IT COMES BACK", keys: ["S"], icon: "Hammer" },
   run: { say: "RUN + ATTACK", keys: ["Shift", "→", "A"], icon: "Strike" },
   guard: { say: "BLOCK AT THE LAST MOMENT", keys: ["D"], icon: "Block" },
 };
