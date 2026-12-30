@@ -14,13 +14,14 @@
 // While he stands or walks his axe is up and turns blows and javelins aside, until enough of
 // them break his guard. Mid-swing he shrugs off most of a blow. His real openings are as he
 // recovers, and while his guard is broken.
-import { untouchable } from "../spartan/weapons";
+import { BREAKS, untouchable } from "../spartan/weapons";
 import { easeChampion, strideOf } from "./championMotion";
 import { stonesBetween } from "../spartan/stones";
-import { PIT, surface } from "../level";
+import { ceiling, PIT, surface, terrain } from "../level";
+import { ZEUS } from "../spartan/zeus";
 import { ULTIMATES } from "../spartan/combos";
 import { blow, dent } from "./blows";
-import { spurt } from "./gore";
+import { fling, spurt } from "./gore";
 import { ENEMIES } from "./types";
 
 export const LEAP_TIME = 0.66;
@@ -57,7 +58,7 @@ export const spearable = (foe) => foe.health <= foe.full * (ENEMIES[foe.kind].sp
 // Does he turn this blow aside? how: the stroke, or "javelin".
 export function parry(war, warrior, foe, how, from) {
   const { tough, blocks } = ENEMIES[foe.kind];
-  if (!(tough || blocks) || ULTIMATES.has(how)) return false;
+  if (!(tough || blocks) || ULTIMATES.has(how) || foe.shieldless) return false;
   if (how === "javelin" && spearable(foe)) return false;
   const proud = foe.state === "taunt" || foe.state === "entrance";
   // a shield turns only what comes from the front, and only while there is an arm to hold it
@@ -68,6 +69,22 @@ export function parry(war, warrior, foe, how, from) {
   foe.spam = (foe.age ?? 0) - (foe.parried ?? -9) < 1.3 ? (foe.spam ?? 0) + 1 : 1;
   foe.parried = foe.age ?? 0;
   if (proud) return true; // no one interrupts his challenge
+  // the heavy weapons are not simply turned by a shield of hide and wicker
+  if (!tough && (BREAKS.shatter.includes(how) || BREAKS.open.includes(how))) {
+    const away = -foe.dir;
+    war.cracked = { id: (war.cracked?.id ?? 0) + 1, x: foe.x + foe.dir * 30, y: foe.y + 100, gone: BREAKS.shatter.includes(how) };
+    foe.push = away * BREAKS.push;
+    foe.guard = 0;
+    if (BREAKS.shatter.includes(how)) {
+      foe.shieldless = true;
+      fling(war, "wicker", foe.x + foe.dir * 30, foe.y + 80, away * 180, 320, away);
+      enter(foe, "block");
+    } else {
+      foe.stunFor = BREAKS.lasts;
+      enter(foe, "stunned");
+    }
+    return true;
+  }
   // a dive from above, or the last stroke of a run, beats twice as hard on the guard
   foe.guard += how === "dive" || warrior.fury >= 5 ? 2 : 1;
   if (foe.guard >= GUARD_HOLDS) {
@@ -177,9 +194,9 @@ function think(war, warrior, foe, dt, him, place) {
     else if (!foe.settled && foe.y <= floor + 4) {
       foe.spot ??= kneelingSpot(foe);
       const gap = foe.spot - foe.x;
-      foe.x += Math.sign(gap) * Math.min(Math.abs(gap), 260 * dt);
+      foe.x += Math.sign(gap) * Math.min(Math.abs(gap), 380 * dt);
       if (Math.abs(foe.spot - foe.x) < 1) {
-        foe.settled = true;
+        [foe.x, foe.settled] = [foe.spot, true]; // exactly there: a hair off may be on the edge of a jar
         if (!level(foe.x, foe.y, foe.dir) && level(foe.x, foe.y, -foe.dir)) foe.dir = -foe.dir;
       }
     }
@@ -386,15 +403,28 @@ function think(war, warrior, foe, dt, him, place) {
 // Is the ground on that side as high as this, where the one finishing him must stand?
 export const level = (x, y, side) => [138, 160, 182].every((d) => Math.abs(surface(x + side * d) - y) <= 40);
 
-// The nearest place with level ground beside it, a few steps away at most.
+// Clear ground: no jar, block or stone under him, and nothing hung over him, so that he
+// never seems to kneel on air.
+const AROUND = [-60, -40, -20, 0, 20, 40, 60];
+export const bare = (x) => {
+  const y = terrain(x);
+  return AROUND.every((d) => surface(x + d) === terrain(x + d) && Math.abs(terrain(x + d) - y) <= 24 && ceiling(x + d) === Infinity) && !stonesBetween(x - 60, x + 60).length;
+};
+// Room for the hero to come down beside him (spartan/zeus.js: stand), on one side of him.
+export const footed = (x, side) => [-20, 0, 20].every((d) => surface(x + side * ZEUS.stand + d) === terrain(x + side * ZEUS.stand + d)) && Math.abs(terrain(x + side * ZEUS.stand) - surface(x)) < 24;
+
+// The nearest such place, a short walk at most: he must stay where he can be seen.
 export function kneelingSpot(foe) {
-  for (let step = 0; step <= 200; step += 20) {
-    for (const way of step ? [-foe.dir, foe.dir] : [1]) {
-      const x = foe.x + way * step;
-      const y = surface(x);
-      const firm = [-30, 30].every((d) => surface(x + d) === y);
-      const road = [0.25, 0.5, 0.75].every((u) => surface(foe.x + way * step * u) > PIT);
-      if (y > PIT && firm && road && Math.abs(y - foe.y) <= 40 && (level(x, y, 1) || level(x, y, -1))) return x;
+  // (ledges and level ground beside him are given up before clear ground is)
+  for (const [drop, beside, landing, most] of [[40, true, true, 420], [140, true, true, 420], [140, false, true, 420], [140, false, false, 420], [200, false, false, 700]]) {
+    for (let step = 0; step <= most; step += 5) {
+      for (const way of step ? [-foe.dir, foe.dir] : [1]) {
+        const x = foe.x + way * step;
+        if (!bare(x)) continue;
+        const y = surface(x);
+        const road = [0.25, 0.5, 0.75].every((u) => surface(foe.x + way * step * u) > PIT);
+        if (y > PIT && road && Math.abs(y - foe.y) <= drop && (!beside || level(x, y, 1) || level(x, y, -1)) && (!landing || footed(x, 1) || footed(x, -1))) return x;
+      }
     }
   }
   return foe.x;

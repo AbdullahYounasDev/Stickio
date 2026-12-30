@@ -918,7 +918,8 @@ main {
 
 /* the Axe of Zeus: the finishing blow, asked for large */
 .hint.finish {
-  font-size: clamp(26px, 6vw, 52px);
+  top: 16%; /* well over his name */
+  font-size: clamp(22px, 7.5vh, 40px);
   animation: finish-beat 0.5s ease-in-out infinite alternate;
 }
 
@@ -932,6 +933,14 @@ main {
 .hint.finish i svg {
   width: 1.2em;
   height: 1.2em;
+}
+
+/* on a phone lying down the bars reach the middle: it stands to the right of them */
+@media (max-height: 500px) and (max-width: 1000px) {
+  .hint.finish {
+    left: 73%;
+    top: 17%;
+  }
 }
 
 @keyframes finish-beat {

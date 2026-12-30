@@ -29,8 +29,8 @@ export function drawFx(ctx, fx, view) {
 
   if (fx.dark > 0) {
     // the sky darkens so the lightning stands out
-    // (with less flashing, the sky darkens more gently and not so far)
-    ctx.globalAlpha = fx.calm ? Math.min(1, fx.dark * 1.2, (fx.darkLasts - fx.dark) * 1.5) * 0.35 : Math.min(1, fx.dark * 3, (fx.darkLasts - fx.dark) * 5) * 0.5;
+    // (with less flashing, the sky darkens slowly and not so far)
+    ctx.globalAlpha = fx.calm ? Math.min(1, fx.dark * 0.8, (fx.darkLasts - fx.dark) * 0.6) * 0.35 : Math.min(1, fx.dark * 3, (fx.darkLasts - fx.dark) * 5) * 0.5;
     ctx.fillStyle = "#14061c";
     ctx.fillRect(0, 0, width, height);
   }
@@ -55,7 +55,7 @@ export function drawFx(ctx, fx, view) {
     const [x, y] = at(p.x, p.y);
     const u = p.t / p.life;
     const tall = p.height * s * Math.sin(Math.PI * Math.min(1, u * 1.2 + 0.1));
-    ctx.globalAlpha = 1 - u;
+    ctx.globalAlpha = (1 - u) * (fx.calm ? 0.35 : 1);
     stamp(ctx, p.color, x, y - tall / 2, 32 * s * (1 - u * 0.5), Math.max(1, tall * 1.5));
     stamp(ctx, "#ffd35a", x, y - tall / 3, 22 * s, Math.max(1, tall));
   }
@@ -116,7 +116,7 @@ export function drawFx(ctx, fx, view) {
     if (b.t < 0) continue;
     const [x1, y1] = at(...b.from);
     const [x2, y2] = at(...b.to);
-    const flicker = Math.floor(b.t * 30); // it jumps to a new shape as it burns
+    const flicker = fx.calm ? 0 : Math.floor(b.t * 30); // it jumps to a new shape as it burns
     const length = Math.hypot(x2 - x1, y2 - y1) || 1;
     const [nx, ny] = [(y1 - y2) / length, (x2 - x1) / length];
     ctx.beginPath();
@@ -128,12 +128,13 @@ export function drawFx(ctx, fx, view) {
     ctx.lineTo(x2, y2);
     const fade = 1 - b.t / b.life;
     ctx.strokeStyle = b.color;
-    ctx.globalAlpha = 0.45 * fade;
-    ctx.lineWidth = b.width * 4 * s;
+    // with less flashing: a thin soft line in its own colour, and hardly a glow
+    ctx.globalAlpha = (fx.calm ? 0.14 : 0.45) * fade;
+    ctx.lineWidth = b.width * (fx.calm ? 2 : 4) * s;
     ctx.stroke();
-    ctx.strokeStyle = "#fff";
-    ctx.globalAlpha = fade;
-    ctx.lineWidth = b.width * s;
+    ctx.strokeStyle = fx.calm ? b.color : "#fff";
+    ctx.globalAlpha = (fx.calm ? 0.5 : 1) * fade;
+    ctx.lineWidth = b.width * (fx.calm ? 0.55 : 1) * s;
     ctx.stroke();
   }
 

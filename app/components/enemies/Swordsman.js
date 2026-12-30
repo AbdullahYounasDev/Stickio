@@ -92,7 +92,7 @@ export default function Swordsman({ foe, time }) {
   const dead = foe.state === "dead";
   const armed = !dead && !foe.unarmed && !foe.thrown && foe.state !== "yield" && !foe.lost.right && !(spearman && foe.bare) && <g transform={`rotate(${blade})`}>{boss ? <Axe /> : spearman ? <Spear /> : <Blade />}</g>;
   // the spearman's shield arm is drawn over the body, so that the shield is plainly before them
-  const shield = spearman && !dead && !foe.lost.left && !foe.unarmed;
+  const shield = spearman && !dead && !foe.lost.left && !foe.unarmed && !foe.shieldless;
   // the shoulders sit at the top of the back
   const shoulders = `rotate(${pose.spine}) translate(0 64)`;
 

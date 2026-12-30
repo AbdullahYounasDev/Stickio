@@ -115,6 +115,7 @@ export function warSounds(before, after) {
   if (after.caught && after.caught.id !== before.caught?.id) sounds.push(after.caught.kind === "aegis" ? "aegisCatch" : "hammerCatch");
   // the Axe of Zeus spits where it strikes, and each bolt cracks
   if ((after.sparked ?? 0) > (before.sparked ?? 0)) sounds.push("axeHit");
+  if (after.cracked && after.cracked.id !== before.cracked?.id) sounds.push("break");
   if (after.zaps?.some((z) => !before.zaps?.some((o) => o.id === z.id))) sounds.push("zap");
   if (after.anointed && after.anointed.id !== before.anointed?.id) sounds.push("thunder");
   if (after.press && !before.press) sounds.push("levelUp");

@@ -103,6 +103,13 @@ function zeus(fx, after, before, dt) {
     burst(fx, sx, sy, { count: 22, color: SKY, speed: 480 });
     for (let n = 0; n < (fx.low ? 1 : 3); n++) bolt(fx, [sx, sy], [sx + between(-70, 70), sy + between(-60, 70)], { color: SKY, width: 2.2, life: 0.12 });
   }
+  // a spearman's shield struck aside, or clean out of his hand
+  const { cracked } = after.war;
+  if (cracked && cracked.id !== before.war.cracked?.id) {
+    burst(fx, cracked.x, cracked.y, { count: cracked.gone ? 34 : 18, color: cracked.gone ? "#eaf8ff" : "#ffd35a", speed: 460 });
+    ring(fx, cracked.x, cracked.y, { radius: cracked.gone ? 70 : 46, color: cracked.gone ? "#bfe3ff" : "#ffe9a8", width: 8, life: 0.22 });
+    fx.freeze = Math.max(fx.freeze, 0.06);
+  }
   const fallen = (after.war.zaps ?? []).filter((z) => !(before.war.zaps ?? []).some((o) => o.id === z.id));
   for (const z of fallen) {
     fromSky(fx, z.x, z.y, z.id, z.great ? 1.15 : 1);

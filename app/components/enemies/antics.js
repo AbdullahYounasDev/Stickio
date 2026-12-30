@@ -74,7 +74,7 @@ export function tripsOnStone(war, foe, from, hurt) {
 function panic(war, foe) {
   const way = -foe.dir;
   if (!foe.lost.right && !foe.bare) fling(war, foe.kind === "spearman" ? "spear" : "sword", foe.x + foe.dir * 26, foe.y + 100, way * 60, 260, way, {});
-  if (ENEMIES[foe.kind].blocks && !foe.lost.left && !foe.unarmed) fling(war, "wicker", foe.x, foe.y + 90, way * 40, 200, way);
+  if (ENEMIES[foe.kind].blocks && !foe.lost.left && !foe.unarmed && !foe.shieldless) fling(war, "wicker", foe.x, foe.y + 90, way * 40, 200, way);
   Object.assign(foe, { unarmed: true, state: "flee", t: 0, rushing: false });
 }
 

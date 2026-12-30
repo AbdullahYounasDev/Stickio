@@ -5,7 +5,7 @@ import { KICK } from "../enemies/antics";
 import { HURL, IMPALE } from "./impale";
 import { ZEUS } from "./zeus";
 import { ceiling, PIT, surface } from "../level";
-import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
+import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP, SCENES } from "./combos";
 import { drop, updateDrops } from "./drops";
 import { GUARD, STEP, STORM, weaponOf } from "./weapons";
 import { EQUIPMENT } from "./equipment";
@@ -39,12 +39,13 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   if (trip) {
     trip = { ...trip, t: trip.t + dt };
     if (trip.t >= TRIPS[trip.kind]) trip = null;
-    // (no stone can trip him in the middle of finishing a boss)
-  } else if (!knock && action?.name !== "execute" && action?.name !== "impale" && grounded && crouch < 0.5 && lastX !== null) {
+    // (no stone can trip him in the middle of finishing a boss, or of a full power)
+  } else if (!knock && !SCENES.has(action?.name) && !(action?.name === "sword" && ULTIMATES.has(action.move)) && grounded && crouch < 0.5 && lastX !== null) {
     const stone = stoneHit(lastX, x, spent);
     if (stone) {
       spent = [...spent.slice(-40), stone.id]; // each stone catches him only once
-      const hit = tripOver(warrior.run > 0.5, (kind) => has(kind) && !(aegis && kind !== "helmet" && kind !== "case"));
+      const hit = tripOver(warrior.run > 0.5, // (and what is in the air is not in his hand to be lost)
+        (kind) => has(kind) && !(warrior.thrown && kind === "sword") && !(aegis && kind !== "helmet" && kind !== "case"));
       if (hit) {
         trip = { kind: hit.kind, t: 0, running: warrior.run > 0.5 };
         action = null;

@@ -32,6 +32,10 @@ export const RICOCHET = { first: 0.24, quicker: 0.84, least: 0.07 };
 // The Axe of Zeus. every: about every so many strokes that land, a bolt falls on another
 // enemy. gap: seconds between the bolts of the Wrath of Zeus.
 export const BOLTS = { every: 4, gap: 0.12 };
+// How the heavy weapons get past a lesser man's shield (never the Warlord's guard).
+// shatter: strokes that knock it out of his hand for good. open: strokes that drive him back
+// and hold his guard open, so that the next one lands; for so long, and pushed so hard.
+export const BREAKS = { shatter: ["hew", "rive", "sunder", "reave", "smite"], open: ["maul", "backswing", "quake", "ram", "meteor", "whirl"], lasts: 0.75, push: 220 };
 // The Forge Storm: seconds for the whole path, and how much of the view each way it visits.
 export const STORM_PATH = { time: 1.2, sight: 0.62 };
 

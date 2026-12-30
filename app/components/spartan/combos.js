@@ -63,6 +63,8 @@ export const CHAIN_WINDOW = 0.6; // how long after a stroke the next press still
 export const FURY_NEEDS = 5; // strokes in a row before Spartan Fury is ready
 export const WHEEL_LEAP = 390;
 export const ULTIMATES = new Set(["comet", "phalanx", "judgement", "wrath", "thousand", "forge", "ricochet", "olympian"]);
+// The scripted endings: nothing may trip, strike or interrupt him while one plays.
+export const SCENES = new Set(["execute", "impale", "zeus"]);
 export const TAUNT = { after: 5, time: 2.8, taps: [0.12, 0.26, 0.4], cry: 0.55 }; // standing still
 
 // Which move a press of the sword gives, from what he is doing at that moment.

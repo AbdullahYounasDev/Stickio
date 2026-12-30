@@ -40,7 +40,7 @@ export function maybeSever(war, foe, { how, amount, away, head }) {
   foe.lost = { ...foe.lost, [side]: where };
   const y = foe.y + (where === "shoulder" ? 132 : 104);
   fling(war, "arm", foe.x, y, away * 130, 260, away, { whole: where === "shoulder", near: side === "right", seed: foe.seed, who: foe.kind });
-  if (side === "left" && ENEMIES[foe.kind].blocks && !foe.unarmed) fling(war, "wicker", foe.x, foe.y + 80, away * 60, 160, away);
+  if (side === "left" && ENEMIES[foe.kind].blocks && !foe.unarmed && !foe.shieldless) fling(war, "wicker", foe.x, foe.y + 80, away * 60, 160, away);
   if (side === "right" && !foe.bare && !foe.unarmed) fling(war, foe.kind === "spearman" ? "spear" : "sword", foe.x + foe.dir * 24, foe.y + 96, away * 70, 180, away);
   spurt(war, foe.x, y, away, 22, 1.1);
 }
