@@ -16,11 +16,12 @@ export function ThrownJavelins({ flying, camera, ground }) {
   ));
 }
 
-function Bar({ name, value, kind }) {
+// filling: it is coming back by itself, and glows to show it.
+function Bar({ name, value, kind, filling }) {
   return (
     <span className="meter">
       <small>{name}</small>
-      <span className={`bar ${kind}`} role="meter" aria-label={name} aria-valuenow={Math.round(value)}>
+      <span className={`bar ${kind}${filling ? " filling" : ""}`} role="meter" aria-label={name} aria-valuenow={Math.round(value)}>
         <i style={{ width: `${value}%` }} />
       </span>
     </span>
@@ -34,7 +35,7 @@ export function PowerGauge({ warrior, kills, level }) {
     <div className="gauge">
       {/* on a line of its own at the top, so that it never wraps into the others */}
       <span className="weapon">{weaponOf(warrior).name}</span>
-      <Bar name="Health" kind="health" value={warrior.health} />
+      <Bar name="Health" kind="health" value={warrior.health} filling={warrior.mending} />
       <Bar name="Shield" kind={weaponOf(warrior).noShield ? "guard away" : "guard"} value={broken ? 0 : warrior.shield} />
       <Bar name="Stamina" kind="stamina" value={warrior.power * 100} />
       <span>{warrior.run > 0.5 ? "RUN" : "WALK"}</span>

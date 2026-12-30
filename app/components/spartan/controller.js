@@ -16,7 +16,7 @@ export const MARCH = 1.08; // how much brisker he walks than the other heroes
 
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
-  health: HEALTH, shield: SHIELD, hurt: 0, blocked: 0, dead: false,
+  health: HEALTH, shield: SHIELD, rest: 0, felt: HEALTH, mending: false, hurt: 0, blocked: 0, dead: false,
   weapon: "sword", taking: null, took: false, found: null, step: null, stepWait: 0, guardDown: false, spark: 0, guardAge: 9, guardRest: 0, storm: 0, stormFor: 0, unguarded: 0,
   trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0, knock: null,
 };

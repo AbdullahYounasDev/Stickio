@@ -12,7 +12,7 @@ import { behead, headComesOff, maybeSever } from "./dismember";
 import { CHARGE_SPEED, LOCKED, spearMoves, updateSpears } from "./spear";
 import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
-import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEAL, HEALTH, HEAVY, SPEAR_EVERY } from "./types";
+import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEALTH, HEAVY, MEND, SPEAR_EVERY } from "./types";
 
 export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null, turned: null, skewered: null };
 const NEAR_WRATH = 360; // how far the lightning reaches each way
@@ -691,6 +691,18 @@ function reeling(war) {
 }
 
 // Advances the battle by one frame. It changes `war` and `warrior`, which must be fresh copies.
+// His health comes back while he is left alone. Whatever wounds him, it shows in his health,
+// so that is what is watched. felt: his health as it was a frame ago.
+function mend(war, warrior, dt) {
+  warrior.rest = warrior.health < warrior.felt ? 0 : warrior.rest + dt;
+  warrior.mending = !warrior.dead && warrior.health < HEALTH && warrior.rest >= MEND.after;
+  if (warrior.mending) {
+    const boss = war.foes.some((f) => ENEMIES[f.kind].tough && f.state !== "dead");
+    warrior.health = Math.min(HEALTH, warrior.health + (boss ? MEND.boss : MEND.rate) * dt);
+  }
+  warrior.felt = warrior.health;
+}
+
 export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch = 0 }) {
   const dir = facing < 0 ? -1 : 1;
   warrior.hurt = Math.max(0, warrior.hurt - dt);
@@ -736,13 +748,9 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
         war.finale = { id: war.next++, x: foe.x, y: foe.y, dir: away };
       }
       war.heat += heatFromKill;
-      if (!warrior.dead && warrior.health < HEALTH) {
-        const share = (warrior.health < HEALTH * HEAL.hurtBelow ? HEAL.hurtShare : HEAL.share) * ENEMIES[foe.kind].heal;
-        const gain = Math.min(HEALTH - warrior.health, Math.round(HEALTH * share));
-        warrior.health += gain;
-      }
     }
   }
+  mend(war, warrior, dt);
   loseNerve(war, fell, { x });
   // one who got away counts as beaten
   for (const f of war.foes) {

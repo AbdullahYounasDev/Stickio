@@ -8,7 +8,7 @@ export const ENEMIES = {
     shieldDamage: 11, // to his shield when he blocks
     windup: 0.38, // the raised sword you can see coming
     strike: 0.15, recover: 0.45,
-    size: 1, heal: 1, // heal: how many ordinary kills' worth of health he gives back
+    size: 1,
   },
   // Longer reach than a sword, a tall shield that turns your blows, and three powers of their own.
   spearman: {
@@ -16,7 +16,7 @@ export const ENEMIES = {
     name: "Spearman", health: 120, speed: 112,
     damage: 10, shieldDamage: 12,
     windup: 0.45, strike: 0.18, recover: 0.55,
-    size: 1, heal: 1.3,
+    size: 1,
     reach: 50, // stands this much further off than a swordsman
     blocks: true,
   },
@@ -26,7 +26,7 @@ export const ENEMIES = {
     name: "Warlord", health: 700, speed: 110,
     damage: 13, shieldDamage: 9,
     windup: 0.55, strike: 0.18, recover: 0.6,
-    size: 1.38, heal: 3, furyKills: false, tough: true, crushEvery: 3,
+    size: 1.38, furyKills: false, tough: true, crushEvery: 3,
     reach: 25, // stands an axe's length off
     // Worn down to this share of his health he drops to his knees. Finish him within
     // yieldFor seconds, or he gets up again with `rises` of his health.
@@ -42,8 +42,9 @@ export const BOSS_EVERY = 12; // and between one boss and the next
 
 export const HEALTH = 100;
 export const SHIELD = 100;
-// Beating an enemy gives health back, a share of the whole: more when he is badly off.
-export const HEAL = { share: 0.08, hurtShare: 0.1, hurtBelow: 0.5 };
+// Health comes back by itself once he has gone unwounded a while: after: seconds since the
+// last wound. rate, boss: health a second, on the road and while the Warlord fights.
+export const MEND = { after: 3, rate: 4, boss: 1.5 };
 export const NEW_SHIELD_AFTER = 20; // seconds after it breaks
 
 // What each of his attacks takes from an enemy.
