@@ -158,6 +158,7 @@ const SOUNDS = {
   axeHit: () => { tone({ length: 0.16, from: 180, to: 48, level: 0.5 }); tone({ length: 0.09, from: 2300, to: 300, level: 0.16, type: "square" }); air({ length: 0.12, from: 7500, to: 1400, level: 0.4 }); },
   zap: () => { tone({ length: 0.07, from: 2600, to: 160, level: 0.24, type: "square" }); air({ length: 0.2, from: 8000, to: 500, level: 0.5 }); tone({ at: 0.03, length: 0.45, from: 90, to: 30, level: 0.55 }); },
   thunder: () => { air({ length: 0.12, from: 7000, to: 900, level: 0.6 }); air({ at: 0.06, length: 1.5, from: 420, to: 60, level: 0.75, q: 0.8, type: "lowpass" }); tone({ at: 0.06, length: 1.2, from: 66, to: 26, level: 0.6 }); tone({ at: 0.3, length: 0.8, from: 52, to: 24, level: 0.35, type: "sawtooth" }); },
+  coin: () => { ring(1900, 0.09, 0.07); ring(2550, 0.14, 0.06, 0.06); },
   spearHit: () => { tone({ length: 0.09, from: 520, to: 120, level: 0.4, type: "square" }); air({ length: 0.07, from: 4200, to: 900, level: 0.4 }); tone({ at: 0.05, length: 0.22, from: 210, to: 180, level: 0.1, type: "triangle" }); },
   // The twin blades: thin, quick whisks, one after another, and a bright double tick as they bite.
   twinCut: () => { air({ length: 0.07, from: 3200, to: 7800, level: 0.36, q: 7, attack: 0.02 }); air({ at: 0.07, length: 0.07, from: 3600, to: 8400, level: 0.32, q: 7, attack: 0.02 }); grunt(190, 0.04); },

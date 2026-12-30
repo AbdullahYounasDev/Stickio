@@ -5,6 +5,7 @@ import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
 import { HURL, IMPALE } from "../spartan/impale";
 import { BOLTS, GUARD, STORM, WEAPONS, weaponOf } from "../spartan/weapons";
 import { dropFinds, updateFinds } from "../spartan/finds";
+import { tally } from "../coins/tally";
 import { ZEUS } from "../spartan/zeus";
 import { blow, dent } from "./blows";
 import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumble, tumbling } from "./antics";
@@ -16,7 +17,7 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEALTH, HEAVY, MEND, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null, caught: null, lastBlow: null, owed: [], cracked: null, hammered: 0, rung: 0, sparked: 0, zaps: [], press: null, sight: 1000, warlords: 0, smack: null, ricochet: null, turned: null, skewered: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null, caught: null, lastBlow: null, pay: [], power: null, calledNow: false, owed: [], cracked: null, hammered: 0, rung: 0, sparked: 0, zaps: [], press: null, sight: 1000, warlords: 0, smack: null, ricochet: null, turned: null, skewered: null };
 const NEAR_WRATH = 360; // how far the lightning reaches each way
 const NEAR_CUTS = 430; // and how far he flashes to find them
 // Run through by the third stroke: up on the point, then away into those behind.
@@ -905,6 +906,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
       war.heat += heatFromKill;
     }
   }
+  tally(war, warrior, beaten, dt); // (before those who ran are added to them: they pay nothing)
   mend(war, warrior, dt);
   loseNerve(war, fell, { x });
   // one who got away counts as beaten

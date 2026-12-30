@@ -7,6 +7,8 @@ import { createMeter } from "./performance/meter";
 import { Pad, useMusic } from "./Controls";
 import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
+import { flyCoins } from "./coins/fly";
+import { daily, earn, readPurse } from "./coins/purse";
 import Hint from "./menu/Hint";
 import { introDone, isNew, keepBest, learnt, readBest } from "./menu/records";
 import { hintOf, INTRO, updateIntro } from "./intro";
@@ -144,6 +146,10 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   const calmRef = useRef(settings.calm);
   calmRef.current = settings.calm;
   const canvasRef = useRef(null); // the effects are painted here, outside React
+  const [coins, setCoins] = useState(0); // all he has
+  const gained = useRef(0); // and what this life has brought him
+  const counterRef = useRef(null);
+  const flightRef = useRef(null);
 
   const show = (next) => {
     if (next === screenRef.current) return;
@@ -166,6 +172,8 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   useEffect(() => {
     setBefore(readBest());
     setUntaught(isNew("take"));
+    if (!practice) gained.current += daily();
+    setCoins(readPurse().coins);
   }, []);
 
   useEffect(() => {
@@ -313,6 +321,8 @@ export default function Game({ practice, weapon = "sword", first = false, settin
         warrior = { ...WARRIOR, spent: warrior.spent };
         [intro, glory] = [null, 0];
         setBefore(readBest());
+        gained.current = practice ? 0 : daily(); // (the day may have turned)
+        setCoins(readPurse().coins);
         // the battle starts again, a little easier than where he fell
         const heat = heatAfterFall(war.heat);
         war = { ...BATTLE, heat, level: 1 + Math.floor(heat), deaths: war.deaths + 1, broken: war.broken }; // smashed stays smashed
@@ -498,6 +508,16 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       warrior = { ...warrior, canSkip: seenSky };
       war = { ...war, holding: Boolean(intro && !intro.released), lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })) };
       updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth, crouch });
+      // what he has earned is saved at once, and a few coins fly up to the counter
+      if (war.pay.length) {
+        const total = war.pay.reduce((sum, p) => sum + p.amount, 0);
+        gained.current += total;
+        setCoins(earn(total));
+        const view = viewOf(zoom, sceneWidth, GROUND);
+        const s = window.innerHeight / view.height;
+        for (const p of war.pay) flyCoins(flightRef.current, [(p.x - (camera ?? x - viewWidth / 2)) * s, (GROUND + lift - p.y - view.top) * s], counterRef.current, fx.low ? 3 : 4);
+        sfx.play("coin");
+      }
       // no one falls in practice
       if (practice) Object.assign(warrior, { health: HEALTH, shield: SHIELD });
 
@@ -601,6 +621,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     <>
     <div className="hud left">{practice ? `Practice · ${ENEMIES[practice].name}` : "Sparta · The Hoplite"}</div>
     <div className="hud right">
+      {!practice && <span ref={counterRef} className="coins" aria-label={`${coins} coins`}><i />{coins}</span>}
       <span>{Math.floor(man.clock)} s</span>
       <button onClick={(e) => { show("pause"); e.currentTarget.blur(); }}>❚❚ Pause</button>
       <button className="gear" aria-label="Settings" onClick={(e) => { show("settings"); e.currentTarget.blur(); }}>
@@ -609,11 +630,12 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     </div>
     {man.warrior.found && <div key={man.warrior.found.id} className="found-name" role="status">{man.warrior.found.name}</div>}
     <PowerGauge warrior={man.warrior} kills={kills} level={level} />
-    {dead && <FallenScreen level={level} kills={kills} seconds={man.clock} before={before} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
+    {dead && <FallenScreen level={level} kills={kills} seconds={man.clock} before={before} coins={practice ? null : gained.current} onRise={() => keys.add("Revive")} onQuit={onMenu} />}
     {hint && !screen && <Hint kind={hint} buttons={settings.actions} />}
     {settings.actions && <Pad keys={keys} warrior={man.warrior} hint={hint ?? (near ? "take" : null)} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}
+    <div ref={flightRef} className="coin-flight" aria-hidden="true" />
     <canvas ref={sceneRef} className="scene" aria-hidden="true" />
     <canvas ref={canvasRef} className="fx" aria-hidden="true" />
     </>
