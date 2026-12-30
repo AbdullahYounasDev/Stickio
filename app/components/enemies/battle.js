@@ -3,8 +3,9 @@
 import { land, surface, terrain, PIT, ceiling } from "../level";
 import { EXECUTE, SWORD, ULTIMATES } from "../spartan/combos";
 import { HURL, IMPALE } from "../spartan/impale";
-import { GUARD, STORM, WEAPONS } from "../spartan/weapons";
+import { BOLTS, GUARD, STORM, WEAPONS, weaponOf } from "../spartan/weapons";
 import { dropFinds, updateFinds } from "../spartan/finds";
+import { ZEUS } from "../spartan/zeus";
 import { blow, dent } from "./blows";
 import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumble, tumbling } from "./antics";
 import { parry, spearable, updateAxe, updateWarlord, updateWaves } from "./warlord";
@@ -15,7 +16,7 @@ import { heatFromKill, heatFromTime, levelOf, stats } from "./difficulty";
 import { fling, spurt, updateGore } from "./gore";
 import { BOSS_AT, BOSS_EVERY, DAMAGE, ENEMIES, HEADSHOT, HEALTH, HEAVY, MEND, SPEAR_EVERY } from "./types";
 
-export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null, caught: null, lastBlow: null, hammered: 0, rung: 0, smack: null, ricochet: null, turned: null, skewered: null };
+export const BATTLE = { foes: [], wait: 1, kills: 0, next: 1, heat: 0, level: 1, deaths: 0, blood: [], stains: [], debris: [], nextBoss: BOSS_AT, waves: [], quake: 0, reaper: null, planted: null, dents: [], broken: [], axe: null, summon: 0, charge: null, sky: null, trophy: null, flung: null, spears: [], nextSpear: SPEAR_EVERY, gear: [], stabbed: null, sliced: null, first: false, holding: false, finale: null, heavy: null, wrath: null, cuts: null, felled: null, caught: null, lastBlow: null, hammered: 0, rung: 0, sparked: 0, zaps: [], press: null, sight: 1000, warlords: 0, smack: null, ricochet: null, turned: null, skewered: null };
 const NEAR_WRATH = 360; // how far the lightning reaches each way
 const NEAR_CUTS = 430; // and how far he flashes to find them
 // Run through by the third stroke: up on the point, then away into those behind.
@@ -48,6 +49,9 @@ const HAMMER = {
   ram: { reach: 165, behind: 20, push: 760, down: true }, meteor: { reach: 160, behind: 150, push: 500, down: true }, punch: { reach: 92, behind: 10, push: 260 },
   // the Aegis: its own punch, edge and bash
   rap: { reach: 100, behind: 10, push: 300, rings: true }, edge: { reach: 130, behind: 20, push: 420, rings: true }, whirl: { reach: 135, behind: 135, push: 560, rings: true },
+  // the Axe of Zeus
+  hew: { reach: 170, behind: 30, push: 420 }, rive: { reach: 172, behind: 60, push: 460 }, sunder: { reach: 190, behind: 100, push: 640, down: true },
+  reave: { reach: 175, behind: 20, push: 700, down: true }, smite: { reach: 160, behind: 150, push: 500, down: true },
   shove: { reach: 140, behind: 20, push: 800, down: true, rings: true }, crash: { reach: 140, behind: 140, push: 500, down: true, rings: true },
 };
 const SPEAR_RANGE = 180; // where the shaft pushes an ordinary man back to
@@ -140,6 +144,7 @@ function swordBlows(war, warrior, x, y, dir) {
   war.charge = war.sky = war.wrath = war.cuts = null;
   if (action?.name !== "sword") return;
   const { move, t, struck } = action;
+  if (move === "olympian") return olympian(war, warrior, x, dir);
   if (["forge", "fling", "discus", "ricochet"].includes(move)) return; // a thrown weapon does its own work
   const at = t / SWORD[move].time;
   if (action.carry !== undefined) carry(war, warrior, x, y, dir, at);
@@ -201,7 +206,7 @@ function swordBlows(war, warrior, x, y, dir) {
     [low, high] = [-(TWINS[move].behind ?? 20), TWINS[move].reach];
   } else if (HAMMER[move]) {
     const { at: from } = SWORD[move];
-    if (move === "meteor" || move === "crash" ? !struck : move === "ram" || move === "shove" ? at < from || at > 0.8 : at < from || at > from + 0.24) return;
+    if (["meteor", "crash", "smite"].includes(move) ? !struck : ["ram", "shove", "reave"].includes(move) ? at < from || at > 0.8 : at < from || at > from + 0.24) return;
     [low, high] = [-HAMMER[move].behind, HAMMER[move].reach];
   } else if (move === "skewer") {
     if (!struck) return;
@@ -258,10 +263,53 @@ function maul(war, warrior, reached, x, dir) {
     if (down && f.state !== "dead") tumble(f, "back", away * 300, 34);
     else if (!f.flight) f.push = away * push;
   }
+  if (weaponOf(warrior).sky) answer(war, warrior, reached, x);
   if (rings) war.rung = (war.rung ?? 0) + 1;
+  else if (weaponOf(warrior).sky) war.sparked = (war.sparked ?? 0) + 1;
   else if (move !== "punch") war.hammered = (war.hammered ?? 0) + 1;
   if (move !== "punch") war.quake = Math.max(war.quake, move === "quake" || move === "meteor" ? 0.3 : rings ? 0.08 : 0.15);
   warrior.action = { ...warrior.action, hits: [...hits, ...reached.map((f) => f.id)] };
+}
+
+const onScreen = (war, f, x) => Math.abs(f.x - x) < war.sight * 0.62;
+
+// A bolt from the sky on one of them. It finishes an ordinary swordsman; a stronger man is
+// badly hurt, and so is the Warlord.
+function strikeFromSky(war, f, x, how) {
+  const { tough } = ENEMIES[f.kind];
+  const weak = f.kind === "swordsman";
+  war.zaps = [...(war.zaps ?? []).slice(-11), { id: war.next++, x: f.x, y: f.y, great: how === "olympian" }];
+  wound(war, f, !tough && (weak || how === "olympian") ? Math.max(f.health, DAMAGE[how]) : DAMAGE[how], x, how);
+  war.quake = Math.max(war.quake, 0.2);
+}
+
+// About every fourth stroke that lands, Zeus answers on someone else.
+function answer(war, warrior, reached, x) {
+  if (warrior.action.hits?.length) return; // once a stroke
+  warrior.answered = (warrior.answered ?? 0) + 1;
+  if (warrior.answered < BOLTS.every) return;
+  const others = war.foes.filter((f) => f.state !== "dead" && f.state !== "yield" && !reached.includes(f) && onScreen(war, f, x));
+  if (!others.length) return; // held for the next
+  warrior.answered = 0;
+  strikeFromSky(war, others[Math.floor(Math.random() * others.length)], x, "zap");
+}
+
+// Wrath of Zeus: a bolt for each of them, one after another.
+function olympian(war, warrior, x, dir) {
+  const { action } = warrior;
+  const from = SWORD.olympian.time * SWORD.olympian.at;
+  if (action.t < from) return void (warrior.calling = true);
+  const route = action.route ?? war.foes.filter((f) => f.state !== "dead" && f.state !== "yield" && onScreen(war, f, x)).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x)).map((f) => f.id);
+  let next = action.next ?? 0;
+  // (a slow frame may be due more than one: each still gets its own)
+  for (; next < route.length && action.t >= from + next * BOLTS.gap; next++) {
+    const f = war.foes.find((foe) => foe.id === route[next] && foe.state !== "dead" && foe.state !== "yield");
+    if (!f) continue;
+    strikeFromSky(war, f, x, "olympian");
+    if (!ENEMIES[f.kind].tough) hurlBack(f, x, Math.sign(f.x - x) || dir);
+  }
+  warrior.calling = next < route.length;
+  warrior.action = { ...action, route, next };
 }
 
 // A blow from the weapon in flight.
@@ -509,6 +557,7 @@ function javelinBlows(war, warrior) {
 function impaler(war, warrior, { x, y }) {
   const action = warrior.action;
   const ready = (f) => f.state === "yield" && f.yieldBy === "javelin" && f.t > 0.7 && Math.abs(f.x - x) < IMPALE.reach && Math.abs(f.y - y) < 80;
+  if (weaponOf(warrior).sky) return void (warrior.canImpale = false);
   warrior.canImpale = war.foes.some(ready); // so that he may press it with an empty case
   if (action?.name === "javelin" && action.t < 0.1) {
     const boss = war.foes.find(ready);
@@ -586,6 +635,7 @@ function hurling(war, warrior, dt, { x, y, dir }) {
 function finisher(war, warrior, dt, { x, y }) {
   const action = warrior.action;
   war.reaper = null;
+  if (weaponOf(warrior).sky) return; // the Axe of Zeus ends him its own way (skyfall)
   warrior.canExecute = war.foes.some((f) => f.state === "yield" && f.t > 0.7 && Math.abs(f.x - x) < EXECUTE.reach && Math.abs(f.y - y) < 80);
   // a sword press saved from the fight must not spend the finishing blow unseen
   if (war.foes.some((f) => f.state === "yield" && f.t < 0.7)) warrior.queued = false;
@@ -632,6 +682,46 @@ function finisher(war, warrior, dt, { x, y }) {
     war.planted = { x: to, y: land(to), dir: action.dir, t: 0 };
     war.quake = 0.55;
     dent(war, to, land(to), 70);
+  }
+}
+
+// The Axe of Zeus's finisher (spartan/zeus.js). He need not be near: he comes from the sky.
+function skyfall(war, warrior) {
+  const action = warrior.action;
+  const holds = weaponOf(warrior).sky && !warrior.dead;
+  // ready: he is on his knees and has found his place
+  const ready = holds && war.foes.find((f) => f.state === "yield" && f.t > 0.7 && (f.settled || f.t > 2.2) && Math.abs(f.x - warrior.at) < war.sight);
+  for (const f of war.foes) if (ENEMIES[f.kind].tough) f.skyward = holds; // (no "spear him", and no sword prompt: he has a better end waiting)
+  if (holds) {
+    warrior.canExecute = Boolean(ready);
+    war.press = ready && action?.name !== "zeus" ? { id: ready.id } : null;
+    if (war.foes.some((f) => f.state === "yield" && f.t < 0.7)) warrior.queued = false;
+  } else war.press = null;
+  if (ready && action?.name === "sword" && action.t < 0.1) {
+    // he comes down on the side the Warlord faces, or the other if there is no footing there
+    const footed = (side) => Math.abs(surface(ready.x + side * ZEUS.stand) - ready.y) < 24;
+    if (!footed(ready.dir) && footed(-ready.dir)) ready.dir = -ready.dir;
+    warrior.action = { name: "zeus", t: 0, foe: ready.id, dir: -ready.dir, stand: ready.x + ready.dir * ZEUS.stand, floor: ready.y, mark: ready.x };
+    ready.doomed = true;
+    war.press = null;
+    return;
+  }
+  if (action?.name !== "zeus") return;
+  const boss = war.foes.find((f) => f.id === action.foe);
+  if (!boss || boss.state !== "yield") return;
+  boss.doomed = true;
+  boss.look = Math.max(0, Math.min(1, (action.t - ZEUS.look) / 0.8));
+  const away = action.dir;
+  if (action.t >= ZEUS.hit && !boss.pierced) {
+    boss.pierced = true;
+    spurt(war, boss.x, boss.y + 100, away, 30, 1.2);
+    war.quake = 0.4;
+  }
+  if (action.t >= ZEUS.falls) {
+    Object.assign(boss, { smitten: true, fall: "back", skyward: false });
+    die(war, boss, away, "zeus");
+    dent(war, boss.x, boss.y, 120);
+    war.quake = 0.6;
   }
 }
 
@@ -769,7 +859,9 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   warrior.hurt = Math.max(0, warrior.hurt - dt);
 
   if (!warrior.dead && !war.practice) war.heat += heatFromTime(dt);
+  war.sight = viewWidth;
   finisher(war, warrior, dt, { x, y });
+  skyfall(war, warrior);
   impaler(war, warrior, { x, y });
   hurling(war, warrior, dt, { x, y, dir });
   swordBlows(war, warrior, x, y, dir);
@@ -782,7 +874,7 @@ export function updateBattle(war, warrior, dt, { x, y, facing, viewWidth, crouch
   if (warrior.action?.move !== "thousand") for (const f of war.foes) f.stilled = false;
   for (const foe of war.foes) moveFoe(war, warrior, foe, dt, { x, y, dir }, spot.get(foe.id));
   // a finishing blow that never came leaves him free to rise again
-  if (!["execute", "impale"].includes(warrior.action?.name)) for (const f of war.foes) f.doomed = false;
+  if (!["execute", "impale", "zeus"].includes(warrior.action?.name)) for (const f of war.foes) f.doomed = false;
   // nobody holding him: he drops out of the empty air and staggers clear
   if (warrior.knock?.kind === "held" && !war.foes.some((f) => f.state === "hold")) warrior.knock = { kind: "stagger", t: 0, dir: warrior.knock.dir };
   updateWaves(war, warrior, dt, { x, y, dir });

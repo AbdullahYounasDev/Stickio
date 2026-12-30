@@ -50,7 +50,7 @@ function Yield({ foe }) {
           <Axe />
         </g>
       )}
-      {!foe.doomed && (
+      {!foe.doomed && !foe.skyward && (
         <g transform={`translate(0 ${-150 * size})`} fontFamily="Georgia, serif" fontWeight="bold" textAnchor="middle" paintOrder="stroke" stroke="#1c0704">
           <circle r="25" fill="#1c0b0a" stroke="none" opacity="0.85" />
           <circle r="25" fill="none" stroke="#ffd35a" strokeWidth="6" strokeDasharray={`${157 * left} 157`} transform="rotate(-90)" />
@@ -134,7 +134,7 @@ export default function BattleScene({ war, camera, width, ground, time }) {
             ))}
             {foe.state === "stunned" && <Dizzy y={boss ? -160 * size : -204} size={size} time={time} />}
             {foe.state === "yield" && <Yield foe={foe} />}
-            {boss && foe.state !== "yield" && foe.state !== "dead" && spearable(foe) && (
+            {boss && foe.state !== "yield" && foe.state !== "dead" && !foe.skyward && spearable(foe) && (
               <text y={-178 * size + 36} textAnchor="middle" fontSize="15" fontWeight="bold" fontFamily="Georgia, serif" letterSpacing="1" fill="#ffd35a" stroke="#1c0704" strokeWidth="4" paintOrder="stroke">WEAK: SPEAR HIM!</text>
             )}
             {/* what to do about the blow that is coming */}

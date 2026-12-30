@@ -3,6 +3,7 @@
 import { HEALTH, NEW_SHIELD_AFTER, SHIELD } from "../enemies/types";
 import { KICK } from "../enemies/antics";
 import { HURL, IMPALE } from "./impale";
+import { ZEUS } from "./zeus";
 import { ceiling, PIT, surface } from "../level";
 import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP } from "./combos";
 import { drop, updateDrops } from "./drops";
@@ -17,7 +18,7 @@ export const MARCH = 1.08; // how much brisker he walks than the other heroes
 export const WARRIOR = {
   power: 0, run: 0, action: null, block: 0, chain: 0, since: 9, fury: 0, idle: 0, down: false, queued: false, leap: 0, impact: null, javelins: EQUIPMENT.javelin.carry, refill: 0, flying: [],
   health: HEALTH, shield: SHIELD, rest: 0, felt: HEALTH, mending: false, hurt: 0, blocked: 0, dead: false,
-  weapon: "sword", taking: null, took: false, found: null, step: null, stepWait: 0, guardDown: false, spark: 0, guardAge: 9, guardRest: 0, storm: 0, stormFor: 0, unguarded: 0, thrown: null, throwWait: 0, caught: 0,
+  weapon: "sword", taking: null, took: false, found: null, step: null, stepWait: 0, guardDown: false, spark: 0, guardAge: 9, guardRest: 0, storm: 0, stormFor: 0, unguarded: 0, thrown: null, throwWait: 0, caught: 0, raise: 0, calling: false, answered: 0, at: 0, canSkip: false,
   trip: null, spent: [], dropped: [], pickup: 0, glow: 0, lastX: null, boot: false, annoyed: 0, knock: null,
 };
 
@@ -73,6 +74,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
   let { thrown, throwWait, caught } = warrior;
   throwWait = Math.max(0, throwWait - dt);
   caught = Math.max(0, caught - dt);
+  const raise = Math.max(0, warrior.raise - dt);
   // With no shield, a press of Shield is a quick step back, out of a plain stroke too.
   const guardPressed = keys.has("Block") && !guardDown;
   guardDown = keys.has("Block");
@@ -147,10 +149,13 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       if (has("sword") && !thrown && !throwWait && !warrior.dead) action = { name: "sword", move: throws.move, t: 0, struck: false };
     } else if (keys.has("Throw") && ((has("case") && javelins > 0) || warrior.canImpale)) action = { name: "javelin", t: 0 };
   } else {
-    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : action.name === "kick" ? KICK.time : spear.time;
+    const time = action.name === "sword" ? SWORD[action.move].time : action.name === "taunt" ? TAUNT.time : action.name === "execute" ? EXECUTE.time : action.name === "impale" ? IMPALE.time : action.name === "hurl" ? HURL.time : action.name === "zeus" ? ZEUS.time : action.name === "kick" ? KICK.time : spear.time;
     const before = action.t / time;
     const quick = action.name === "sword" && !ULTIMATES.has(action.move) ? 1 + storm * STORM.quicker : 1;
     action = { ...action, t: action.t + dt * quick };
+    if (action.name === "zeus") queued = false;
+    // once he has seen it, a second press goes straight to the end of the sky finisher
+    if (action.name === "zeus" && pressed && warrior.canSkip && action.t > 0.3 && action.t < ZEUS.falls) action = { ...action, t: ZEUS.falls };
     const after = action.t / time;
     if (action.name === "javelin" && before < spear.release && after >= spear.release) {
       javelins -= 1;
@@ -170,7 +175,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     }
     // a stroke of several cuts stays one frame past its end, so that none is lost with it
     // (a full power that throws his weapon lasts until it is home again)
-    if (after >= 1 && !(SWORD[action.move]?.cuts && before < 1) && !(full && thrown?.phase === "storm")) action = null;
+    if (after >= 1 && !(SWORD[action.move]?.cuts && before < 1) && !(full && thrown?.phase === "storm") && !(action.move === "olympian" && warrior.calling)) action = null;
   }
 
   // The case on his back fills up again, one javelin at a time.
@@ -198,5 +203,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor, thrown, throwWait, caught };
+  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor, thrown, throwWait, caught, raise, at: x };
 }

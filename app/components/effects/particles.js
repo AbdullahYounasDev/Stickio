@@ -8,6 +8,7 @@ export const createFx = (low = false) => ({
   low, // fewer particles and a coarser picture, for phones and slow machines
   parts: [], rings: [], arcs: [], bolts: [], pillars: [], cracks: [], crosses: [],
   flash: 0, flashColor: "#fff", dark: 0, darkLasts: 1, title: null, freeze: 0,
+  clock: 0, flashed: [], calm: false, // calm: "Less flashing" is on
 });
 
 const most = (fx) => (fx.low ? 110 : 420);
@@ -34,14 +35,23 @@ export const bolt = (fx, from, to, { color, life = 0.18, width = 3, delay = 0 })
 export const pillar = (fx, x, y, { height, color, delay, life = 0.5 }) => fx.pillars.push({ x, y, height, color, life, t: -delay });
 // Two great cuts of light, one over the other.
 export const cross = (fx, x, y, { size, color, life = 0.3 }) => fx.crosses.push({ x, y, size, color, life, t: 0 });
+// Flashing light can do people with epilepsy real harm: the whole screen never flashes
+// more than three times in any second, whatever asks for it, and not at all if he chose so.
+export const FLASHES = 3;
 export const flash = (fx, strength, color = "#fff") => {
-  if (strength > fx.flash) [fx.flash, fx.flashColor] = [strength, color];
+  if (fx.calm || strength <= fx.flash) return;
+  // every time the screen is made brighter counts as one of the three
+  fx.flashed = fx.flashed.filter((at) => fx.clock - at < 1.05);
+  if (fx.flashed.length >= FLASHES) return;
+  fx.flashed.push(fx.clock);
+  [fx.flash, fx.flashColor] = [strength, color];
 };
 export const shout = (fx, text, color) => (fx.title = { text, color, t: 0 });
 
 const age = (list, dt) => list.filter((item) => (item.t += dt) < item.life);
 
 export function updateFx(fx, dt) {
+  fx.clock += dt;
   fx.parts = age(fx.parts, dt);
   for (const p of fx.parts) {
     p.vy -= p.gravity * dt;

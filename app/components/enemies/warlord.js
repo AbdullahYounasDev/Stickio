@@ -304,7 +304,7 @@ function think(war, warrior, foe, dt, him, place) {
     if (!foe.hit && foe.t >= ROAR.at) {
       foe.hit = true;
       war.quake = 0.4;
-      if (far < ROAR.reach && !warrior.knock && !untouchable(warrior) && !["execute", "impale"].includes(warrior.action?.name)) {
+      if (far < ROAR.reach && !warrior.knock && !untouchable(warrior) && !["execute", "impale", "zeus"].includes(warrior.action?.name)) {
         const guarded = warrior.block > 0.6 && Math.sign(foe.x - x) === dir;
         warrior.knock = { kind: guarded ? "slide" : "stagger", t: 0, dir: Math.sign(x - foe.x) || foe.dir };
       }

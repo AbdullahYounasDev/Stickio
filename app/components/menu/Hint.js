@@ -10,6 +10,8 @@ const WORDS = {
   keep: { say: "KEEP HITTING = FASTER", keys: ["A"], icon: "Strike" },
   hurl: { say: "THROW IT: IT COMES BACK", keys: ["S"], icon: "Hammer" },
   bounce: { say: "THROW IT: IT BOUNCES BACK", keys: ["S"], icon: "Aegis" },
+  zeus: { say: "ZEUS ANSWERS YOUR STRIKES", keys: ["A"], icon: "Strike" },
+  finish: { say: "PRESS", keys: ["A"], icon: "Strike" },
   run: { say: "RUN + ATTACK", keys: ["Shift", "→", "A"], icon: "Strike" },
   guard: { say: "BLOCK AT THE LAST MOMENT", keys: ["D"], icon: "Block" },
 };

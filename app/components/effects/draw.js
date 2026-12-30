@@ -29,7 +29,8 @@ export function drawFx(ctx, fx, view) {
 
   if (fx.dark > 0) {
     // the sky darkens so the lightning stands out
-    ctx.globalAlpha = Math.min(1, fx.dark * 3, (fx.darkLasts - fx.dark) * 5) * 0.5;
+    // (with less flashing, the sky darkens more gently and not so far)
+    ctx.globalAlpha = fx.calm ? Math.min(1, fx.dark * 1.2, (fx.darkLasts - fx.dark) * 1.5) * 0.35 : Math.min(1, fx.dark * 3, (fx.darkLasts - fx.dark) * 5) * 0.5;
     ctx.fillStyle = "#14061c";
     ctx.fillRect(0, 0, width, height);
   }

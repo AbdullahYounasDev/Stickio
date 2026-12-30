@@ -31,6 +31,14 @@ export const SWORD = {
   crash: { time: 0.48, at: 0.3, sound: "aegisSwing", keys: [[0.24, -150, -40, 40], [0.5, 20, -60, 80]], off: [[0.24, -178, -24, 0], [0.48, -58, -8, 0], [0.84, -40, -20, 0]] }, // from the air
   discus: { time: 0.36, at: 0.45, sound: "aegisThrow", keys: [[0.34, -96, -20, 90], [0.6, 30, -70, 60], [0.82, 20, -80, 60]], off: [[0.34, 62, -70, 0], [0.52, -96, -6, 0], [0.8, -84, -14, 0]] },
   ricochet: { time: 1.2, at: 0.24, sound: "aegisThrow", keys: [[0.12, -120, -30, 60], [0.3, 34, -70, 60], [0.92, 34, -70, 60]], off: [[0.14, 70, -74, 0], [0.26, -100, -4, 0], [0.4, -150, -14, 0], [0.92, -154, -14, 0]] },
+  // The Axe of Zeus: wide, strong strokes.
+  hew: { time: 0.46, at: 0.42, sound: "axeSwing", keys: [[0.28, -190, -44, -52], [0.4, -196, -40, -58], [0.54, -76, -6, 108], [0.7, -40, -12, 148], [0.86, -34, -28, 140]] },
+  rive: { time: 0.48, at: 0.4, sound: "axeSwing", keys: [[0.28, 46, -48, 140], [0.52, -96, -8, 90], [0.7, -156, -18, 14], [0.86, -142, -28, 10]] },
+  sunder: { time: 0.64, at: 0.5, sound: "axeHeavy", keys: [[0.36, -200, -28, -40], [0.46, -206, -26, -50], [0.58, -54, -8, 130], [0.84, -48, -14, 142]] },
+  reave: { time: 0.66, at: 0.2, sound: "axeSwing", keys: [[0.18, 40, -60, 126], [0.4, -90, -8, 92], [0.76, -100, -10, 86]] }, // running
+  smite: { time: 0.52, at: 0.3, sound: "axeHeavy", keys: [[0.28, -204, -30, -42], [0.5, -60, -6, 138], [0.84, -40, -16, 156]] }, // from the air
+  // Wrath of Zeus: the axe raised to the sky while the bolts fall, and lowered after the last
+  olympian: { time: 1.5, at: 0.3, sound: "thunder", keys: [[0.1, -120, -60, 40], [0.24, -176, -6, 0], [0.86, -178, -6, 0]] },
   // (cuts: the moments a blade lands; each is counted, however far apart the frames are)
   // The twin blades: keys for the right hand, off for the left, and quick.
   slice: { cuts: [0.34, 0.62], time: 0.22, at: 0.3, sound: "twinCut", keys: [[0.18, -172, -36, -24], [0.42, -62, -8, 122], [0.7, -44, -20, 134]], off: [[0.4, -22, -96, -96], [0.6, -152, -40, -8], [0.82, -62, -12, 122]] },
@@ -54,7 +62,7 @@ export const SWORD = {
 export const CHAIN_WINDOW = 0.6; // how long after a stroke the next press still continues it
 export const FURY_NEEDS = 5; // strokes in a row before Spartan Fury is ready
 export const WHEEL_LEAP = 390;
-export const ULTIMATES = new Set(["comet", "phalanx", "judgement", "wrath", "thousand", "forge", "ricochet"]);
+export const ULTIMATES = new Set(["comet", "phalanx", "judgement", "wrath", "thousand", "forge", "ricochet", "olympian"]);
 export const TAUNT = { after: 5, time: 2.8, taps: [0.12, 0.26, 0.4], cry: 0.55 }; // standing still
 
 // Which move a press of the sword gives, from what he is doing at that moment.

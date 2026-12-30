@@ -4,6 +4,7 @@ import { EXECUTE, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { HURL, IMPALE } from "./impale";
 import { EQUIPMENT } from "./equipment";
 import { STORM } from "./weapons";
+import { ZEUS } from "./zeus";
 
 export function spartanSounds(before, after) {
   const sounds = [];
@@ -40,6 +41,18 @@ export function spartanSounds(before, after) {
     if (passed(IMPALE.pierce)) sounds.push("behead", "slam");
     if (passed(IMPALE.down)) sounds.push("land");
     if (passed(IMPALE.pose)) sounds.push("armyCry");
+  } else if (is.action?.name === "zeus") {
+    const last = was.action?.name === "zeus" ? was.action.t : -1;
+    const passed = (moment) => last < moment && is.action.t >= moment;
+    if (passed(0)) sounds.push("thunder");
+    if (passed(ZEUS.look + 0.3)) sounds.push("rumble");
+    if (passed(ZEUS.sky)) sounds.push("thunder", "warcry");
+    if (passed(ZEUS.hurl)) sounds.push("throw", "axeSwing");
+    if (passed(ZEUS.hit)) sounds.push("behead", "slam");
+    if (passed(ZEUS.lands)) sounds.push("land");
+    if (passed(ZEUS.push + 0.1)) sounds.push("groan");
+    if (passed(ZEUS.bolt)) sounds.push("thunder", "slam", "break");
+    if (passed(ZEUS.pull)) sounds.push("draw", "spearHit");
   } else if (is.action?.name === "hurl") {
     if ((was.action?.name !== "hurl" || was.action.t < HURL.release) && is.action.t >= HURL.release) sounds.push("throw", "warcry");
   } else if (is.action) {
@@ -56,6 +69,7 @@ export function spartanSounds(before, after) {
       if (move === "judgement" && passed(0.55)) sounds.push("slam", "break");
       if (move === "wrath" && passed(0.38)) sounds.push("spearLunge");
       if (move === "wrath" && passed(0.5)) sounds.push("slam", "spearHeavy", "break");
+      if (move === "olympian" && passed(SWORD.olympian.at)) sounds.push("rumble");
       if (move === "thousand" && passed(0.8)) sounds.push("twinCrash", "slam");
       if ((move === "quake" || move === "meteor") && passed(SWORD[move].at + 0.08)) sounds.push("slam");
       if (passed(SWORD[move].at)) sounds.push(SWORD[move].sound);
@@ -99,6 +113,11 @@ export function warSounds(before, after) {
   const sounds = [];
   if ((after.booted ?? 0) > (before.booted ?? 0)) sounds.push("land", "strikeHit");
   if (after.caught && after.caught.id !== before.caught?.id) sounds.push(after.caught.kind === "aegis" ? "aegisCatch" : "hammerCatch");
+  // the Axe of Zeus spits where it strikes, and each bolt cracks
+  if ((after.sparked ?? 0) > (before.sparked ?? 0)) sounds.push("axeHit");
+  if (after.zaps?.some((z) => !before.zaps?.some((o) => o.id === z.id))) sounds.push("zap");
+  if (after.anointed && after.anointed.id !== before.anointed?.id) sounds.push("thunder");
+  if (after.press && !before.press) sounds.push("levelUp");
   // the Aegis rings on each it strikes, and higher at every bounce of the Ricochet
   if ((after.rung ?? 0) > (before.rung ?? 0)) sounds.push(after.ricochet && after.ricochet.id !== before.ricochet?.id ? `ring${Math.min(5, after.ricochet.count)}` : "ring1");
   if ((after.hammered ?? 0) > (before.hammered ?? 0)) sounds.push("hammerHit");

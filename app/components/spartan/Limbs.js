@@ -11,6 +11,7 @@ import LongSpear from "./equipment/LongSpear";
 import { ArmStrap, Cracks, ShieldFront, ShieldInside } from "./equipment/Shield";
 import Sword from "./equipment/Sword";
 import TwinBlade from "./equipment/TwinBlade";
+import ZeusAxe from "./equipment/ZeusAxe";
 import { INK } from "./palette";
 
 const EDGE = 2.5;
@@ -118,7 +119,8 @@ export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm, hea
         {ready && arm === "twins" && <ellipse cx="6" cy="-50" rx={15 + Math.sin(time * 12) * 3} ry="42" fill="#ffd35a" opacity="0.6" />}
         {ready && arm === "sword" && <path d="M-6 -14 C-6 -30 -14 -46 -11 -64 Q-8 -78 0 -93 Q8 -78 11 -64 C14 -46 6 -30 6 -14 Z" fill="#ffd35a" stroke="#ffd35a" strokeWidth={15 + Math.sin(time * 12) * 5} opacity="0.75" strokeLinejoin="round" />}
         {ready && arm === "hammer" && <circle cy="-74" r={30 + Math.sin(time * 12) * 4} fill="#ffb03a" opacity="0.6" />}
-        {arm === "hammer" ? <Hammer /> : arm === "spear" ? <LongSpear /> : arm === "twins" ? <Hot heat={heat} time={time} /> : <Sword />}
+        {ready && arm === "zeus" && <circle cy="-78" r={38 + Math.sin(time * 12) * 4} fill="#7fd4ff" opacity="0.55" />}
+        {arm === "zeus" ? <ZeusAxe /> : arm === "hammer" ? <Hammer /> : arm === "spear" ? <LongSpear /> : arm === "twins" ? <Hot heat={heat} time={time} /> : <Sword />}
       </g>
     )
     : weapon === "trophy" ? <Trophy angle={angle} />

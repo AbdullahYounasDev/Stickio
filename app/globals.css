@@ -916,6 +916,31 @@ main {
   pointer-events: none;
 }
 
+/* the Axe of Zeus: the finishing blow, asked for large */
+.hint.finish {
+  font-size: clamp(26px, 6vw, 52px);
+  animation: finish-beat 0.5s ease-in-out infinite alternate;
+}
+
+.hint.finish kbd,
+.hint.finish i {
+  font-size: 1em;
+  min-width: 1.6em;
+  box-shadow: 0 0 24px 6px rgba(127, 212, 255, 0.85);
+}
+
+.hint.finish i svg {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+@keyframes finish-beat {
+  to {
+    filter: brightness(1.35);
+    letter-spacing: 0.14em;
+  }
+}
+
 .hint kbd,
 .hint i {
   display: grid;

@@ -18,11 +18,12 @@ function useChoice(key, first) {
 export function useSettings() {
   const [quality, setQuality] = useChoice("stickio-graphics", "low");
   const [meter, setMeter] = useChoice("stickio-meter", "off");
+  const [calm, setCalm] = useChoice("stickio-calm", "off"); // less flashing
   const [actions, setActions] = useActions();
   const [music, setMusic] = useMusicSetting();
   const [sound, setSound] = useSoundSetting();
   const [musicLevel, setMusicLevel] = useMusicVolume();
   const [soundLevel, setSoundLevel] = useSoundVolume();
   useSound(sound);
-  return { quality, setQuality, meter: meter === "on", setMeter: (on) => setMeter(on ? "on" : "off"), actions, setActions, music, setMusic, sound, setSound, musicLevel, setMusicLevel, soundLevel, setSoundLevel };
+  return { calm: calm === "on", setCalm: (on) => setCalm(on ? "on" : "off"), quality, setQuality, meter: meter === "on", setMeter: (on) => setMeter(on ? "on" : "off"), actions, setActions, music, setMusic, sound, setSound, musicLevel, setMusicLevel, soundLevel, setSoundLevel };
 }

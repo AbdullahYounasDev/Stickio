@@ -161,7 +161,7 @@ export const Pad = ({ keys, warrior, hint }) =>
     <>
       <Joystick keys={keys} hinted={["move", "run", "take"].includes(hint)} />
       <div className="pad arms">
-        <Key code="Strike" keys={keys} state={["attack", "run", "keep"].includes(hint) ? "hinted" : warrior.fury >= FURY_NEEDS ? "ready" : undefined} />
+        <Key code="Strike" keys={keys} state={["attack", "run", "keep", "finish"].includes(hint) ? "hinted" : warrior.fury >= FURY_NEEDS ? "ready" : undefined} />
         {weaponOf(warrior).throws
           ? <Key code="Throw" icon={weaponOf(warrior).throws.icon} name={weaponOf(warrior).throws.say} keys={keys} state={hint === "hurl" || hint === "bounce" ? "hinted" : warrior.thrown || warrior.throwWait ? "broken" : undefined} />
           : <Key code="Throw" keys={keys} badge={warrior.javelins} state={warrior.javelins ? undefined : "broken"} />}

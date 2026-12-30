@@ -4,6 +4,7 @@
 export const SWORD_LENGTH = 90, SPEAR_LENGTH = 196; // from the grip to the point
 export const TWIN_LENGTH = 82;
 export const HAMMER_LENGTH = 74; // from the grip to the middle of its head
+export const ZEUS_LENGTH = 76;
 
 // The quick step back he has in place of a shield. safe: how long nothing can touch him;
 // wait: from one step to the next.
@@ -28,6 +29,9 @@ export const HURL_WEAPON = { move: "fling", hits: ["fling", "flingBack"], icon: 
 export const HURL_AEGIS = { move: "discus", hits: ["discus"], icon: "Aegis", say: "Throw the Aegis", wait: 2, most: 4, reach: 460, hop: 320, far: 330, speed: 1050, hang: 0, back: 900, quicken: 2800, longest: 1.1, catch: 0.26 };
 // Aegis Ricochet: seconds for the first bounce, and how much quicker each one is, down to least.
 export const RICOCHET = { first: 0.24, quicker: 0.84, least: 0.07 };
+// The Axe of Zeus. every: about every so many strokes that land, a bolt falls on another
+// enemy. gap: seconds between the bolts of the Wrath of Zeus.
+export const BOLTS = { every: 4, gap: 0.12 };
 // The Forge Storm: seconds for the whole path, and how much of the view each way it visits.
 export const STORM_PATH = { time: 1.2, sight: 0.62 };
 
@@ -41,6 +45,8 @@ export const WEAPONS = {
   hammer: { name: "Hammer of Hephaestus", lost: "hammer", chain: ["maul", "backswing", "quake"], running: "ram", air: "meteor", ultimate: "forge", length: HAMMER_LENGTH + 14, boss: 0.95, throws: HURL_WEAPON },
   // (aegis: it is his shield and his weapon both; it never wears and no stone takes it from him)
   aegis: { name: "The Aegis", lost: "shield", chain: ["rap", "edge", "whirl"], running: "shove", air: "crash", ultimate: "ricochet", length: 40, boss: 0.3, throws: HURL_AEGIS, aegis: true },
+  // (only the Warlord drops it: finds.js)
+  zeus: { name: "Axe of Zeus", lost: "axe", chain: ["hew", "rive", "sunder"], running: "reave", air: "smite", ultimate: "olympian", length: ZEUS_LENGTH + 30, boss: 0.7, sky: true },
   twins: { name: "Twin Blades", lost: "blades", chain: ["slice", "cross", "flurry"], running: "rush", air: "cyclone", ultimate: "thousand", length: TWIN_LENGTH, noShield: true, fury: 0.6, boss: 0.9 },
 };
 

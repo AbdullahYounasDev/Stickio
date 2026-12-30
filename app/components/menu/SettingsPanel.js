@@ -78,6 +78,10 @@ export default function SettingsPanel({ settings, onBack }) {
         </select>
       </label>
       <label>
+        <input type="checkbox" checked={s.calm} onChange={(e) => s.setCalm(e.target.checked)} />
+        Less flashing
+      </label>
+      <label>
         <input type="checkbox" checked={s.meter} onChange={(e) => s.setMeter(e.target.checked)} />
         Show speed (fps)
       </label>

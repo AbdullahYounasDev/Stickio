@@ -1,6 +1,7 @@
 // How the Spartan carries himself. The legs come from the shared gait (pose.js);
 // here the arms take up sword and shield, strike, block, throw and boast.
 // Angles are in the world: 0 hangs down, negative reaches forwards, -180 is straight up.
+import { heightOf, zeusPose } from "./zeus";
 import { EXECUTE, FURY_NEEDS, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { hasItem } from "./controller";
 import { armOf, CARRY, heldAt, hurlOf } from "./impale";
@@ -74,6 +75,12 @@ const LEAN = {
   crash: (t) => -14 * ramp(t, 0.05, 0.25) * (1 - ramp(t, 0.28, 0.42)) + 38 * ramp(t, 0.3, 0.5) * (1 - ramp(t, 0.84, 1)),
   discus: (t) => -14 * ramp(t, 0.05, 0.34) * (1 - ramp(t, 0.38, 0.5)) + 18 * ramp(t, 0.4, 0.55) * (1 - ramp(t, 0.8, 1)),
   ricochet: (t) => -14 * ramp(t, 0.04, 0.16) * (1 - ramp(t, 0.2, 0.28)) + 16 * ramp(t, 0.22, 0.32) * (1 - ramp(t, 0.36, 0.46)),
+  hew: (t) => -12 * ramp(t, 0.08, 0.38) * (1 - ramp(t, 0.4, 0.5)) + 26 * ramp(t, 0.4, 0.55) * (1 - ramp(t, 0.8, 1)),
+  rive: (t) => 8 * ramp(t, 0.08, 0.3) * (1 - ramp(t, 0.34, 0.5)) - 12 * ramp(t, 0.4, 0.6) * (1 - ramp(t, 0.8, 1)),
+  sunder: (t) => -18 * ramp(t, 0.1, 0.44) * (1 - ramp(t, 0.48, 0.58)) + 40 * ramp(t, 0.48, 0.6) * (1 - ramp(t, 0.86, 1)),
+  reave: (t) => 20 * ramp(t, 0.1, 0.35) * (1 - ramp(t, 0.75, 1)),
+  smite: (t) => -14 * ramp(t, 0.05, 0.28) * (1 - ramp(t, 0.3, 0.45)) + 40 * ramp(t, 0.32, 0.5) * (1 - ramp(t, 0.85, 1)),
+  olympian: (t) => -12 * ramp(t, 0.08, 0.22) * (1 - ramp(t, 0.86, 1)),
   judgement: (t) => -16 * ramp(t, 0.1, 0.3) * (1 - ramp(t, 0.45, 0.55)) + 42 * ramp(t, 0.45, 0.56) * (1 - ramp(t, 0.86, 1)),
 };
 
@@ -93,6 +100,9 @@ export function spartanPose(base, man) {
   // The spear is carried low at his side with the point forward and a little up.
   const spear = man.warrior.weapon === "spear";
   if (spear) sword = [mix(18 + 10 * swing * walk, 6 + 26 * swing, run * walk) + breath, mix(-74, -86, run * walk), mix(76, 68, run * walk) + 3 * swing * walk];
+  // The Axe of Zeus is carried across his body, its head up before him.
+  const zeus = man.warrior.weapon === "zeus";
+  if (zeus) sword = [mix(4 + 12 * swing * walk, 8 + 34 * swing, run * walk) + breath, mix(-84, -96, run * walk), mix(36, 48, run * walk) + 4 * swing * walk];
   // The hammer is too heavy to hold up: it hangs low behind him.
   const hammer = man.warrior.weapon === "hammer";
   if (hammer) sword = [mix(30 + 8 * swing * walk, 20 + 30 * swing, run * walk) + breath, mix(-26, -48, run * walk), mix(-118, -104, run * walk) + 3 * swing * walk];
@@ -125,6 +135,12 @@ export function spartanPose(base, man) {
   } else if (man.warrior.caught && !action) {
     const up = Math.min(1, man.warrior.caught / 0.22);
     sword = [mix(sword[0], -150, up), mix(sword[1], -22, up), mix(sword[2], 6, up)];
+  }
+
+  // Taking it up, he raises it to the sky.
+  if (man.warrior.raise > 0 && !action) {
+    const up = Math.min(1, man.warrior.raise / 0.25, (1.3 - man.warrior.raise) / 0.25 + 0.2);
+    sword = [mix(sword[0], -176, up), mix(sword[1], -8, up), mix(sword[2], 0, up)];
   }
 
   let spine = base.spine + (twins ? 9 : 0);
@@ -215,6 +231,10 @@ export function spartanPose(base, man) {
       - 12 * bend(stood - 0.1, stood + 0.2, hurl - 0.25, hurl - 0.1) // chest out
       - 20 * bend(hurl - 0.3, hurl - 0.06, hurl - 0.05, hurl + 0.08) + 26 * bend(hurl - 0.04, hurl + 0.12, all - 0.6, all - 0.2);
     weapon = action.t < grab ? "none" : action.t < hurl + 0.04 ? "axe" : action.t < all - 0.35 ? "none" : "sword";
+  } else if (action?.name === "zeus") {
+    const sky = zeusPose(action.t);
+    [sword, spine, weapon] = [sky.arm, spine + sky.lean, sky.held ? "sword" : "none"];
+    shield = [mix(shield[0], -20, 0.7), shield[1]];
   } else if (action?.name === "impale") {
     const { arm, bend } = armOf(action.t, action.fromBody);
     [sword, spine, weapon] = [arm, spine + bend, heldAt(action.t)];
@@ -242,6 +262,10 @@ export function spartanPose(base, man) {
   }
 
   const legs = {};
+  // coming down out of the sky, knees drawn up
+  if (action?.name === "zeus" && heightOf(action.t) > 0) {
+    for (const [side, hip, knee] of [["right", -70, 92], ["left", 16, 80]]) Object.assign(legs, { [`${side}Hip`]: hip, [`${side}Knee`]: knee, [`${side}Ankle`]: -90 - hip - knee });
+  }
   // With the spear the whole body strikes: he coils over the back foot, then steps deep, the
   // hips and shoulders turning, the back leg driving, the cloak snapping out behind.
   let sink = 0, twist = 0, snap = 0;
@@ -362,5 +386,5 @@ export function spartanPose(base, man) {
   const off = twins && has("sword") && !dead && !["execute", "impale", "hurl", "javelin"].includes(action?.name) && !man.warrior.trophy ? offAngle : null;
   return { pose, gear: { aegis, sink, twist, snap, off, heat: twins ? man.warrior.storm : 0, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
-    front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
+    front: action?.name === "zeus" || (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

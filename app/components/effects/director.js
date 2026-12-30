@@ -4,6 +4,7 @@
 import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES } from "../spartan/combos";
 import { STORM } from "../spartan/weapons";
 import { IMPALE } from "../spartan/impale";
+import { ZEUS } from "../spartan/zeus";
 import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout, cross } from "./particles";
 
 const between = (a, b) => a + Math.random() * (b - a);
@@ -37,6 +38,19 @@ function heavy(fx, move, count, x, y, dir) {
   if (step.title) shout(fx, step.title, step.color);
 }
 
+// The Axe of Zeus: a blue-white sweep that spits sparks.
+const CHOPS = { hew: [-2.4, 0.9], rive: [1.1, -1.5], sunder: [-2.6, 1.3], reave: [-0.6, 0.5], smite: [-2.2, 1.4] };
+
+function chop(fx, move, count, x, y, dir) {
+  const step = stepOf(count);
+  const [from, to] = CHOPS[move];
+  arc(fx, x + dir * 12, y + 108, { dir, radius: 98 * step.power, color: "#7fd4ff", from, to, width: 22 * step.power, life: 0.22 });
+  arc(fx, x + dir * 12, y + 108, { dir, radius: 98 * step.power, color: "#eaf8ff", from, to, width: 7, life: 0.18 });
+  burst(fx, x + dir * 110, y + 80, { count: step.sparks + 6, color: "#bfe3ff", speed: 340 * step.power, angle: dir > 0 ? 0 : Math.PI, fan: 2 });
+  if (move === "sunder" || move === "smite") ring(fx, x + dir * 80, y + 6, { radius: 140, color: "#9ad0ff", flat: 0.22, width: 11, life: 0.4, delay: 0.08 });
+  if (step.title) shout(fx, step.title, step.color);
+}
+
 // The Aegis: a ring of pale gold where its face or edge strikes.
 const BASHES = { rap: [68, 116], edge: [84, 118], whirl: [96, 108], shove: [78, 100], crash: [62, 24] };
 
@@ -49,6 +63,94 @@ function bash(fx, move, count, x, y, dir) {
   burst(fx, x + dir * out, y + high, { count: step.sparks, color: "#ffc94a", speed: 260 * step.power, angle: dir > 0 ? 0 : Math.PI, fan: 2 });
   if (move === "crash") ring(fx, x + dir * out, y + 6, { radius: 150, color: "#ffd35a", flat: 0.22, width: 12, life: 0.45 });
   if (step.title) shout(fx, step.title, step.color);
+}
+
+// A bolt out of the sky onto (x, y). shape: which of five it is, so no two beside each
+// other are alike. In low quality, the plain stroke only.
+const SKY = "#bfe3ff", CORE = "#eaf8ff";
+
+function fromSky(fx, x, y, shape, big = 1, delay = 0) {
+  const top = y + 620;
+  const stroke = (from, to, width, color = SKY, late = 0) => bolt(fx, from, to, { color, width: width * big, life: 0.24, delay: delay + late });
+  const lean = [-110, 90, -40, 140, 20][shape % 5];
+  stroke([x + lean, top], [x, y], 5);
+  if (!fx.low) {
+    stroke([x + lean, top], [x, y], 2, CORE);
+    if (shape % 5 === 0) stroke([x + lean * 0.5, y + 310], [x - 110, y + 90], 2.5); // one fork
+    else if (shape % 5 === 1) [-80, 85].forEach((side) => stroke([x + lean * 0.35, y + 220], [x + side, y + 20], 2.5)); // split at the foot
+    else if (shape % 5 === 2) stroke([x - lean * 2.4, top - 60], [x, y], 3.5); // two that meet
+    else if (shape % 5 === 3) for (let n = 1; n <= 3; n++) stroke([x + (lean * n) / 4, y + (620 * n) / 4], [x + (lean * n) / 4 + (n % 2 ? 70 : -70), y + (620 * n) / 4 - 90], 1.8); // thorned
+    else [0.03, 0.07].forEach((late, n) => stroke([x + (n ? 60 : -60), top], [x, y], 2, CORE, late)); // it stutters
+  }
+  ring(fx, x, y + 6, { radius: 80 * big, color: SKY, flat: 0.24, width: 8 * big, life: 0.32, delay });
+  burst(fx, x, y + 40, { count: 22 * big, color: CORE, speed: 420 * big });
+}
+
+// The Axe of Zeus: what hangs about him, what falls on others, and its finisher.
+function zeus(fx, after, before, dt) {
+  const is = after.warrior, was = before.warrior;
+  const { x } = after;
+  const y = after.drawY;
+  // small sparks jumping round him
+  if (is.weapon === "zeus" && !is.dead && is.action?.name !== "zeus" && Math.random() < dt * (fx.low ? 3 : 9)) {
+    const from = [x + between(-32, 32), y + between(30, 170)];
+    bolt(fx, from, [from[0] + between(-30, 30), from[1] + between(-34, 34)], { color: SKY, width: 1.6, life: 0.09 });
+  }
+  // on every stroke that lands
+  if ((after.war.sparked ?? 0) > (before.war.sparked ?? 0) && after.war.smack) {
+    const { x: sx, y: sy } = after.war.smack;
+    ring(fx, sx, sy, { radius: 52, color: CORE, width: 8, life: 0.2 });
+    burst(fx, sx, sy, { count: 22, color: SKY, speed: 480 });
+    for (let n = 0; n < (fx.low ? 1 : 3); n++) bolt(fx, [sx, sy], [sx + between(-70, 70), sy + between(-60, 70)], { color: SKY, width: 2.2, life: 0.12 });
+  }
+  const fallen = (after.war.zaps ?? []).filter((z) => !(before.war.zaps ?? []).some((o) => o.id === z.id));
+  for (const z of fallen) {
+    fromSky(fx, z.x, z.y, z.id, z.great ? 1.15 : 1);
+    flash(fx, 0.3, "#dff0ff");
+  }
+  // taking it up: the sky goes dark, one bolt finds him, and does him no harm
+  const { anointed } = after.war;
+  if (anointed && anointed.id !== before.war.anointed?.id) {
+    [fx.dark, fx.darkLasts] = [1.3, 1.3];
+    fromSky(fx, x, y + 150, 2, 1.3, 0.15);
+    flash(fx, 0.45, "#e8f4ff");
+  }
+
+  const act = is.action;
+  if (act?.name !== "zeus") return;
+  const last = was.action?.name === "zeus" ? was.action.t : -1;
+  const at = (moment) => last < moment && act.t >= moment;
+  const { mark, floor, stand, t } = act;
+  if (at(0)) {
+    [fx.dark, fx.darkLasts] = [ZEUS.time, ZEUS.time];
+    flash(fx, 0.6, "#eaf8ff");
+    burst(fx, x, y + 100, { count: 46, color: CORE, speed: 520 });
+    ring(fx, x, y + 100, { radius: 130, color: SKY, width: 12, life: 0.35 });
+  }
+  if (at(ZEUS.look + 0.2)) fromSky(fx, mark - 260, floor, 1, 0.6);
+  if (at(ZEUS.look + 0.6)) fromSky(fx, mark + 280, floor, 3, 0.6);
+  // lightning round him all the way down
+  if (t >= ZEUS.sky && t < ZEUS.lands && Math.random() < dt * (fx.low ? 14 : 34)) {
+    const from = [x + between(-70, 70), y + between(20, 220)];
+    bolt(fx, from, [from[0] + between(-70, 70), from[1] + between(40, 160)], { color: SKY, width: 2.6, life: 0.12 });
+  }
+  if (at(ZEUS.sky)) fromSky(fx, stand, floor + ZEUS.high, 4, 0.8);
+  if (at(ZEUS.hit)) {
+    ring(fx, mark, floor + 104, { radius: 110, color: CORE, width: 12, life: 0.3 });
+    burst(fx, mark, floor + 104, { count: 40, color: SKY, speed: 520 });
+    fx.freeze = Math.max(fx.freeze, 0.1);
+  }
+  if (at(ZEUS.lands)) ring(fx, stand, floor + 6, { radius: 130, color: SKY, flat: 0.22, width: 11 });
+  // the lightning crawls down the haft while they stare
+  if (t >= ZEUS.push && t < ZEUS.bolt && Math.random() < dt * (fx.low ? 10 : 26)) bolt(fx, [mark, floor + 108], [mark + between(-50, 50), floor + between(30, 190)], { color: SKY, width: 1.8, life: 0.1 });
+  if (at(ZEUS.bolt)) {
+    fromSky(fx, mark, floor + 90, 1, 2);
+    fromSky(fx, mark, floor + 90, 2, 1.6, 0.05);
+    flash(fx, 0.7, "#eaf8ff");
+    fx.freeze = Math.max(fx.freeze, 0.18);
+    pillar(fx, mark, floor, { height: 800, color: "#9ad0ff", delay: 0, life: 0.8 });
+    ring(fx, mark, floor + 6, { radius: 320, color: SKY, flat: 0.22, width: 16, life: 0.7 });
+  }
 }
 
 const LANCES = { jab: 190, drive: 196, pierce: 228, joust: 200, skewer: 170 };
@@ -83,6 +185,7 @@ function storm(fx, move, count, x, y, dir) {
 }
 
 function stroke(fx, move, count, x, y, dir) {
+  if (CHOPS[move]) return chop(fx, move, count, x, y, dir);
   if (BASHES[move]) return bash(fx, move, count, x, y, dir);
   if (move === "discus" || move === "ricochet") return;
   if (BLOWS[move]) return heavy(fx, move, count, x, y, dir);
@@ -186,7 +289,7 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state, was }) {
     }
   };
   if (passed(0)) {
-    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT", wrath: "WRATH OF OLYMPUS", forge: "FORGE STORM", ricochet: "AEGIS RICOCHET", thousand: "THOUSAND CUTS" }[move], "#ffd35a");
+    shout(fx, { comet: "COMET OF ARES", phalanx: "PHALANX OF SPARTA", judgement: "TITAN'S JUDGEMENT", wrath: "WRATH OF OLYMPUS", olympian: "WRATH OF ZEUS", forge: "FORGE STORM", ricochet: "AEGIS RICOCHET", thousand: "THOUSAND CUTS" }[move], "#ffd35a");
     // (Thousand Cuts darkens the world itself, behind him: scene/compose.js)
     if (move !== "judgement" && move !== "thousand") [fx.dark, fx.darkLasts] = [1.6, 1.6];
     ring(fx, x, y + 6, { radius: 170, color: "#ffc94a", flat: 0.24, width: 12, life: 0.6 });
@@ -198,6 +301,11 @@ function ultimate(fx, move, { now, passed, x, y, dir, dt, state, was }) {
       flash(fx, 0.3, "#ffb04a");
       ring(fx, x, y + 120, { radius: 130, color: move === "forge" ? "#ff8a2a" : "#ffe9a8", width: 14, life: 0.35 });
     }
+    return;
+  }
+  if (move === "olympian") {
+    // the sky stays dark for as long as the bolts fall
+    if (passed(0)) [fx.dark, fx.darkLasts] = [2.6, 2.6];
     return;
   }
   if (move === "comet") {
@@ -326,6 +434,7 @@ export function direct(fx, before, after, dt) {
   const dir = after.facing < 0 ? -1 : 1;
 
   execution(fx, after, before, dt);
+  zeus(fx, after, before, dt);
   // the thrown trophy trails fire, and breaks the ground where it lands
   const flung = after.war.flung;
   if (flung) {

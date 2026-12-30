@@ -24,6 +24,7 @@ import { STANCE } from "./spartan/moves";
 import { STEP } from "./spartan/weapons";
 import { viewOf, zoomFor } from "./camera/zoom";
 import { EXECUTE, leapOf, SWORD, ULTIMATES } from "./spartan/combos";
+import { heightOf, stoopZeus, ZEUS } from "./spartan/zeus";
 import { distanceOf, IMPALE, riseOf, stoopOf } from "./spartan/impale";
 import { direct } from "./effects/director";
 import { drawFx } from "./effects/draw";
@@ -140,6 +141,8 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   qualityRef.current = settings.quality;
   const lessonRef = useRef(null); // how to take a weapon, shown over it until he has done so once
   lessonRef.current = untaught ? { buttons: settings.actions } : null;
+  const calmRef = useRef(settings.calm);
+  calmRef.current = settings.calm;
   const canvasRef = useRef(null); // the effects are painted here, outside React
 
   const show = (next) => {
@@ -178,6 +181,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     let painted = false, skip = false, told = 0;
     let seen = null, savour = 0; // the last weapon taken, and the slow moment left
     let won = null, glory = 0; // the same, for the first victory
+    let seenSky = !isNew("sky"), watched = false; // he has watched the finisher of the Axe of Zeus before
     let broke = null, stopped = 0; // and for a blow turned by the shield
     let finished = null, lingered = 0; // and for the last blow of the Forge Storm
 
@@ -254,6 +258,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       // a device that cannot keep up is given less to draw
       const { low, half } = govern(frameTime, qualityRef.current);
       fx.low = low;
+      fx.calm = calmRef.current;
       last = now;
 
       let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite, intro } = state;
@@ -347,8 +352,9 @@ export default function Game({ practice, weapon = "sword", first = false, settin
 
       // Finishing a boss, he faces him and does not wander.
       const executing = warrior.action?.name === "execute";
+      const sky = warrior.action?.name === "zeus" ? warrior.action : null;
       const impaling = warrior.action?.name === "impale";
-      if (executing || impaling) [move, dir] = [0, warrior.action.dir];
+      if (executing || impaling || sky) [move, dir] = [0, warrior.action.dir];
       if (warrior.action?.name === "kick" || warrior.annoyed > 0) move = 0; // he stands to do it
       // A great blow takes him where it will, still facing the one who dealt it.
       const { knock } = warrior;
@@ -370,7 +376,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       if (warrior.step) [move, boost] = [-dir, STEP.speed]; // back, still facing them
       facing = ease(facing, dir, 30, dt); // a quick turn
 
-      if (grounded && !windup && !trip && !knock && !ULTIMATES.has(stroke) && !executing && !impaling && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
+      if (grounded && !windup && !trip && !knock && !ULTIMATES.has(stroke) && !executing && !impaling && !sky && held.has("ArrowUp") && !crouching && !barrierAt(x, y, 280)) windup = WINDUP;
       if (windup) {
         windup -= dt;
         if (windup <= 0) {
@@ -382,8 +388,10 @@ export default function Game({ practice, weapon = "sword", first = false, settin
 
       // The camera stands back for a crowd, and moves in when the Warlord is upon him (camera/zoom.js).
       const giant = near.some((f) => f.kind === "champion" && Math.abs(f.x - x) < 430);
-      const wanted = glory > 0 ? 1.45 : walking ? 1 : zoomFor({ troops: near.length, giant });
-      zoom = zoom === null ? wanted : ease(zoom, wanted, glory > 0 ? 9 : 2, dt);
+      // close in while the two are face to face
+      const near2 = sky && sky.t > ZEUS.lands && sky.t < ZEUS.pull;
+      const wanted = near2 ? 1.75 : sky ? 1.05 : glory > 0 ? 1.45 : walking ? 1 : zoomFor({ troops: near.length, giant });
+      zoom = zoom === null ? wanted : ease(zoom, wanted, near2 ? 7 : glory > 0 ? 9 : 2, dt);
       const viewWidth = sceneWidth / zoom;
 
       // Across: walls, ledges and wood stop him unless he is high enough.
@@ -415,6 +423,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
         x = spear.t > IMPALE.jump ? mark : ease(x, mark, 14, dt);
       }
 
+      if (sky && sky.t >= ZEUS.vanish) x = sky.stand;
       // Up and down.
       const floor = floorAt(x);
       if (grounded && floor >= y - STEP_UP) {
@@ -443,6 +452,13 @@ export default function Game({ practice, weapon = "sword", first = false, settin
         if (grounded && height > 2) grounded = false;
         else if (!grounded && height <= 2) [grounded, land] = [true, 1];
       }
+      // out of the sky, and down beside him
+      if (sky && sky.t >= ZEUS.vanish) {
+        const height = heightOf(sky.t);
+        [y, vy] = [floorAt(x) + height, 0];
+        if (grounded && height > 2) grounded = false;
+        else if (!grounded && height <= 2) [grounded, land] = [true, 1];
+      }
       // Step exactly as far as the body travels, so the feet never skate.
       const stride = mix(mix(GAIT.walk.stride, GAIT.crouch.stride, crouch), GAIT.run.stride, run);
       const stance = mix(mix(GAIT.walk.stance, GAIT.crouch.stance, crouch), GAIT.run.stance, run);
@@ -451,7 +467,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
 
       walk = ease(walk, grounded ? Math.min(1, Math.abs(vx) / (speed * 0.7)) : 0, 14, dt);
       const down = warrior.dead || (trip?.kind === "fall" && trip.t < 1.15); // on the ground after a fall
-      const dip = Math.max(crouching || down ? 1 : 0, warrior.pickup > 0 ? 0.8 : 0, executing ? stoop(warrior.action.t) : 0, impaling ? stoopOf(warrior.action.t) : 0, stroke ? braced(stroke, phase) : 0, windup ? 0.55 : 0, land * 0.6);
+      const dip = Math.max(crouching || down ? 1 : 0, warrior.pickup > 0 ? 0.8 : 0, executing ? stoop(warrior.action.t) : 0, impaling ? stoopOf(warrior.action.t) : 0, sky ? stoopZeus(sky.t) : 0, stroke ? braced(stroke, phase) : 0, windup ? 0.55 : 0, land * 0.6);
       crouch = ease(crouch, dip, windup ? 30 : 13, dt);
       air = ease(air, grounded ? 0 : 1, 12, dt);
       time += dt;
@@ -473,12 +489,13 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       }
 
       slope = ease(slope, grounded ? slopeAt(x) * facing : 0, 10, dt);
-      lift = ease(lift, Math.max(0, drawY - 50) * 0.85, 5, dt); // rise with him up a mountain
+      // (the view does not follow him up into the sky: it waits where he will land)
+      lift = ease(lift, Math.max(0, (sky ? sky.floor : drawY) - 50) * 0.85, 5, dt); // rise with him up a mountain
 
       wind = ease(wind, Math.min(1, Math.abs(vx) / 130), 3, dt); // lifts his scarf
 
       // Fresh copies, which the war may change.
-      warrior = { ...warrior };
+      warrior = { ...warrior, canSkip: seenSky };
       war = { ...war, holding: Boolean(intro && !intro.released), lite: fx.low, waves: [...war.waves], foes: war.foes.map((f) => ({ ...f })) };
       updateBattle(war, warrior, dt, { x, y: drawY, facing, viewWidth, crouch });
       // no one falls in practice
@@ -487,10 +504,14 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       // The camera follows, showing a little more of what lies ahead.
       const target = x - viewWidth * (0.5 - 0.08 * facing);
       camera = camera === null ? x - viewWidth / 2 : walking ? camera
+        : sky ? ease(camera, (sky.mark + sky.stand) / 2 - viewWidth / 2, 8, dt)
         // the first victory is framed with both of them in it (quickly, though time is slow)
         : glory > 0 ? ease(camera, (x + war.finale.x) / 2 - viewWidth / 2, 30, dt)
         : ease(camera, target, 4, dt);
 
+      // once it has been seen through, a second press may skip it
+      if (warrior.action?.name === "zeus" && warrior.action.t > ZEUS.bolt) [watched] = [true, learnt("sky")];
+      else if (watched && !warrior.action) seenSky = true;
       const before = state;
       state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite, intro };
       [...spartanSounds(before, state), ...warSounds(before.war, war)].forEach((name) => sfx.play(name));
@@ -551,7 +572,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   }, [found]);
   // What each weapon can do is said once, the first time it is in his hand; and the sword's
   // when he has first been hurt by a blow the shield would have stopped.
-  const lessons = held === "hammer" ? "hurl" : held === "aegis" ? "bounce" : held === "twins" ? "step keep" : held === "spear" ? "run" : unguarded && !man.war.first ? "guard" : "";
+  const lessons = held === "zeus" ? "zeus" : held === "hammer" ? "hurl" : held === "aegis" ? "bounce" : held === "twins" ? "step keep" : held === "spear" ? "run" : unguarded && !man.war.first ? "guard" : "";
   // (after its name, which is written large across the same place, has gone)
   const named = Boolean(found);
   useEffect(() => {
@@ -570,7 +591,8 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     return () => clearTimeout(done);
   }, [tip]);
   const near = untaught && man.war.gear.some((g) => Math.abs(g.x - man.x) < 300);
-  const hint = dead ? null : lesson ?? tip ?? null;
+  // the Warlord kneels before the Axe of Zeus
+  const hint = dead ? null : man.war.press && !man.warrior.action ? "finish" : lesson ?? tip ?? null;
   deadRef.current = dead;
   const { kills, level } = man.war;
   useEffect(() => keepBest(kills, level), [kills, level]);

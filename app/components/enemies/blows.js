@@ -16,7 +16,7 @@ const holdsShield = (warrior) => (weaponOf(warrior).aegis ? !warrior.thrown : !w
 // Returns what it met: "shield", "turned" (a shield raised at the last moment), "flesh", or nothing.
 export function blow(war, warrior, foe, { x, y, dir }, { heavy = false, from = foe.x, force = 1, low = false, under = false, great = false, driven = false } = {}) {
   // nothing touches him as he finishes a boss or looses an ultimate
-  if (warrior.action?.name === "execute" || warrior.action?.name === "impale" || ULTIMATES.has(warrior.action?.move)) return;
+  if (warrior.action?.name === "execute" || warrior.action?.name === "impale" || warrior.action?.name === "zeus" || ULTIMATES.has(warrior.action?.move)) return;
   if (untouchable(warrior)) return; // stepping clear
   if (warrior.knock && warrior.knock.kind !== "slide") return; // already down: let him get up
   const facing = Math.sign(from - x) === dir;

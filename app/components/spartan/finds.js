@@ -33,6 +33,15 @@ export function dropFinds(war, warrior, fallen, count) {
   for (const foe of fallen) {
     kills += 1;
     const sure = kills === SURE || Boolean(ENEMIES[foe.kind].tough);
+    // the Axe of Zeus: the first Warlord he beats always leaves it, later ones one in three
+    if (ENEMIES[foe.kind].tough) {
+      war.warlords = (war.warlords ?? 0) + 1;
+      const has = warrior.weapon === "zeus" || war.gear.some((g) => g.weapon === "zeus");
+      if (!has && (war.warlords === 1 || Math.random() < 1 / 3)) {
+        war.gear = [...war.gear, lie(war, "zeus", landing(foe.x), 190)];
+        continue;
+      }
+    }
     if (!sure && (kills < SURE || Math.random() >= CHANCE)) continue;
     const choice = FOUND.filter((kind) => kind !== warrior.weapon && !war.gear.some((g) => g.weapon === kind));
     if (!choice.length) continue;
@@ -65,6 +74,11 @@ export function updateFinds(war, warrior, dt, { x, y, crouch }) {
   if (under.weapon === "aegis") {
     warrior.dropped = warrior.dropped.filter((d) => d.kind !== "shield");
     warrior.shield = SHIELD;
+  }
+  // the sky greets whoever takes up the axe
+  if (under.weapon === "zeus") {
+    warrior.raise = 1.3;
+    war.anointed = { id: left.id, x: under.x };
   }
   Object.assign(warrior, { weapon: under.weapon, taking: null, took: true, chain: 0, step: null, spark: 0, storm: 0, found: { id: left.id, name: weaponOf({ weapon: under.weapon }).name } });
 }

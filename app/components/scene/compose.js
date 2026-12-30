@@ -14,6 +14,8 @@ import { spartanPose, STANCE } from "../spartan/moves";
 import Spartan from "../spartan/Spartan";
 import FoundScene, { FoundNames } from "../spartan/FoundScene";
 import ThrownWeapon from "../spartan/Thrown";
+import SkyAxe from "../spartan/SkyAxe";
+import { unseen } from "../spartan/zeus";
 import { CometFlame, Phalanx, SkySword, ThrownSpear } from "../spartan/Ultimates";
 
 export const SCALE = 0.75; // size of the man in the scene
@@ -65,6 +67,9 @@ export function composeScene(man, width) {
     </g>
   );
 
+  // gone in a flash, until he comes down again
+  const gone = man.warrior.action?.name === "zeus" && unseen(man.warrior.action.t);
+
   const art = (
     <g>
       <RoadObstacles camera={camera} width={view.width} lift={man.lift} />
@@ -76,7 +81,8 @@ export function composeScene(man, width) {
       {cuts && <rect x="-200" y={view.top - 200} width={view.width + 400} height="2400" fill="#14061c" opacity={0.68 * Math.max(0, Math.min(1, (cuts.at - 0.11) * 12, (1 - cuts.at) * 7))} />}
       {flashes && (man.lite ? [1] : [1, 2, 3]).map((n) => <g key={`f${n}`} transform={`translate(${flashes.offset - Math.sign(flashes.to - flashes.from) * Math.min(n * 48, Math.abs(flashes.offset - flashes.from))} 0)`} opacity={0.45 - n * 0.1}>{hero}</g>)}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
-      {cuts ? <g transform={`translate(${cuts.offset} 0)`}>{hero}</g> : hero}
+      {gone ? null : cuts ? <g transform={`translate(${cuts.offset} 0)`}>{hero}</g> : hero}
+      {man.warrior.action?.name === "zeus" && <SkyAxe action={man.warrior.action} camera={camera} ground={ground} />}
       {man.warrior.annoyed > 0 && !man.warrior.dead && (
         <g transform={`translate(${x + forward * 26} ${pelvisY - 98}) scale(${1 + Math.sin(man.time * 20) * 0.14})`} fill="none" strokeLinecap="round">
           <path d="M-10 -3 Q-3 -3 -3 -10 M3 -10 Q3 -3 10 -3 M10 3 Q3 3 3 10 M-3 10 Q-3 3 -10 3" stroke="#3a0a08" strokeWidth="6" />
