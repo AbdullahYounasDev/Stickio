@@ -13,3 +13,5 @@ export const SUIT_PRICES = [
   { id: "ice", name: "Ice Warrior", price: 800 },
   { id: "gold", name: "Golden King", price: 1500 },
 ];
+// Not for sale: it is his when he has beaten the Warlord so many times.
+export const PRIZE_SUIT = { id: "zeus", name: "Son of Zeus", warlords: 3 };

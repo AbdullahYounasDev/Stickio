@@ -384,7 +384,7 @@ export function spartanPose(base, man) {
   // While a javelin is in his hand it is no longer in the case.
   // the other blade: not while that hand is at the axe or the javelin, nor when both are lost
   const off = twins && has("sword") && !dead && !["execute", "impale", "hurl", "javelin"].includes(action?.name) && !man.warrior.trophy ? offAngle : null;
-  return { pose, gear: { aegis, sink, twist, snap, off, heat: twins ? man.warrior.storm : 0, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+  return { pose, gear: { suit: man.warrior.suit, lite: man.lite, calm: man.calm, aegis, sink, twist, snap, off, heat: twins ? man.warrior.storm : 0, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
     front: action?.name === "zeus" || (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

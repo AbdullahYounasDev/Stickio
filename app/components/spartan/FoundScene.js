@@ -18,6 +18,8 @@ const PLANTED = {
   sword: <g transform="translate(0 -62) rotate(186)"><Sword /></g>,
 };
 
+const APART = 320; // the longest name is about this wide
+
 const seen = (gear, camera, width) => gear.filter((g) => g.x > camera - 120 && g.x < camera + width + 120);
 
 // The weapon and its glow, behind the fighters. ground: screen height of world level 0.
@@ -61,8 +63,13 @@ function Lesson({ buttons, time }) {
 
 // Its name, and how far he is to taking it: in front of everyone, and higher than his head.
 // lesson: he has never taken one, so show him how ({ buttons }: he plays with the ones on the screen).
-export function FoundNames({ gear, taking, camera, width, ground, lesson, time }) {
-  return seen(gear, camera, width).map((g) => {
+export function FoundNames({ gear, taking, camera, width, ground, lesson, time, at }) {
+  // two lying close together would write over each other: of those, only the nearer is named
+  const named = [];
+  for (const g of seen(gear, camera, width).sort((a, b) => Math.abs(a.x - at) - Math.abs(b.x - at))) {
+    if (!named.some((o) => Math.abs(o.x - g.x) < APART)) named.push(g);
+  }
+  return named.map((g) => {
     const held = taking?.id === g.id ? Math.min(1, taking.t / TAKING) : 0;
     return (
       <g key={g.id} transform={`translate(${g.x - camera} ${ground - g.y - 232})`} fontFamily="Georgia, serif" fontWeight="bold" textAnchor="middle" paintOrder="stroke" stroke={INK} strokeWidth="5">

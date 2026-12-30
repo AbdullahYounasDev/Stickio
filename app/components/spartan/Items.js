@@ -13,18 +13,18 @@ import { STONE_LOOKS } from "./StoneLooks";
 import { stonesBetween } from "./stones";
 
 const LOOK = {
-  shield: () => <ShieldFront turn={13} />,
+  shield: ({ suit }) => <ShieldFront suit={suit} turn={13} />,
   sword: ({ weapon }) => (weapon === "zeus" ? <g transform="translate(0 36)"><ZeusAxe /></g>
     : weapon === "hammer" ? <g transform="translate(0 34)"><Hammer /></g>
     : weapon === "spear" ? <g transform="translate(0 46)"><LongSpear /></g>
     : weapon === "twins" ? <g transform="translate(0 28)"><g transform="rotate(-34)"><TwinBlade /></g><g transform="rotate(34) scale(-1 1)"><TwinBlade /></g></g>
     : <g transform="translate(0 36)"><Sword /></g>),
-  helmet: () => <Helmet />,
+  helmet: ({ suit }) => <Helmet suit={suit} />,
   case: ({ javelins }) => <CaseBody count={javelins} />,
 };
 
 // ground: screen height of world level 0. A ring round each thing drains until it returns.
-export function DroppedItems({ dropped, javelins, camera, ground, time }) {
+export function DroppedItems({ dropped, javelins, camera, ground, time, suit }) {
   return dropped.map((item) => {
     const Look = item.broken ? BrokenShield : LOOK[item.kind];
     const x = item.x - camera;
@@ -34,7 +34,7 @@ export function DroppedItems({ dropped, javelins, camera, ground, time }) {
     return (
       <g key={item.id}>
         <g transform={`translate(${x} ${y}) scale(0.75) rotate(${item.angle})`} strokeLinecap="round">
-          <Look javelins={javelins} weapon={item.weapon} />
+          <Look javelins={javelins} weapon={item.weapon} suit={suit} />
         </g>
         {item.age > 0.8 && !item.broken && (
           <g transform={`translate(${x} ${y - 66 + bob})`} fill="none" strokeLinecap="round">

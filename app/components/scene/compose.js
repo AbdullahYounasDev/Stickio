@@ -76,7 +76,7 @@ export function composeScene(man, width) {
       <RoadObstacles camera={camera} width={view.width} lift={man.lift} />
       <FoundScene gear={man.war.gear} camera={camera} width={view.width} ground={ground} time={man.time} />
       <BattleScene war={man.war} camera={camera} width={view.width} ground={ground} time={man.time} />
-      {man.war.charge && <Phalanx charge={man.war.charge} camera={camera} ground={ground} time={man.time} scale={SCALE} lite={man.lite} />}
+      {man.war.charge && <Phalanx suit={man.warrior.suit} charge={man.war.charge} camera={camera} ground={ground} time={man.time} scale={SCALE} lite={man.lite} />}
       {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : storm ? 24 : 40)} 0)`} opacity={storm ? 0.34 - n * 0.09 : 0.5 - n * 0.09}>{hero}</g>)}
       {/* the world goes dark around him; he does not */}
       {cuts && <rect x="-200" y={view.top - 200} width={view.width + 400} height="2400" fill="#14061c" opacity={0.68 * Math.max(0, Math.min(1, (cuts.at - 0.11) * 12, (1 - cuts.at) * 7))} />}
@@ -93,8 +93,8 @@ export function composeScene(man, width) {
       {/* those that have found him are drawn over him */}
       <Spears spears={man.war.spears.filter((s) => s.in)} camera={camera} ground={ground} />
       <Stones broken={man.war.broken} camera={camera} width={view.width} ground={ground} />
-      <DroppedItems dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={ground} time={man.time} />
-      {!SCENES.has(man.warrior.action?.name) && <FoundNames gear={man.war.gear} taking={man.warrior.taking} camera={camera} width={view.width} ground={ground} lesson={man.lesson} time={man.time} />}
+      <DroppedItems suit={man.warrior.suit} dropped={man.warrior.dropped} javelins={man.warrior.javelins} camera={camera} ground={ground} time={man.time} />
+      {!SCENES.has(man.warrior.action?.name) && !man.warrior.dead && <FoundNames at={man.x} gear={man.war.gear} taking={man.warrior.taking} camera={camera} width={view.width} ground={ground} lesson={man.lesson} time={man.time} />}
       {man.war.wrath && <ThrownSpear wrath={man.war.wrath} camera={camera} ground={ground} />}
       {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
       <ThrownWeapon thrown={man.warrior.thrown} camera={camera} ground={ground} time={man.time} />

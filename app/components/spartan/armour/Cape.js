@@ -1,9 +1,10 @@
-import { BRONZE, CRIMSON, CRIMSON_DARK, INK } from "../palette";
+import { kit } from "../suits";
 
 // The red cloak, pinned at the shoulder. It hangs heavy when he stands and streams when he runs.
-export default function Cape({ time, wind }) {
-  const out = 16 + wind * 66;
-  const hem = 100 - wind * 48;
+export default function Cape({ time, wind, suit }) {
+  const { ink: INK, bronze: BRONZE, cape: CRIMSON, capeDark: CRIMSON_DARK, capeLength: long = 1, capeFlare: flare = 0 } = kit(suit);
+  const out = 16 + wind * 66 + flare;
+  const hem = (100 - wind * 48) * long;
   const wave = (n) => Math.sin(time * (5 + wind * 4) - n) * (2 + wind * 8);
   return (
     <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round">

@@ -1,7 +1,7 @@
 // His coins, kept in this browser. Saved the moment they are earned, so that closing the tab
 // loses nothing. Missing or broken data counts as an empty purse; where the browser will not
 // save, they are kept for as long as the page is open.
-import { DAILY, SUIT_PRICES } from "./prices";
+import { DAILY, PRIZE_SUIT, SUIT_PRICES } from "./prices";
 
 const KEY = "stickio-coins";
 let held = null; // the purse, once the browser has refused to save it
@@ -9,7 +9,8 @@ let held = null; // the purse, once the browser has refused to save it
 const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 const clean = (saved) => {
   const purse = saved && typeof saved === "object" && !Array.isArray(saved) ? saved : {};
-  return { ...purse, coins: whole(purse.coins), day: typeof purse.day === "string" ? purse.day : "", owned: Array.isArray(purse.owned) ? purse.owned : [] };
+  return { ...purse, coins: whole(purse.coins), day: typeof purse.day === "string" ? purse.day : "", owned: Array.isArray(purse.owned) ? purse.owned : [],
+    wearing: typeof purse.wearing === "string" ? purse.wearing : "hoplite", warlords: whole(purse.warlords) };
 };
 
 export function readPurse() {
@@ -41,6 +42,36 @@ export function daily(day = today()) {
   if (purse.day === day) return 0;
   keep({ ...purse, day, coins: purse.coins + DAILY });
   return DAILY;
+}
+
+// Is this suit his?
+export const has = (id, purse = readPurse()) => id === "hoplite" || (id === PRIZE_SUIT.id ? purse.warlords >= PRIZE_SUIT.warlords : purse.owned.includes(id));
+
+// The suit he has on.
+export function worn(purse = readPurse()) {
+  return has(purse.wearing, purse) ? purse.wearing : "hoplite";
+}
+
+export function wear(id) {
+  const purse = readPurse();
+  return has(id, purse) ? keep({ ...purse, wearing: id }) : purse;
+}
+
+// Buys it and puts it on. Nothing happens if it is his already or he cannot pay, so a
+// second tap never pays twice and the coins never go below nothing.
+export function buy(id) {
+  const purse = readPurse(), suit = SUIT_PRICES.find((s) => s.id === id);
+  if (!suit || has(id, purse) || purse.coins < suit.price) return false;
+  keep({ ...purse, coins: purse.coins - suit.price, owned: [...purse.owned, id], wearing: id });
+  return true;
+}
+
+// Is there a suit he has the coins for and has not bought?
+export const canBuy = (purse = readPurse()) => SUIT_PRICES.some((s) => !purse.owned.includes(s.id) && purse.coins >= s.price);
+
+export function beatWarlord() {
+  const purse = readPurse();
+  keep({ ...purse, warlords: purse.warlords + 1 });
 }
 
 // The next suit to save for, and how far off it is. null: he has them all.

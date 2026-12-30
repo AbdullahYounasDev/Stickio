@@ -1058,3 +1058,195 @@ main {
 .earned span {
   opacity: 0.85;
 }
+
+/* the day's gift: off to the side, under the buttons, clear of the fight and the lessons */
+.daily-gift {
+  position: fixed;
+  z-index: 3;
+  right: 12px;
+  top: 62px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  font: bold clamp(12px, 3.4vh, 17px) Georgia, serif;
+  letter-spacing: 1px;
+  color: #ffd35a;
+  background: rgba(28, 12, 6, 0.75);
+  border: 1px solid #e8b84a;
+  border-radius: 20px;
+  pointer-events: none;
+}
+
+.daily-gift i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff2b0, #ffc93c 55%, #a86d0c);
+}
+
+.select .suits {
+  position: relative;
+}
+
+.suits .dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff5a3c;
+  box-shadow: 0 0 0 2px #14061c;
+}
+
+/* the suit shop */
+.shop {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5vh;
+  padding: 2vh 2vw;
+  overflow: auto;
+  touch-action: pan-y;
+  color: #fff;
+}
+
+.shop header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.shop h1 {
+  font-size: clamp(18px, 5vh, 32px);
+  font-weight: normal;
+  letter-spacing: 6px;
+}
+
+.shop .coins {
+  min-width: 80px;
+  justify-content: flex-end;
+  font-size: clamp(15px, 4vh, 22px);
+}
+
+.shop button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.shop header .options,
+.shop .deal {
+  padding: 6px 18px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 22px;
+}
+
+.stall {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 2vw;
+}
+
+.stall figure {
+  width: 34%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1vh;
+  min-height: 0;
+}
+
+.stall figure svg {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border-radius: 14px;
+}
+
+.stall figcaption {
+  font-size: clamp(10px, 2.8vh, 14px);
+  text-align: center;
+}
+
+.shop .deal {
+  min-width: 70%;
+  color: #160d05;
+  background: #ffd35a;
+  border-color: #ffd35a;
+  font-weight: bold;
+}
+
+.shop .deal:disabled {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.25);
+  cursor: default;
+}
+
+.rack {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 1.2vh 1vw;
+}
+
+.rack .card {
+  width: auto;
+  min-height: 0;
+}
+
+.rack .card svg {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.rack .card.chosen {
+  border-color: #ffd35a;
+  box-shadow: 0 0 0 2px #ffd35a;
+}
+
+.rack .card b {
+  font-size: clamp(10px, 2.9vh, 15px);
+  letter-spacing: 1px;
+}
+
+.rack .card span {
+  padding-bottom: 4px;
+}
+
+/* a short flash on buying; with "Less flashing", only a faint warm glow */
+.bought {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: #fff3c4;
+  opacity: 0;
+  animation: bought 0.45s ease-out;
+}
+
+.bought.calm {
+  background: #ffd35a;
+  animation: bought-calm 1.2s ease-in-out;
+}
+
+@keyframes bought {
+  15% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes bought-calm {
+  50% {
+    opacity: 0.1;
+  }
+}

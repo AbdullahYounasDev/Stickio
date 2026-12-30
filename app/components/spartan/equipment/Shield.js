@@ -1,11 +1,12 @@
-import { BRONZE, BRONZE_DARK, BRONZE_LIGHT, CRIMSON, CRIMSON_DARK, INK, LEATHER, WOOD } from "../palette";
+import { kit } from "../suits";
 
 // The aspis, a deep round shield. He carries it turned to the enemy, so from where we
 // stand we see it from the side: a curved bowl, its painted face mostly pointing ahead.
 // (0, 0) is the middle of the rim and x points towards the enemy.
 
 // depth: how far the bowl swells forward. turn: how much of the face shows (half its width).
-export function ShieldFront({ turn = 11 }) {
+export function ShieldFront({ turn = 11, suit }) {
+  const { ink: INK, bronze: BRONZE, bronzeDark: BRONZE_DARK, bronzeLight: BRONZE_LIGHT, leather: LEATHER, field: CRIMSON, fieldDark: CRIMSON_DARK } = kit(suit);
   const t = turn;
   const depth = t + 15;
   return (
@@ -27,7 +28,8 @@ export function ShieldFront({ turn = 11 }) {
 }
 
 // The hollow inside, which you see when the shield arm is on the far side of him.
-export function ShieldInside() {
+export function ShieldInside({ suit }) {
+  const { ink: INK, bronze: BRONZE, bronzeDark: BRONZE_DARK, bronzeLight: BRONZE_LIGHT, leather: LEATHER, wood: WOOD } = kit(suit);
   return (
     <g>
       <path d="M2 -41 C34 -36 34 36 2 41 Z" fill={BRONZE_DARK} stroke={INK} strokeWidth="2.5" />
@@ -42,7 +44,8 @@ export function ShieldInside() {
 }
 
 // Cracks that spread as it takes blows. wear: 0 sound, 1 cracked, 2 nearly gone.
-export function Cracks({ wear }) {
+export function Cracks({ wear, suit }) {
+  const { ink: INK } = kit(suit);
   if (!wear) return null;
   return (
     <g fill="none" stroke={INK} strokeWidth="2.5" strokeLinejoin="round">
@@ -53,7 +56,8 @@ export function Cracks({ wear }) {
 }
 
 // The two halves of a broken one, lying where they fell.
-export function BrokenShield() {
+export function BrokenShield({ suit }) {
+  const { ink: INK, bronze: BRONZE, field: CRIMSON } = kit(suit);
   return (
     <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round" fill={BRONZE}>
       <path d="M-13 -46 C14 -40 16 -20 10 -6 L1 -13 L-8 -4 L-14 -10 Z" transform="translate(-7 -6) rotate(-14)" />
@@ -64,7 +68,8 @@ export function BrokenShield() {
 }
 
 // The bronze band the forearm passes through. Drawn over the forearm, across the bone.
-export function ArmStrap() {
+export function ArmStrap({ suit }) {
+  const { ink: INK, bronze: BRONZE, bronzeDark: BRONZE_DARK } = kit(suit);
   return (
     <g>
       <rect x="-10" y="-7" width="20" height="14" rx="5" fill={BRONZE} stroke={INK} strokeWidth="2" />
@@ -75,5 +80,5 @@ export function ArmStrap() {
 
 // drawn once, then stamped (see scene/paintTree)
 // the front turns smoothly as it is raised: whole degrees are near enough
-ShieldFront.still = ({ turn = 11 }) => `${Math.round(turn)}`;
+ShieldFront.still = ({ turn = 11, suit }) => `${Math.round(turn)} ${suit}`;
 ShieldInside.still = Cracks.still = BrokenShield.still = ArmStrap.still = true;

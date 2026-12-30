@@ -9,8 +9,8 @@ import LongSpear from "./equipment/LongSpear";
 const GOLD = "#ffd35a";
 
 // Ghosts of the old Spartans charge out of him, both ways. One is drawn; the rest copy it.
-export function Phalanx({ charge, camera, ground, time, scale, lite }) {
-  const man = { walk: 1, crouch: 0, air: 0, cycle: (time * 2.6) % 1, time, run: 1, spread: STANCE, warrior: { ...WARRIOR, run: 1, power: 1 } };
+export function Phalanx({ charge, camera, ground, time, scale, lite, suit }) {
+  const man = { walk: 1, crouch: 0, air: 0, cycle: (time * 2.6) % 1, time, run: 1, spread: STANCE, warrior: { ...WARRIOR, run: 1, power: 1, suit } };
   const { pose: stance, height } = makePose(man);
   const { pose, gear } = spartanPose(stance, man);
   const fade = Math.min(1, (1 - charge.at) * 6);

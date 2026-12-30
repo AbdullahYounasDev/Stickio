@@ -8,7 +8,7 @@ import { Pad, useMusic } from "./Controls";
 import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
 import { flyCoins } from "./coins/fly";
-import { daily, earn, readPurse } from "./coins/purse";
+import { beatWarlord, daily, earn, readPurse, worn } from "./coins/purse";
 import Hint from "./menu/Hint";
 import { introDone, isNew, keepBest, learnt, readBest } from "./menu/records";
 import { hintOf, INTRO, updateIntro } from "./intro";
@@ -118,7 +118,7 @@ function stoop(t) {
 
 // first: a new player's journey. He starts just off the left of the screen, to walk on.
 const opening = (practice, weapon, first) => ({
-  ...START, warrior: { ...WARRIOR, weapon }, war: { ...BATTLE, practice },
+  ...START, warrior: { ...WARRIOR, weapon, suit: worn() }, war: { ...BATTLE, practice },
   ...(first && { intro: INTRO, camera: START.x + 40, war: { ...BATTLE, first: true, holding: true, wait: 4 } }),
 });
 
@@ -150,6 +150,14 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   const gained = useRef(0); // and what this life has brought him
   const counterRef = useRef(null);
   const flightRef = useRef(null);
+  const [gift, setGift] = useState(0); // the day's gift, while it is being announced
+  const giftRef = useRef(null);
+  const takeGift = () => {
+    const got = practice ? 0 : daily();
+    if (got) setGift(got);
+    setCoins(readPurse().coins);
+    return got;
+  };
 
   const show = (next) => {
     if (next === screenRef.current) return;
@@ -172,9 +180,17 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   useEffect(() => {
     setBefore(readBest());
     setUntaught(isNew("take"));
-    if (!practice) gained.current += daily();
-    setCoins(readPurse().coins);
+    gained.current += takeGift();
   }, []);
+  // the gift is shown for a moment, off to the side, and its coins fly to the counter
+  useEffect(() => {
+    if (!gift) return;
+    const box = giftRef.current?.getBoundingClientRect();
+    if (box) flyCoins(flightRef.current, [box.left + 14, box.top + box.height / 2], counterRef.current, 4);
+    sfx.play("coin");
+    const done = setTimeout(() => setGift(0), 2000);
+    return () => clearTimeout(done);
+  }, [gift]);
 
   useEffect(() => {
     let sceneWidth = 1000;
@@ -318,11 +334,10 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       }
       // Rising again after a defeat.
       if (warrior.dead && keys.delete("Revive")) {
-        warrior = { ...WARRIOR, spent: warrior.spent };
+        warrior = { ...WARRIOR, spent: warrior.spent, suit: warrior.suit };
         [intro, glory] = [null, 0];
         setBefore(readBest());
-        gained.current = practice ? 0 : daily(); // (the day may have turned)
-        setCoins(readPurse().coins);
+        gained.current = takeGift(); // (the day may have turned)
         // the battle starts again, a little easier than where he fell
         const heat = heatAfterFall(war.heat);
         war = { ...BATTLE, heat, level: 1 + Math.floor(heat), deaths: war.deaths + 1, broken: war.broken }; // smashed stays smashed
@@ -513,6 +528,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
         const total = war.pay.reduce((sum, p) => sum + p.amount, 0);
         gained.current += total;
         setCoins(earn(total));
+        if (war.pay.some((p) => p.kind === "champion")) beatWarlord();
         const view = viewOf(zoom, sceneWidth, GROUND);
         const s = window.innerHeight / view.height;
         for (const p of war.pay) flyCoins(flightRef.current, [(p.x - (camera ?? x - viewWidth / 2)) * s, (GROUND + lift - p.y - view.top) * s], counterRef.current, fx.low ? 3 : 4);
@@ -541,6 +557,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       skip = half && !skip;
       if (!skip) {
         state.lite = fx.low;
+        state.calm = fx.calm;
         paint();
         paintScene();
         // The bars and numbers need not change sixty times a second.
@@ -635,6 +652,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     {settings.actions && <Pad keys={keys} warrior={man.warrior} hint={hint ?? (near ? "take" : null)} />}
     {screen && <GameMenu screen={screen} settings={settings} onScreen={show} onBack={back} onRestart={onRestart} onQuit={onMenu} />}
     {settings.meter && <div ref={meterRef} className="meter-readout">measuring…</div>}
+    {gift > 0 && <div ref={giftRef} className="daily-gift" role="status"><i />DAILY GIFT +{gift}</div>}
     <div ref={flightRef} className="coin-flight" aria-hidden="true" />
     <canvas ref={sceneRef} className="scene" aria-hidden="true" />
     <canvas ref={canvasRef} className="fx" aria-hidden="true" />

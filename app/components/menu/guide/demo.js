@@ -7,6 +7,7 @@ import { GAIT, mix } from "../../pose";
 import { world } from "../../random";
 import { EXECUTE, leapOf } from "../../spartan/combos";
 import { updateWarrior, WARRIOR } from "../../spartan/controller";
+import { worn } from "../../coins/purse";
 import { distanceOf, IMPALE, riseOf, stoopOf } from "../../spartan/impale";
 import { knockSpeed } from "../../spartan/knock";
 import { stonesBetween } from "../../spartan/stones";
@@ -25,7 +26,7 @@ export function createDemo(kind, lesson) {
   // the little stones of the road are swept away
   const swept = stonesBetween(start - 700, start + 1000);
   const war = { ...BATTLE, foes: [], blood: [], stains: [], debris: [], waves: [], dents: [], broken: swept, spears: [], practice: kind, wait: 0 };
-  let warrior = { ...WARRIOR, spent: swept.map((s) => s.id) };
+  let warrior = { ...WARRIOR, spent: swept.map((s) => s.id), suit: worn() };
   updateBattle(war, warrior, 1 / 60, { x: start, y, facing: 1, viewWidth: 1200 });
   const foe = war.foes[0];
   Object.assign(war, { wait: 99, nextBoss: Infinity });

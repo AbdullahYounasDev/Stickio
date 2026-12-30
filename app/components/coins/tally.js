@@ -20,7 +20,7 @@ export function tally(war, warrior, beaten, dt) {
   }
   if (war.practice) return;
   for (const foe of beaten) {
-    if (PAYS[foe.kind]) war.pay.push({ amount: PAYS[foe.kind], x: foe.x, y: foe.y + 110 });
+    if (PAYS[foe.kind]) war.pay.push({ kind: foe.kind, amount: PAYS[foe.kind], x: foe.x, y: foe.y + 110 });
     if (!war.power) continue;
     war.power.beaten += 1;
     if (war.power.beaten >= SWEEP.beats && !war.power.paid) {

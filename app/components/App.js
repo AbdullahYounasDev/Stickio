@@ -9,6 +9,8 @@ import InstallButton from "./menu/InstallButton";
 import PracticePicker from "./menu/PracticePicker";
 import { isFirstJourney, readBest } from "./menu/records";
 import { useSettings } from "./menu/settings";
+import SuitShop from "./menu/SuitShop";
+import { canBuy, worn } from "./coins/purse";
 import SettingsPanel from "./menu/SettingsPanel";
 import { music } from "./music";
 import { makePose } from "./pose";
@@ -31,12 +33,16 @@ export default function App() {
   const [picking, setPicking] = useState(false);
   const [learning, setLearning] = useState(false); // the guide is open
   const [options, setOptions] = useState(false);
+  const [shopping, setShopping] = useState(false);
+  const [purse, setPurse] = useState({ suit: "hoplite", canBuy: false });
   const [best, setBest] = useState(null);
   const settings = useSettings();
 
   useEffect(() => {
-    if (!playing) setBest(readBest());
-  }, [playing]);
+    if (playing) return;
+    setBest(readBest());
+    setPurse({ suit: worn(), canBuy: canBuy() });
+  }, [playing, shopping]);
   useEffect(() => {
     if (!options) return;
     const close = (e) => e.key === "Escape" && setOptions(false);
@@ -63,19 +69,22 @@ export default function App() {
         <Guide onPractise={start} onBack={() => setLearning(false)} />
       ) : picking ? (
         <PracticePicker weapon={weapon} onWeapon={setWeapon} onPick={start} onBack={() => setPicking(false)} />
+      ) : shopping ? (
+        <SuitShop calm={settings.calm} onBack={() => setShopping(false)} />
       ) : (
         <div className="select">
           <h1>STICKIO · SPARTA</h1>
           <button className="card" onClick={() => start()}>
             <svg viewBox="-90 -168 180 290" preserveAspectRatio="xMidYMid meet" aria-hidden="true" style={{ background: `linear-gradient(${LAND.sky.join(", ")})` }}>
               <rect x="-600" y="106" width="1200" height="40" fill={LAND.soil} />
-              <Spartan {...guard} wind={0.25} />
+              <Spartan pose={guard.pose} gear={{ ...guard.gear, suit: purse.suit }} wind={0.25} />
             </svg>
             <b>Begin the journey</b>
             <span>The Hoplite</span>
           </button>
           {best?.kills > 0 && <p>Best: level {best.level} · {best.kills} enemies defeated</p>}
           <div className="row">
+            <button className="options suits" onClick={() => setShopping(true)}>Suits{purse.canBuy && <i className="dot" aria-label="a new suit is within reach" />}</button>
             <button className="options" onClick={() => setPicking(true)}>Practice</button>
             <button className="options" onClick={() => setLearning(true)}>How to beat them</button>
             <button className="options" onClick={() => setOptions(true)}>Settings</button>
