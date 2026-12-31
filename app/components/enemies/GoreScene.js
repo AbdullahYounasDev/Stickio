@@ -1,14 +1,24 @@
 // Draws the blood, and the heads and swords that have been knocked loose. Rules in gore.js.
 import { STAIN_LASTS } from "./gore";
+import { gore } from "../goreSetting";
 import { Axe, ChampionHead } from "./ChampionLooks";
 import { Spear, SPEAR_OUTFIT, SpearmanHead, WickerShield } from "./SpearmanLooks";
 import { Blade, Head, INK, LEATHER, outfitOf, SKIN, SKIN_FAR, WOUND } from "./Looks";
 import { FOREARM, Stuck, UPPER_ARM } from "./Swordsman";
 
 export function Stains({ stains, camera, ground }) {
-  return stains.map((s, i) => (
+  return gore.blood && stains.map((s, i) => (
     <ellipse key={i} cx={s.x - camera} cy={ground - s.y + 2} rx={s.r * 2.4} ry={s.r * 0.8} fill="#7a0d10" opacity={0.75 * Math.min(1, (STAIN_LASTS - s.t) / 3)} />
   ));
+}
+
+// With Blood off, a few of the drops of a hit are small gold sparks instead.
+function Sparks({ drops, camera, ground }) {
+  const soft = gore.calm;
+  return drops.filter((d) => d.spark).map((d, i) => {
+    const x = d.x - camera, y = ground - d.y, long = soft ? 0.018 : 0.045;
+    return <line key={i} x1={x} y1={y} x2={x - d.vx * long} y2={y + d.vy * long} stroke={soft ? "#d9b25a" : i % 3 ? "#ffd35a" : "#fff1b8"} strokeWidth={soft ? d.r * 0.75 : d.r * 1.15} strokeLinecap="round" opacity={soft ? 0.6 : 1} />;
+  });
 }
 
 // A severed arm, or just the forearm, still crooked at the elbow.
@@ -31,7 +41,8 @@ function Arm({ whole, near, seed, who }) {
 export function Loose({ debris, blood, camera, ground }) {
   return (
     <g>
-      {debris.map((d) => (
+      {/* with Blood off nothing cut off is shown; what they drop still flies */}
+      {debris.filter((d) => gore.blood || (d.kind !== "head" && d.kind !== "arm")).map((d) => (
         <g key={d.id} transform={`translate(${d.x - camera} ${ground - d.y}) rotate(${d.turn}) scale(${d.boss ? 1.03 : 0.75})`} opacity={Math.min(1, 9 - d.t)}>
           {d.kind === "head" && (
             <g transform={`scale(${-d.dir} 1)`}>
@@ -47,7 +58,8 @@ export function Loose({ debris, blood, camera, ground }) {
           {d.kind === "wicker" && <WickerShield />}
         </g>
       ))}
-      {blood.map((d, i) => (
+      {!gore.blood && <Sparks drops={blood} camera={camera} ground={ground} />}
+      {gore.blood && blood.map((d, i) => (
         // drawn as a short streak along the way it is flying
         <line key={i} x1={d.x - camera} y1={ground - d.y} x2={d.x - camera - d.vx * 0.018} y2={ground - d.y + d.vy * 0.018} stroke="#a4161a" strokeWidth={d.r * 1.5} strokeLinecap="round" />
       ))}

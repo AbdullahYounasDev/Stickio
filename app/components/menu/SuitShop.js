@@ -5,6 +5,7 @@ import { PRIZE_SUIT, SUIT_PRICES } from "../coins/prices";
 import { buy, has, readPurse, seenShop, wear, worn } from "../coins/purse";
 import { makePose } from "../pose";
 import { sfx } from "../sfx";
+import { veil } from "../hide";
 import { LAND } from "../sparta";
 import { WARRIOR } from "../spartan/controller";
 import { spartanPose, STANCE } from "../spartan/moves";
@@ -35,12 +36,13 @@ export default function SuitShop({ calm, onBack }) {
   useEffect(() => void seenShop(), []); // the dot for a prize suit goes once he has looked
   // he breathes, and his cape stirs
   useEffect(() => {
-    let frame, last = 0;
-    const began = performance.now();
+    let frame, shown = 0, ran = 0, last = performance.now();
     const tick = (now) => {
-      if (now - last > 50) {
-        last = now;
-        setTime((now - began) / 1000);
+      if (!veil.on) ran += Math.max(0, Math.min(100, now - last)); // (hidden time does not count)
+      last = now;
+      if (now - shown > 50) {
+        shown = now;
+        setTime(ran / 1000);
       }
       frame = requestAnimationFrame(tick);
     };

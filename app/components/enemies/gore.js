@@ -10,10 +10,11 @@ const between = (a, b) => a + Math.random() * (b - a);
 // A burst of blood from (x, y), thrown towards dir.
 // war.lite: on a slow device there is much less of it
 export function spurt(war, x, y, dir, count, force = 1) {
-  const drops = Array.from({ length: war.lite ? Math.ceil(count / 3) : count }, () => ({
+  const drops = Array.from({ length: war.lite ? Math.ceil(count / 3) : count }, (_, n) => ({
     x: x + between(-4, 4), y: y + between(-4, 4),
     vx: dir * between(20, 190) * force + between(-40, 40), vy: between(-20, 230) * force,
     r: between(2.2, 5),
+    spark: count >= 6 && n % 2 === 0, // shown as a gold spark when Blood is off: hits only, not the drips
   }));
   war.blood = [...war.blood, ...drops].slice(war.lite ? -60 : -MOST_DROPS);
 }

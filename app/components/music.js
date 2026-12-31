@@ -1,6 +1,7 @@
 // The background music: the war songs in public/music, one fading into the next. They were
 // composed for this game (scripts/music.mjs makes them), so there is nobody else's copyright.
 import { gainFor, NORMAL } from "./volume";
+import { veil } from "./hide";
 
 const PLAYLIST = ["phalanx", "last-stand", "victory"];
 const FADE = 5; // how long one song takes to give way to the next
@@ -56,10 +57,12 @@ function createPlayer() {
   }, 500);
 
   return {
-    play: () => ctx.resume(),
+    play: () => !veil.on && ctx.resume(),
     hold: () => ctx.suspend(),
   };
 }
 
 // Call from a tap or key press: browsers allow sound only after one.
 export const music = () => (player ??= createPlayer());
+// (without making a player that was never wanted)
+export const hushMusic = () => player?.hold();

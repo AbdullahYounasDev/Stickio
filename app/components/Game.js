@@ -10,6 +10,7 @@ import GameMenu from "./menu/GameMenu";
 import { flyCoins } from "./coins/fly";
 import { beatWarlord, daily, earn, readPurse, tell, untold, worn } from "./coins/purse";
 import { SUITS } from "./spartan/suits";
+import { veil } from "./hide";
 import Hint from "./menu/Hint";
 import { introDone, isNew, keepBest, learnt, readBest } from "./menu/records";
 import { hintOf, INTRO, updateIntro } from "./intro";
@@ -280,7 +281,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       last = now;
 
       let { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite, intro } = state;
-      if (screenRef.current || uprightRef.current) {
+      if (screenRef.current || uprightRef.current || veil.on) {
         frame = requestAnimationFrame(tick);
         return;
       }
@@ -581,8 +582,10 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     turned();
     portrait.addEventListener("change", turned);
 
+    repaintRef.current = paintScene;
     resize();
     window.addEventListener("resize", resize);
+    window.addEventListener("stickio:hide", away);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", away);
@@ -593,6 +596,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       cancelAnimationFrame(frame);
       portrait.removeEventListener("change", turned);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("stickio:hide", away);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", away);
@@ -637,15 +641,28 @@ export default function Game({ practice, weapon = "sword", first = false, settin
   const notice = dead || screen ? undefined : notices[0];
   useEffect(() => {
     if (!notice) return;
+    // one interrupted by a menu or by hiding shows only for the time it had left
+    const length = notice.amount ? 2000 : 2600;
+    const began = performance.now();
+    const after = () => {
+      const done = setTimeout(() => setNotices((all) => all.slice(1)), length - (notice.seen ?? 0));
+      return () => {
+        clearTimeout(done);
+        notice.seen = (notice.seen ?? 0) + performance.now() - began;
+      };
+    };
+    if (notice.seen !== undefined) return after();
     if (notice.amount) {
       // the gift is off to the side, and its coins fly to the counter
       const box = giftRef.current?.getBoundingClientRect();
       if (box) flyCoins(flightRef.current, [box.left + 14, box.top + box.height / 2], counterRef.current, 4);
     } else tell(notice.id);
     sfx.play(notice.amount ? "coin" : "levelUp");
-    const done = setTimeout(() => setNotices((all) => all.slice(1)), notice.amount ? 2000 : 2600);
-    return () => clearTimeout(done);
+    return after();
   }, [notice]);
+  // the Blood switch is used from a menu, where the picture stands still: paint it again
+  const repaintRef = useRef(null);
+  useEffect(() => repaintRef.current?.(), [settings.blood]);
   const { kills, level } = man.war;
   useEffect(() => keepBest(kills, level), [kills, level]);
 

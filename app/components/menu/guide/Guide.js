@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { GROUND } from "../../backdrop/paint";
 import Warning from "../../enemies/Warning";
 import { composeScene } from "../../scene/compose";
+import { veil } from "../../hide";
 import { LAND } from "../../sparta";
 import { createDemo } from "./demo";
 import { FOES } from "./lessons";
@@ -36,6 +37,10 @@ function Stage({ foe, lesson, slow }) {
     const tick = (now) => {
       const real = Math.min((now - last) / 1000, 1 / 15);
       last = now;
+      if (veil.on) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       if (wait > 0) wait -= real;
       else {
         // in small even steps, whatever the screen's rate

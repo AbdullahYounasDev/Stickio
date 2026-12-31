@@ -13,6 +13,7 @@ const CONTROLS = [
   ["Step back (Twin Blades)", "D", "Shield button"],
   ["Take a weapon", "Hold ↓ over it", "Wheel down over it"],
   ["Pause", "P or Esc", "Pause button"],
+  ["Hide the game", "B", "—"],
 ];
 
 export default function ControlsList({ onBack }) {

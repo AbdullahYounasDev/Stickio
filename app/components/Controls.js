@@ -91,9 +91,11 @@ export function useMusic(playing) {
     const events = ["pointerup", "touchend", "keydown", "click"];
     const hidden = () => (document.hidden ? music()?.hold() : sync());
     events.forEach((name) => window.addEventListener(name, sync));
+    window.addEventListener("stickio:show", sync); // back from hiding
     document.addEventListener("visibilitychange", hidden);
     return () => {
       events.forEach((name) => window.removeEventListener(name, sync));
+      window.removeEventListener("stickio:show", sync);
       document.removeEventListener("visibilitychange", hidden);
       music()?.hold();
     };

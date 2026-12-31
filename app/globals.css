@@ -1296,5 +1296,60 @@ main {
 }
 
 .locked span {
-  font-size: 0.8em;
+  font-size: 0.7em;
+}
+
+/* the B key: nothing of the game is seen, only a plain page of notes (hide.js) */
+.notes {
+  display: none;
+}
+
+html.away,
+html.away body {
+  background: #fff;
+}
+
+html.away body * {
+  visibility: hidden !important;
+}
+
+html.away .notes {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647;
+  padding: 32px 40px;
+  overflow: auto;
+  background: #fff;
+  color: #000;
+  font: 16px/1.5 system-ui, sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+}
+
+html.away .notes,
+html.away .notes * {
+  visibility: visible !important;
+}
+
+.notes p {
+  margin: 0 0 10px;
+}
+
+/* only where there is a mouse, and so a keyboard */
+.hide-tip {
+  display: none;
+  font-size: 12px;
+  opacity: 0.55;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hide-tip {
+    display: block;
+  }
+}
+
+.locked span {
+  line-height: 1.15;
+  text-align: left;
 }

@@ -82,6 +82,10 @@ export default function SettingsPanel({ settings, onBack }) {
         Less flashing
       </label>
       <label>
+        <input type="checkbox" checked={s.blood} onChange={(e) => s.setBlood(e.target.checked)} />
+        Blood
+      </label>
+      <label>
         <input type="checkbox" checked={s.meter} onChange={(e) => s.setMeter(e.target.checked)} />
         Show speed (fps)
       </label>

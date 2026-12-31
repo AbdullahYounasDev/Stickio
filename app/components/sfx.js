@@ -1,5 +1,6 @@
 import { renderArmy } from "./crowd";
 import { gainFor, NORMAL } from "./volume";
+import { veil } from "./hide";
 
 // Sound effects, made by the browser as they are needed, so there are no recordings
 // and no one else's copyright. It has its own audio engine, apart from the music.
@@ -232,10 +233,18 @@ export const sfx = {
   },
   // Call from a tap or key press: browsers allow sound only after one.
   unlock() {
-    if (engine()?.state === "suspended" && !document.hidden) ctx.resume();
+    if (!veil.on && engine()?.state === "suspended" && !document.hidden) ctx.resume();
+  },
+  // All of it stops where it is, and goes on again (see hide.js). Asked in order, so that
+  // quick changes end as the last one says.
+  hush() {
+    ctx?.suspend();
+  },
+  wake() {
+    if (!document.hidden) ctx?.resume();
   },
   // name: one of SOUNDS.
   play(name) {
-    if (this.on && ctx?.state === "running") SOUNDS[name]();
+    if (this.on && !veil.on && ctx?.state === "running") SOUNDS[name]();
   },
 };

@@ -31,7 +31,11 @@ function LockedAxe() {
           <path d="M0 10 v13" stroke="#160d05" strokeWidth="7" strokeLinecap="round" />
         </g>
       </svg>
-      <span>Beat the Warlord to unlock</span>
+      <span>
+        <b>Axe of Zeus</b>
+        <br />
+        Beat the Warlord to unlock
+      </span>
     </button>
   );
 }

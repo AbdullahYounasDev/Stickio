@@ -5,6 +5,7 @@ import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES } from "../spartan/combos";
 import { STORM } from "../spartan/weapons";
 import { IMPALE } from "../spartan/impale";
 import { ZEUS } from "../spartan/zeus";
+import { gore } from "../goreSetting";
 import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout, cross } from "./particles";
 
 const between = (a, b) => a + Math.random() * (b - a);
@@ -17,6 +18,7 @@ const STEPS = [
   { color: "#5ab8ff", sparks: 30, power: 1.55, ring: true, bolts: 3, flash: 0.18, title: "TEMPEST" },
   { color: "#ff3b3b", sparks: 40, power: 1.8, ring: true, bolts: 5, embers: 22, flash: 0.3, title: "UNSTOPPABLE" },
 ];
+const red = () => (gore.blood ? "#ff3b2a" : "#ffc94a"); // the spray of a great stab
 const stepOf = (count) => STEPS[Math.max(1, Math.min(FURY_NEEDS, count)) - 1];
 
 // The blade's path for each kind of stroke, as angles (0 forwards, a quarter turn = down).
@@ -406,9 +408,9 @@ function impaling(fx, state, was, dt) {
     ring(fx, x, y + 6, { radius: 150, color: "#ffc94a", flat: 0.25, width: 10, life: 0.5 });
   }
   if (at(IMPALE.stab)) {
-    flash(fx, 0.35, "#ff3b2a");
+    flash(fx, 0.35, red());
     fx.freeze = Math.max(fx.freeze, 0.12);
-    burst(fx, x + dir * 120, drawY + 132, { count: 40, color: "#ff3b2a", speed: 420, angle: dir > 0 ? 0 : Math.PI, fan: 2 });
+    burst(fx, x + dir * 120, drawY + 132, { count: 40, color: red(), speed: 420, angle: dir > 0 ? 0 : Math.PI, fan: 2 });
     ring(fx, x + dir * 118, drawY + 132, { radius: 60, color: "#fff", width: 8, life: 0.22 });
   }
   if (at(IMPALE.jump)) {
@@ -445,7 +447,7 @@ export function direct(fx, before, after, dt) {
   // the thrown trophy trails fire, and breaks the ground where it lands
   const flung = after.war.flung;
   if (flung) {
-    burst(fx, flung.x, flung.y, { count: 7, color: "#ff3b2a", speed: 140, size: 5, life: 0.35, gravity: 0 });
+    burst(fx, flung.x, flung.y, { count: 7, color: red(), speed: 140, size: 5, life: 0.35, gravity: 0 });
     mote(fx, { x: flung.x, y: flung.y, life: 0.18, size: 20, color: "#ffc94a" });
   }
   if (after.war.trophy && !before.war.trophy) smash(fx, after.war.trophy.x, after.war.trophy.y, 1.3);
@@ -601,7 +603,7 @@ export function direct(fx, before, after, dt) {
       flash(fx, 0.75, "#ffe9b0");
       fx.freeze = Math.max(fx.freeze, 0.16);
       smash(fx, foe.x, foe.y, 1.2);
-      burst(fx, foe.x, foe.y + 200, { count: 90, color: "#ff4a3a", speed: 520, life: 0.9 });
+      burst(fx, foe.x, foe.y + 200, { count: 90, color: gore.blood ? "#ff4a3a" : "#ffd35a", speed: 520, life: 0.9 });
     } else if (foe.parries > old.parries) {
       const hx = foe.x + foe.dir * 45;
       burst(fx, hx, foe.y + 150, { count: 30, color: "#dbe8ff", speed: 430, angle: foe.dir > 0 ? 0 : Math.PI, fan: 2.6 });
@@ -659,9 +661,11 @@ export function direct(fx, before, after, dt) {
     const light = is.weapon === "twins" && is.action?.name === "sword";
     const step = stepOf(thrown || light ? 2 : is.fury || FURY_NEEDS);
     const hy = foe.y + (foe.headHits > old.headHits ? 160 : 112) * (foe.kind === "champion" ? 1.38 : 1);
-    burst(fx, foe.x, hy, { count: step.sparks, color: step.color, speed: 340 * step.power });
+    // (a red spray would look like blood: with Blood off it is gold)
+    const color = !gore.blood && step.color === "#ff3b3b" ? "#ffd35a" : step.color;
+    burst(fx, foe.x, hy, { count: step.sparks, color, speed: 340 * step.power });
     ring(fx, foe.x, hy, { radius: 40 * step.power, color: "#fff", width: 7, life: 0.22 });
-    mote(fx, { x: foe.x, y: hy, life: 0.12, size: 22 * step.power, color: step.color });
+    mote(fx, { x: foe.x, y: hy, life: 0.12, size: 22 * step.power, color });
     if (step.power > 1.2 || foe.health <= 0) fx.freeze = Math.max(fx.freeze, 0.05);
   }
 

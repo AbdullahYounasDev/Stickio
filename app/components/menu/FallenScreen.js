@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { has, nextSuit, readPurse } from "../coins/purse";
 import { PRIZE_SUIT } from "../coins/prices";
 import { readBest } from "./records";
+import { veil } from "../hide";
 
 const COUNTS = 900; // ms for what he earned to count up
 
@@ -16,10 +17,11 @@ function Earned({ coins }) {
     return nextSuit(purse) || has(PRIZE_SUIT.id, purse) ? null : `Beat the Warlord: ${purse.warlords} of ${PRIZE_SUIT.warlords} for ${PRIZE_SUIT.name}`;
   });
   useEffect(() => {
-    let frame, began;
+    let frame, last, ran = 0;
     const step = (now) => {
-      began ??= now;
-      const u = Math.min(1, (now - began) / COUNTS);
+      if (last !== undefined && !veil.on) ran += now - last;
+      last = now;
+      const u = Math.min(1, ran / COUNTS);
       setShown(Math.round(coins * u));
       if (u < 1) frame = requestAnimationFrame(step);
     };

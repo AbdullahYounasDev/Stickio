@@ -3,6 +3,7 @@
 // The start screen, then the journey.
 import { useEffect, useState } from "react";
 import { enterFullscreen } from "./Controls";
+import { listenForHide } from "./hide";
 import Game from "./Game";
 import Guide from "./menu/guide/Guide";
 import InstallButton from "./menu/InstallButton";
@@ -38,6 +39,7 @@ export default function App() {
   const [purse, setPurse] = useState({ suit: "hoplite", canBuy: false });
   const [best, setBest] = useState(null);
   const settings = useSettings();
+  useEffect(listenForHide, []);
 
   useEffect(() => {
     if (playing) return;
@@ -92,9 +94,18 @@ export default function App() {
             <button className="options" onClick={() => setOptions(true)}>Settings</button>
             <InstallButton />
           </div>
+          <p className="hide-tip">Press B to hide the game</p>
           {options && <SettingsPanel settings={settings} onBack={() => setOptions(false)} />}
         </div>
       )}
+      {/* what is seen while the game is hidden (hide.js) */}
+      <div className="notes">
+        <p>Notes</p>
+        <p>Call the plumber on Monday.</p>
+        <p>Buy milk, bread and rice.</p>
+        <p>Team meeting moved to 3 pm.</p>
+        <p>Send the report by Friday.</p>
+      </div>
       <div className="rotate">
         <div className="phone" />
         <p>Turn your phone sideways to play</p>

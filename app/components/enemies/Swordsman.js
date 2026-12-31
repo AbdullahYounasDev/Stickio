@@ -2,6 +2,7 @@
 // loose trousers, boots and bracers, with a curved sabre.
 // Each limb is drawn as a dark outline and then filled, so it bends as one piece.
 // An arm that has been cut off leaves only its stump.
+import { gore } from "../goreSetting";
 import Javelin from "../spartan/equipment/Javelin";
 import { swordsmanPose } from "./animation";
 import { Axe, Breastplate, CHAMPION_OUTFIT, ChampionHead, Cloak, Pauldron } from "./ChampionLooks";
@@ -43,7 +44,8 @@ const Stump = ({ at }) => (
 );
 
 // lost: undefined, "elbow" (the forearm is gone) or "shoulder" (the whole arm is gone).
-function Arm({ side, pose, outfit, far, held, lost, armour }) {
+function Arm({ side, pose, outfit, far, held, lost: cut, armour }) {
+  const lost = gore.blood ? cut : undefined; // Blood off: arms stay on
   const skin = far ? SKIN_FAR : SKIN;
   const cloth = far ? outfit.far : outfit.tunic;
   if (lost === "shoulder") return <g transform={`rotate(${pose[`${side}Shoulder`]})`}><Stump at={6} /></g>;
@@ -77,8 +79,8 @@ export function Stuck({ tilt }) {
   return (
     <g>
       <g transform={`rotate(${180 + tilt}) scale(0.8) translate(-70 0)`}><Javelin /></g>
-      <ellipse cx="6" rx="6" ry="7" fill={WOUND} />
-      <path d="M6 4 q3 10 0 20 q-3 8 0 14" fill="none" stroke={BLOOD} strokeWidth="3.5" strokeLinecap="round" />
+      {gore.blood && <ellipse cx="6" rx="6" ry="7" fill={WOUND} />}
+      {gore.blood && <path d="M6 4 q3 10 0 20 q-3 8 0 14" fill="none" stroke={BLOOD} strokeWidth="3.5" strokeLinecap="round" />}
     </g>
   );
 }
@@ -145,7 +147,7 @@ export default function Swordsman({ foe, time }) {
         <g transform={`translate(0 64) rotate(${pose.neck})`}>
           <line y2="16" stroke={INK} strokeWidth="15" />
           <line y2="16" stroke={SKIN} strokeWidth="10" />
-          {foe.beheaded ? (
+          {foe.beheaded && gore.blood ? (
             <Stump at={16} />
           ) : (
             <g transform={`translate(0 14) rotate(${pose.head}) translate(0 22) rotate(180)`}>
