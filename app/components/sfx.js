@@ -1,5 +1,5 @@
 import { renderArmy } from "./crowd";
-import { gainFor, NORMAL } from "./volume";
+import { gainFor, musicGainFor, NORMAL } from "./volume";
 import { veil } from "./hide";
 
 // Sound effects, made by the browser as they are needed, so there are no recordings
@@ -9,7 +9,49 @@ let out = null;
 let grain = null; // one second of noise, the raw material of swishes and thuds
 let army = null; // the roar of the phalanx, made ready ahead of time
 let volume = NORMAL;
+let musicVolume = NORMAL;
 const level = () => 0.8 * gainFor(volume);
+
+// The limiter: nothing that leaves here is ever louder than the ceiling, however many
+// sounds land at once. It bends only the tops of the loudest moments, there and then, so
+// it cannot make quiet sounds louder, nor turn the others up and down after a great blow.
+// (The browser's compressor does both.)
+const MUSIC_PEAK = 0.4; // the loudest moment of the war songs, at NORMAL
+const REACH = 8; // how far past the ceiling a mix may go and still be bent smoothly
+const KNEE = 0.65; // below this share of the ceiling, nothing is touched at all
+let limit = null; // { pre, post }
+
+// 0.8 in all at NORMAL; the music's share is kept free at every setting of the sliders
+const ceiling = () => Math.max(0.001, Math.min(0.39 * gainFor(volume), 0.98 - MUSIC_PEAK * musicGainFor(musicVolume)));
+
+function limiter() {
+  const pre = ctx.createGain(), shaper = ctx.createWaveShaper(), post = ctx.createGain();
+  const curve = new Float32Array(8193);
+  for (let i = 0; i < curve.length; i++) {
+    const v = (i / 4096 - 1) * REACH, size = Math.abs(v);
+    curve[i] = Math.sign(v) * (size <= KNEE ? size : KNEE + (1 - KNEE) * Math.tanh((size - KNEE) / (1 - KNEE)));
+  }
+  shaper.curve = curve;
+  pre.connect(shaper).connect(post).connect(ctx.destination);
+  limit = { pre, post };
+  setCeiling();
+  return pre;
+}
+
+function setCeiling() {
+  if (!limit) return;
+  limit.pre.gain.value = 1 / (ceiling() * REACH);
+  limit.post.gain.value = ceiling();
+}
+
+// Its own dice, so that the sounds never change what happens in a fight.
+let seed = (Date.now() % 2147483646) + 1;
+const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// The sound now being made: where its parts go, how high it is pitched, and when it ends.
+let to = null;
+let tune = 1;
+let until = 0;
 
 function engine() {
   const Context = window.AudioContext ?? window.webkitAudioContext;
@@ -17,7 +59,7 @@ function engine() {
     ctx = new Context();
     out = ctx.createGain();
     out.gain.value = level();
-    out.connect(ctx.destination);
+    out.connect(limiter());
     grain = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = grain.getChannelData(0);
     for (let i = 0, n = 7; i < data.length; i++) {
@@ -46,22 +88,30 @@ function load() {
 }
 
 // Never a din: two voices at the most, unless it must be heard.
-function shout(names, loudness, { at = 0, must = false } = {}) {
-  const buffer = samples.get(names[Math.floor(Math.random() * names.length)]);
+// The same cry is never heard twice running; and every cry comes in softly.
+let lastCry = null;
+function shout(names, loudness, { at = 0, must = false, soft = 0.67 } = {}) {
+  const others = names.filter((name) => name !== lastCry);
+  const from = others.length ? others : names;
+  const name = from[Math.floor(dice() * from.length)];
+  const buffer = samples.get(name);
   throats = throats.filter((end) => end > ctx.currentTime);
   if (!buffer || (!must && throats.length >= 2)) return;
   const source = ctx.createBufferSource();
   const gain = ctx.createGain();
   source.buffer = buffer;
-  source.playbackRate.value = 0.95 + Math.random() * 0.1; // never twice quite the same
-  gain.gain.value = loudness;
-  source.connect(gain).connect(out);
+  source.playbackRate.value = 0.95 + dice() * 0.1; // never twice quite the same
+  gain.gain.setValueAtTime(0, ctx.currentTime + at);
+  gain.gain.linearRampToValueAtTime(loudness * soft, ctx.currentTime + at + 0.08);
+  source.connect(gain).connect(to);
   source.start(ctx.currentTime + at);
+  lastCry = name;
+  until = Math.max(until, ctx.currentTime + at + buffer.duration);
   throats.push(ctx.currentTime + at + buffer.duration);
 }
 
 // A burst of filtered noise whose pitch slides from `from` to `to`.
-function air({ at = 0, length, from, to = from, level, q = 1, attack = 0.005, type = "bandpass" }) {
+function air({ at = 0, length, from, to: end = from, level, q = 1, attack = 0.005, type = "bandpass" }) {
   const t = ctx.currentTime + at;
   const source = ctx.createBufferSource();
   const filter = ctx.createBiquadFilter();
@@ -69,29 +119,32 @@ function air({ at = 0, length, from, to = from, level, q = 1, attack = 0.005, ty
   source.buffer = grain;
   filter.type = type;
   filter.Q.value = q;
-  filter.frequency.setValueAtTime(from, t);
-  filter.frequency.exponentialRampToValueAtTime(to, t + length);
+  filter.frequency.setValueAtTime(from * tune, t);
+  filter.frequency.exponentialRampToValueAtTime(end * tune, t + length);
   gain.gain.setValueAtTime(0.001, t);
   gain.gain.linearRampToValueAtTime(level, t + attack);
   gain.gain.exponentialRampToValueAtTime(0.001, t + length);
-  source.connect(filter).connect(gain).connect(out);
+  source.connect(filter).connect(gain).connect(to);
   source.start(t, 0.37 * (length % 1)); // start somewhere different in the noise
   source.stop(t + length);
+  until = Math.max(until, t + length);
 }
 
 // A struck or voiced tone that dies away.
-function tone({ at = 0, length, from, to = from, level, type = "sine" }) {
+function tone({ at = 0, length, from, to: end = from, level, type = "sine" }) {
   const t = ctx.currentTime + at;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = type;
-  osc.frequency.setValueAtTime(from, t);
-  osc.frequency.exponentialRampToValueAtTime(to, t + length);
-  gain.gain.setValueAtTime(level, t);
+  osc.frequency.setValueAtTime(from * tune, t);
+  osc.frequency.exponentialRampToValueAtTime(end * tune, t + length);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(level, t + 0.004); // no click as it starts
   gain.gain.exponentialRampToValueAtTime(0.001, t + length);
-  osc.connect(gain).connect(out);
+  osc.connect(gain).connect(to);
   osc.start(t);
   osc.stop(t + length);
+  until = Math.max(until, t + length);
 }
 
 // The ring of struck bronze or steel: tones that do not agree with each other.
@@ -115,8 +168,9 @@ const SOUNDS = {
     if (!army) return;
     const source = ctx.createBufferSource();
     source.buffer = army;
-    source.connect(out);
+    source.connect(to);
     source.start();
+    until = Math.max(until, ctx.currentTime + army.duration);
   },
   step: () => { tone({ length: 0.09, from: 105, to: 55, level: 0.16 }); air({ length: 0.07, from: 1400, to: 700, level: 0.07 }); },
   runStep: () => { tone({ length: 0.11, from: 130, to: 50, level: 0.3 }); air({ length: 0.1, from: 2000, to: 800, level: 0.13 }); ring(1900, 0.012, 0.08); },
@@ -204,7 +258,7 @@ const SOUNDS = {
   enemySwing: () => { air({ length: 0.22, from: 400, to: 2400, level: 0.35, q: 2.5, attack: 0.07 }); grunt(108, 0.07); },
   // Three different death cries, so they do not all sound like one man.
   enemyDeath: () => {
-    shout(["die1", "die2", "die3"], 0.34, { at: 0.03 });
+    if (dice() < 0.5) shout(["die1", "die2", "die3"], 0.34, { at: 0.03 }); // not every man cries out
     tone({ length: 0.12, from: 240, to: 80, level: 0.4 });
     tone({ at: 0.6, length: 0.25, from: 120, to: 40, level: 0.55 });
     air({ at: 0.6, length: 0.22, from: 1100, to: 250, level: 0.35, type: "lowpass" });
@@ -221,15 +275,94 @@ const SOUNDS = {
   groan: () => shout(["warlord-groan"], 0.45),
   warlordDeath: () => { shout(["warlord-die"], 0.6, { must: true }); tone({ at: 0.8, length: 0.45, from: 120, to: 35, level: 0.6 }); },
   fear: () => shout(["fear1", "fear2"], 0.3),
-  victory: () => shout(["victory"], 0.42, { at: 0.15, must: true }),
+  victory: () => shout(["victory"], 0.3, { at: 0.15, must: true, soft: 1 }),
   shield: () => { ring(520, 0.13, 0.5); air({ length: 0.07, from: 3000, to: 1200, level: 0.18 }); tone({ length: 0.12, from: 140, to: 80, level: 0.2 }); },
 };
+
+// How much each great sound is turned down, so that the biggest blows stay deep and long
+// without being far louder than an ordinary hit.
+const TRIM = {
+  armyCry: 0.62, fall: 0.9, clang: 0.9, death: 0.75, warlordDeath: 0.9,
+  spearHeavy: 0.55, hammerHeavy: 0.68, hammerHit: 0.68, hammerCatch: 0.72, aegisCatch: 0.85,
+  axeHeavy: 0.72, axeHit: 0.75, zap: 0.72, thunder: 0.72, twinCrash: 0.68, shieldBreak: 0.6,
+  pin2: 0.72, pin3: 0.68, pin4: 0.7, slam: 0.7, headshot: 0.8, warHorn: 0.65,
+  ring1: 0.88, ring2: 0.85, ring3: 0.95, ring4: 0.92, ring5: 0.9,
+};
+// The thin, sharp ones: pitched a little lower and the very top taken off, then turned up
+// by as much as that lost. [pitch, nothing much above (Hz), loudness]
+const ROUND = {
+  twinCut: [0.72, 4200, 1.3], twinCross: [0.7, 4200, 1.4], twinFlurry: [0.72, 4200, 1.35], twinHit: [0.75, 4200, 1.2],
+  twinCrash: [0.9, 5000, 1], coin: [0.8, 3200, 1.3], swordDrop: [0.8, 3800, 1.1], draw: [0.7, 3800, 1.3],
+  zap: [0.88, 5200, 1], thunder: [0.88, 5200, 1], axeHit: [0.85, 4500, 1], behead: [0.85, 4500, 1.3],
+};
+// These change a little every time, so as not to sound like a machine.
+const VARIED = new Set(["step", "runStep", "swing", "thrust", "hit", "strikeHit", "enemySwing", "hammerSwing", "axeSwing", "aegisSwing", "spearJab", "spearHit", "twinCut", "twinHit", "hammerHit", "axeHit", "headshot", "coin"]);
+
+// Never more than this at one time. Steps and falling things make way first; the
+// enemy's warnings, the block and his own death are always heard.
+const MOST = 10;
+const WARNINGS = new Set(["warnBlock", "warnDodge"]);
+const KEPT = new Set([...WARNINGS, "clang", "shield", "death"]);
+const MINOR = new Set(["step", "runStep", "land", "helmetDrop", "shieldDrop", "swordDrop", "caseDrop", "regain", "jump", "dodge"]);
+let playing = [];
+// one softening filter for each height, shared by all who need it
+const filters = new Map();
+function softened(top) {
+  if (!filters.has(top)) {
+    const filter = ctx.createBiquadFilter();
+    [filter.type, filter.frequency.value, filter.Q.value] = ["lowpass", top, -3];
+    filter.connect(out);
+    filters.set(top, filter);
+  }
+  return filters.get(top);
+}
+
+const hushOne = (sound) => {
+  sound.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.006);
+  setTimeout(() => sound.bus.disconnect(), 60);
+  playing.splice(playing.indexOf(sound), 1);
+};
+
+function mix(name) {
+  const now = ctx.currentTime;
+  // (what has finished is unwired, so that it costs nothing more)
+  playing = playing.filter((s) => s.end > now || void s.bus.disconnect());
+  // one blow on three men is one sound, a little stronger
+  const same = playing.find((s) => s.name === name && now - s.at < 0.06);
+  if (same) {
+    if (!WARNINGS.has(name)) same.bus.gain.setTargetAtTime(same.gain * Math.min(1.3, 1 + 0.15 * ++same.again), now, 0.004);
+    return;
+  }
+  const rank = KEPT.has(name) ? 2 : MINOR.has(name) ? 0 : 1;
+  if (playing.length >= MOST) {
+    const weakest = playing.reduce((a, b) => (b.rank < a.rank ? b : a)); // the oldest of the lowest
+    if (weakest.rank < rank) hushOne(weakest);
+    else if (rank < 2) return;
+  }
+  // a great sound landing on top of another gives way to it
+  const big = name in TRIM;
+  const crowded = big && playing.some((s) => s.big && now - s.at < 0.1);
+  const varied = VARIED.has(name);
+  const [pitch, top, lift] = ROUND[name] ?? [1, 0, 1];
+  const gain = (TRIM[name] ?? 1) * lift * (crowded ? 0.6 : 1) * (varied ? 0.86 + dice() * 0.26 : 1);
+  const bus = ctx.createGain();
+  bus.gain.value = gain;
+  bus.connect(top ? softened(top) : out);
+  [to, tune, until] = [bus, pitch * (varied ? 0.95 + dice() * 0.1 : 1), now];
+  SOUNDS[name]();
+  if (until > now) playing.push({ name, at: now, end: until, rank, big, bus, gain, again: 0 });
+}
 
 export const sfx = {
   on: true,
   setVolume(slider) {
     volume = slider;
     if (out) out.gain.value = level();
+    setCeiling();
+  },
+  setMusicVolume(slider) {
+    musicVolume = slider;
+    setCeiling();
   },
   // Call from a tap or key press: browsers allow sound only after one.
   unlock() {
@@ -245,6 +378,6 @@ export const sfx = {
   },
   // name: one of SOUNDS.
   play(name) {
-    if (this.on && !veil.on && ctx?.state === "running") SOUNDS[name]();
+    if (this.on && !veil.on && ctx?.state === "running") mix(name);
   },
 };

@@ -74,7 +74,10 @@ function useLevel(key, apply) {
   return [value, choose];
 }
 
-export const useMusicVolume = () => useLevel("stickio-music-volume", setMusicVolume);
+export const useMusicVolume = () => useLevel("stickio-music-volume", (level) => {
+  setMusicVolume(level);
+  sfx.setMusicVolume(level); // the effects leave room for it
+});
 export const useSoundVolume = () => useLevel("stickio-sound-volume", (level) => sfx.setVolume(level));
 
 // Plays the war songs while `playing`.

@@ -1,6 +1,6 @@
 // The background music: the war songs in public/music, one fading into the next. They were
 // composed for this game (scripts/music.mjs makes them), so there is nobody else's copyright.
-import { gainFor, NORMAL } from "./volume";
+import { musicGainFor, NORMAL } from "./volume";
 import { veil } from "./hide";
 
 const PLAYLIST = ["phalanx", "last-stand", "victory"];
@@ -15,7 +15,7 @@ let knob = null; // the player's volume control, after everything else
 export function setMusicVolume(slider) {
   volume = slider;
   knob?.gain.cancelScheduledValues(0); // drop any ducking still planned
-  knob?.gain.setTargetAtTime(gainFor(slider), knob.context.currentTime, 0.03); // no clicks
+  knob?.gain.setTargetAtTime(musicGainFor(slider), knob.context.currentTime, 0.03); // no clicks
 }
 
 function createPlayer() {
@@ -23,7 +23,7 @@ function createPlayer() {
   if (!Context) return null;
   const ctx = new Context();
   knob = ctx.createGain();
-  knob.gain.value = gainFor(volume);
+  knob.gain.value = musicGainFor(volume);
   knob.connect(ctx.destination);
 
   let turn = 0;
