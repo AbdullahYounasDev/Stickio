@@ -10,19 +10,23 @@ let grain = null; // one second of noise, the raw material of swishes and thuds
 let army = null; // the roar of the phalanx, made ready ahead of time
 let volume = NORMAL;
 let musicVolume = NORMAL;
-const level = () => 0.8 * gainFor(volume);
+let musicOn = true;
+// Above NORMAL the effects rise only as far as the limiter has room for them; turned up
+// further they would only be flattened against it, and sound fuzzy.
+const level = () => 0.8 * (volume <= NORMAL ? gainFor(volume) : Math.min(gainFor(volume), Math.max(1, ceiling() / CEILING)));
 
 // The limiter: nothing that leaves here is ever louder than the ceiling, however many
 // sounds land at once. It bends only the tops of the loudest moments, there and then, so
 // it cannot make quiet sounds louder, nor turn the others up and down after a great blow.
 // (The browser's compressor does both.)
 const MUSIC_PEAK = 0.4; // the loudest moment of the war songs, at NORMAL
+const CEILING = 0.39; // and of the effects, at NORMAL
 const REACH = 8; // how far past the ceiling a mix may go and still be bent smoothly
 const KNEE = 0.65; // below this share of the ceiling, nothing is touched at all
 let limit = null; // { pre, post }
 
 // 0.8 in all at NORMAL; the music's share is kept free at every setting of the sliders
-const ceiling = () => Math.max(0.001, Math.min(0.39 * gainFor(volume), 0.98 - MUSIC_PEAK * musicGainFor(musicVolume)));
+const ceiling = () => Math.max(0.001, Math.min(CEILING * gainFor(volume), 0.98 - (musicOn ? MUSIC_PEAK * musicGainFor(musicVolume) : 0)));
 
 function limiter() {
   const pre = ctx.createGain(), shaper = ctx.createWaveShaper(), post = ctx.createGain();
@@ -39,6 +43,7 @@ function limiter() {
 }
 
 function setCeiling() {
+  if (out) out.gain.value = level();
   if (!limit) return;
   limit.pre.gain.value = 1 / (ceiling() * REACH);
   limit.post.gain.value = ceiling();
@@ -357,7 +362,10 @@ export const sfx = {
   on: true,
   setVolume(slider) {
     volume = slider;
-    if (out) out.gain.value = level();
+    setCeiling();
+  },
+  setMusicOn(on) {
+    musicOn = on;
     setCeiling();
   },
   setMusicVolume(slider) {

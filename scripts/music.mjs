@@ -1,4 +1,5 @@
-// Makes the files in public/music: node scripts/music.mjs "<path to chrome>" (needs ffmpeg).
+// Makes the two older war songs in public/music: node scripts/music.mjs "<path to chrome>" (needs ffmpeg).
+// The six newer ones are made by soft-music.mjs.
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

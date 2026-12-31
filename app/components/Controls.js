@@ -2,7 +2,7 @@
 
 // Full screen, the remembered choices, music and the on-screen action buttons.
 import { useEffect, useRef, useState } from "react";
-import { music, setMusicVolume } from "./music";
+import { setMusicOn, setMusicVolume, wakeMusic } from "./music";
 import { FURY_NEEDS } from "./spartan/combos";
 import { weaponOf } from "./spartan/weapons";
 import Joystick from "./Joystick";
@@ -80,34 +80,24 @@ export const useMusicVolume = () => useLevel("stickio-music-volume", (level) => 
 });
 export const useSoundVolume = () => useLevel("stickio-sound-volume", (level) => sfx.setVolume(level));
 
-// Plays the war songs while `playing`.
-export function useMusic(playing) {
-  const now = useRef(playing);
-  now.current = playing;
-
-  const sync = () => {
-    const player = now.current ? music() : null;
-    if (player && !document.hidden) player.play();
-  };
-
+// Runs the music for the whole game, menus and all, while `on`.
+export function useMusic(on) {
   useEffect(() => {
-    const events = ["pointerup", "touchend", "keydown", "click"];
-    const hidden = () => (document.hidden ? music()?.hold() : sync());
-    events.forEach((name) => window.addEventListener(name, sync));
-    window.addEventListener("stickio:show", sync); // back from hiding
-    document.addEventListener("visibilitychange", hidden);
+    const gestures = ["pointerup", "touchend", "keydown", "click"];
+    const wake = () => wakeMusic();
+    const back = () => setMusicOn(last.current); // out of hiding, or the tab seen again
+    gestures.forEach((name) => window.addEventListener(name, wake));
+    window.addEventListener("stickio:show", back);
+    document.addEventListener("visibilitychange", back);
     return () => {
-      events.forEach((name) => window.removeEventListener(name, sync));
-      window.removeEventListener("stickio:show", sync);
-      document.removeEventListener("visibilitychange", hidden);
-      music()?.hold();
+      gestures.forEach((name) => window.removeEventListener(name, wake));
+      window.removeEventListener("stickio:show", back);
+      document.removeEventListener("visibilitychange", back);
     };
   }, []);
-
-  useEffect(() => {
-    if (playing) sync();
-    else music()?.hold();
-  });
+  const last = useRef(on);
+  last.current = on;
+  useEffect(() => setMusicOn(on), [on]);
 }
 
 // The picture on each button, pointing or drawn around (0, 0).

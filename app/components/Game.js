@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { createBackdrop, GROUND } from "./backdrop/paint";
 import { createGovernor } from "./performance/governor";
 import { createMeter } from "./performance/meter";
-import { Pad, useMusic } from "./Controls";
+import { createMood, moodOf } from "./mood";
+import { setMood, setMusicPaused } from "./music";
+import { Pad } from "./Controls";
 import FallenScreen from "./menu/FallenScreen";
 import GameMenu from "./menu/GameMenu";
 import { flyCoins } from "./coins/fly";
@@ -201,6 +203,7 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     let seen = null, savour = 0; // the last weapon taken, and the slow moment left
     let won = null, glory = 0; // the same, for the first victory
     let seenSky = !isNew("sky"), watched = false; // he has watched the finisher of the Axe of Zeus before
+    const music = createMood();
     let broke = null, stopped = 0; // and for a blow turned by the shield
     let finished = null, lingered = 0; // and for the last blow of the Forge Storm
 
@@ -555,6 +558,8 @@ export default function Game({ practice, weapon = "sword", first = false, settin
       state = { x, camera, y, drawY, vy, vx, grounded, windup, land, walk, crouch, air, cycle, time, dir, facing, feet, slope, lift, clock, pace: wind, run, warrior, zoom, war, lite, intro };
       [...spartanSounds(before, state), ...warSounds(before.war, war)].forEach((name) => sfx.play(name));
       direct(fx, before, state, dt);
+      const standing = war.foes.filter((f) => f.state !== "dead" && f.state !== "flee" && !f.scared);
+      setMood(moodOf(music, Math.min(0.1, frameTime), { near: standing.some((f) => Math.abs(f.x - x) < 560), boss: standing.some((f) => f.kind === "champion"), fallen: warrior.dead }));
       updateFx(fx, dt);
       measure(meterRef.current, frameTime, () => `${state.war.foes.length} enemies · ${state.war.blood.length} drops · ${fx.parts.length} sparks · ${fx.low ? "low" : "high"}${half ? ", half rate" : ""}`);
       skip = half && !skip;
@@ -604,8 +609,12 @@ export default function Game({ practice, weapon = "sword", first = false, settin
     };
   }, [keys, practice, weapon, first]);
 
-  // in settings it plays on, so that its level can be heard
-  useMusic(settings.music && (!screen || screen === "settings") && !upright);
+  // in settings the music plays on, so that its level can be heard
+  const stilled = Boolean(screen && screen !== "settings") || upright;
+  useEffect(() => {
+    setMusicPaused(stilled);
+    return () => setMusicPaused(false);
+  }, [stilled]);
   const { dead } = man.warrior;
   const { weapon: held, found, unguarded } = man.warrior;
   useEffect(() => {

@@ -1,6 +1,8 @@
 // The player's choices, held in one place so that the start screen and the game agree.
 import { useEffect, useState } from "react";
 import { gore } from "../goreSetting";
+import { setCalmOnly } from "../music";
+import { sfx } from "../sfx";
 import { useActions, useMusicSetting, useMusicVolume, useSound, useSoundSetting, useSoundVolume } from "../Controls";
 
 // One of a few words, remembered.
@@ -28,5 +30,8 @@ export function useSettings() {
   const [musicLevel, setMusicLevel] = useMusicVolume();
   const [soundLevel, setSoundLevel] = useSoundVolume();
   useSound(sound);
-  return { blood: blood !== "off", setBlood: (on) => setBlood(on ? "on" : "off"), calm: calm === "on", setCalm: (on) => setCalm(on ? "on" : "off"), quality, setQuality, meter: meter === "on", setMeter: (on) => setMeter(on ? "on" : "off"), actions, setActions, music, setMusic, sound, setSound, musicLevel, setMusicLevel, soundLevel, setSoundLevel };
+  const [kind, setKind] = useChoice("stickio-music-kind", "both"); // "calm": no war songs
+  useEffect(() => setCalmOnly(kind === "calm"), [kind]);
+  useEffect(() => sfx.setMusicOn(music), [music]); // with no music, the effects may have its room
+  return { blood: blood !== "off", setBlood: (on) => setBlood(on ? "on" : "off"), calm: calm === "on", setCalm: (on) => setCalm(on ? "on" : "off"), quality, setQuality, meter: meter === "on", setMeter: (on) => setMeter(on ? "on" : "off"), actions, setActions, music, setMusic, sound, setSound, musicLevel, setMusicLevel, soundLevel, setSoundLevel, calmOnly: kind === "calm", setMusicKind: setKind };
 }

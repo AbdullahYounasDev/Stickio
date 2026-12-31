@@ -2,7 +2,7 @@
 
 // The start screen, then the journey.
 import { useEffect, useState } from "react";
-import { enterFullscreen } from "./Controls";
+import { enterFullscreen, useMusic } from "./Controls";
 import { listenForHide } from "./hide";
 import Game from "./Game";
 import Guide from "./menu/guide/Guide";
@@ -13,7 +13,7 @@ import { useSettings } from "./menu/settings";
 import SuitShop from "./menu/SuitShop";
 import { axeUnlocked, canBuy, newPrize, worn } from "./coins/purse";
 import SettingsPanel from "./menu/SettingsPanel";
-import { music } from "./music";
+import { setMood, wakeMusic } from "./music";
 import { makePose } from "./pose";
 import { world } from "./random";
 import { sfx } from "./sfx";
@@ -40,6 +40,11 @@ export default function App() {
   const [best, setBest] = useState(null);
   const settings = useSettings();
   useEffect(listenForHide, []);
+  useMusic(settings.music);
+  // every screen outside the journey is a calm one
+  useEffect(() => {
+    if (!playing) setMood("calm", { start: !shopping && !picking && !learning });
+  }, [playing, shopping, picking, learning]);
 
   useEffect(() => {
     if (playing) return;
@@ -58,7 +63,7 @@ export default function App() {
     if (weapon === "zeus" && !axeUnlocked()) setWeapon("sword");
     setFirst(!against && isFirstJourney());
     world.seed = 1 + Math.floor(Math.random() * 9973); // a new world every journey
-    music()?.play(); // this tap is what lets the browser play sound
+    wakeMusic(); // this tap is what lets the browser play sound
     sfx.unlock();
     setJourney((n) => n + 1);
     setLearning(false);

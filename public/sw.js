@@ -1,7 +1,9 @@
 // Keeps the whole game on the device, so that it plays with no connection.
-const CACHE = "stickio-v3";
+const CACHE = "stickio-v4";
+const SONGS = "stickio-music"; // songs the player has heard (music.js puts them there)
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
-// the voices and the music, so that they are there with no connection
+// the voices and the two older war songs, so that they are there with no connection; the
+// longer songs are too big to fetch unasked, and are kept once they have been played
 const SOUNDS = ["fear1", "fear2", "victory", "die1", "die2", "die3", "fallen", "warlord-roar", "warlord-groan", "warlord-die"].map((n) => `/sounds/${n}.mp3`);
 const MUSIC = ["last-stand", "victory"].map((n) => `/music/${n}.mp3`);
 const BUILT = "/_next/static/"; // these never change: a new build gives them new names
@@ -29,7 +31,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const name of await caches.keys()) if (name !== CACHE) await caches.delete(name);
+      for (const name of await caches.keys()) if (name !== CACHE && name !== SONGS) await caches.delete(name);
       await self.clients.claim();
     })(),
   );

@@ -62,6 +62,13 @@ export default function SettingsPanel({ settings, onBack }) {
         Show action buttons
       </label>
       <Sound name="Music" on={s.music} onSwitch={s.setMusic} level={s.musicLevel} onLevel={s.setMusicLevel} />
+      <label>
+        Songs
+        <select value={s.calmOnly ? "calm" : "both"} disabled={!s.music} onChange={(e) => s.setMusicKind(e.target.value)}>
+          <option value="both">Calm and war</option>
+          <option value="calm">Calm only</option>
+        </select>
+      </label>
       {/* letting go of the slider plays a sword swing, so you can hear the level */}
       <Sound name="Sound effects" on={s.sound} onSwitch={s.setSound} level={s.soundLevel} onLevel={s.setSoundLevel} onDone={() => sfx.play("swing")} />
       <label>
