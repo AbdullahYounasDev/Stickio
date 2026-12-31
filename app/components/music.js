@@ -3,7 +3,7 @@
 import { musicGainFor, NORMAL } from "./volume";
 import { veil } from "./hide";
 
-const PLAYLIST = ["phalanx", "last-stand", "victory"];
+const PLAYLIST = ["last-stand", "victory"];
 const FADE = 5; // how long one song takes to give way to the next
 const LEVEL = 0.7;
 

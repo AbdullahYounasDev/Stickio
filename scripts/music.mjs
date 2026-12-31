@@ -36,7 +36,7 @@ try {
     return btoa(text);
   }`;
   await run(`(0, eval)(${JSON.stringify(code)}); true`);
-  for (const [song, file] of [["PHALANX", "phalanx"], ["LAST_STAND", "last-stand"], ["VICTORY", "victory"]]) {
+  for (const [song, file] of [["LAST_STAND", "last-stand"], ["VICTORY", "victory"]]) {
     const raw = `${tmpdir()}/${file}.raw`;
     writeFileSync(raw, Buffer.from(await run(`render("${song}")`), "base64"));
     const mp3 = new URL(`../public/music/${file}.mp3`, here).pathname.replace(/^\/(\w:)/, "$1");

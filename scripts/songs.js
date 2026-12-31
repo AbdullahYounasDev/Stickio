@@ -23,4 +23,4 @@ export const SONGS = {
 };
 
 // They are played in turn, each fading into the next.
-export const PLAYLIST = ["PHALANX", "LAST_STAND", "VICTORY"];
+export const PLAYLIST = ["LAST_STAND", "VICTORY"];

@@ -1,9 +1,9 @@
 // Keeps the whole game on the device, so that it plays with no connection.
-const CACHE = "stickio-v2";
+const CACHE = "stickio-v3";
 const SHELL = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png"];
 // the voices and the music, so that they are there with no connection
 const SOUNDS = ["fear1", "fear2", "victory", "die1", "die2", "die3", "fallen", "warlord-roar", "warlord-groan", "warlord-die"].map((n) => `/sounds/${n}.mp3`);
-const MUSIC = ["phalanx", "last-stand", "victory"].map((n) => `/music/${n}.mp3`);
+const MUSIC = ["last-stand", "victory"].map((n) => `/music/${n}.mp3`);
 const BUILT = "/_next/static/"; // these never change: a new build gives them new names
 
 // The page names the files it needs: fetch every one of them.
