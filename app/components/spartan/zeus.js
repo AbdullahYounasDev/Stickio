@@ -8,7 +8,7 @@ import { mix, solveLeg } from "../pose";
 import { ZEUS_LENGTH } from "./weapons";
 
 export const ZEUS = {
-  time: 4.95,
+  time: 5.2,
   vanish: 0.08, // he is gone
   look: 0.35, // the Warlord raises his head and searches
   sky: 1.05, // lightning opens in the corner, and there he hangs
@@ -21,10 +21,10 @@ export const ZEUS = {
   deep: 2.98, // face to face
   pull: 3.3, // he throws his weight back
   out: 3.58, // and it is out
-  bolt: 3.82, // the last bolt, when the blood has been seen
-  falls: 3.88,
-  lands: 4.18,
-  pose: 4.44, // the axe raised
+  bolt: 4.08, // the last bolt, when the blood has been seen
+  falls: 4.14,
+  lands: 4.2,
+  pose: 4.46, // the axe raised
   stand: 92, // how far from the Warlord he lands
 };
 
@@ -172,7 +172,7 @@ export function sceneAt(action, t = action.t) {
   }
   return {
     x: at.x, y: at.y, lean, angle, held, both: both(t), near, far, arms: [arm(near), arm(far)], feet: [right, left],
-    legs: [solveLeg(...right), solveLeg(...left)], toes: -30 * on, axe, stand, shielded: t >= lands + 0.08, charged: t >= sky && t < hurl,
+    legs: [solveLeg(...right), solveLeg(...left)], toes: -30 * on, axe, stand, shielded: t >= lands + 0.08, charged: t >= sky && t < grab, t,
     // from world hips to the road, for the camera and the tests
     low: at.y - floor,
   };

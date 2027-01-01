@@ -109,11 +109,12 @@ function Hot({ heat, time }) {
 
 // angle: where the weapon points in the world, in degrees from straight up, towards the front.
 // weapon "sword": whatever he fights with is in his hand; arm says which that is.
-export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm, heat = 0, suit }) {
+export function SwordArm({ pose, color, weapon, angle, ready, time = 0, arm, heat = 0, short = 1, suit }) {
   const held =
     weapon === "sword" && arm === "aegis" ? null // (it is on his other arm)
     : weapon === "sword" ? (
-      <g transform={`rotate(${angle})`}>
+      // (short: less of it is seen, as it sweeps round towards us)
+      <g transform={`rotate(${angle}) scale(1 ${short})`}>
         {/* the blade burns gold when Spartan Fury is ready */}
         {ready && arm === "spear" && <ellipse cy="-178" rx={13 + Math.sin(time * 12) * 3} ry="34" fill="#ffd35a" opacity="0.6" />}
         {ready && arm === "twins" && <ellipse cx="6" cy="-50" rx={15 + Math.sin(time * 12) * 3} ry="42" fill="#ffd35a" opacity="0.6" />}

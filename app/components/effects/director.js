@@ -41,17 +41,54 @@ function heavy(fx, move, count, x, y, dir) {
   if (step.title) shout(fx, step.title, step.color);
 }
 
-// The Axe of Zeus: a blue-white sweep that spits sparks.
-const CHOPS = { hew: [-2.4, 0.9], rive: [1.1, -1.5], sunder: [-2.6, 1.3], reave: [-0.6, 0.5], smite: [-2.2, 1.4] };
+// The Axe of Zeus. Its strokes are lightning as much as steel, and each has its own shape.
+const CHOPS = { hew: true, rive: true, sunder: true, reave: true, smite: true };
+const SKY_LIGHT = "#7fd4ff", SKY_CORE = "#eaf8ff";
+
+// lightning from point to point, along a line of them
+function chain(fx, points, width, life) {
+  for (let n = 1; n < points.length; n++) bolt(fx, points[n - 1], points[n], { color: SKY_LIGHT, width, life });
+}
+// round him, or part of the way: a level ring seen from a little above
+const round = (x, y, rx, ry, from, to, count) => Array.from({ length: count + 1 }, (_, n) => {
+  const at = from + ((to - from) * n) / count;
+  return [x + Math.cos(at) * rx, y - Math.sin(at) * ry + between(-7, 7)];
+});
+// along the ground from x, that far
+const ground = (x, y, far, count) => Array.from({ length: count + 1 }, (_, n) => [x + (far * n) / count, y + 5 + (n % 2 ? between(4, 22) : 0)]);
 
 function chop(fx, move, count, x, y, dir) {
   const step = stepOf(count);
-  const [from, to] = CHOPS[move];
-  arc(fx, x + dir * 12, y + 108, { dir, radius: 98 * step.power, color: "#7fd4ff", from, to, width: 22 * step.power, life: 0.22 });
-  arc(fx, x + dir * 12, y + 108, { dir, radius: 98 * step.power, color: "#eaf8ff", from, to, width: 7, life: 0.18 });
-  burst(fx, x + dir * 110, y + 80, { count: step.sparks + 6, color: "#bfe3ff", speed: 340 * step.power, angle: dir > 0 ? 0 : Math.PI, fan: 2 });
-  if (move === "sunder" || move === "smite") ring(fx, x + dir * 80, y + 6, { radius: 140, color: "#9ad0ff", flat: 0.22, width: 11, life: 0.4, delay: 0.08 });
+  const high = y + 100;
+  if (move === "hew") {
+    // a wide flat cut, level from behind him to before him
+    chain(fx, round(x + dir * 8, high, dir * 124, 24, Math.PI, 0, fx.low ? 2 : 8), 3.4, 0.22);
+    burst(fx, x + dir * 128, high, { count: step.sparks + 6, color: "#bfe3ff", speed: 380, angle: dir > 0 ? 0 : Math.PI, fan: 1.2 });
+  } else if (move === "rive") {
+    // a ring of lightning right round him
+    chain(fx, round(x, high, 132, 38, 0, Math.PI * 2, fx.low ? 6 : 16), 3.2, 0.34);
+    ring(fx, x, high, { radius: 140, color: SKY_CORE, flat: 0.3, width: 9, life: 0.3 });
+  } else if (move === "sunder") {
+    // the ground cracks, and the lightning runs on along it
+    fx.cracks.push({ x: x + dir * 96, y, size: 1, t: 0, life: 1.1 });
+    chain(fx, ground(x + dir * 80, y, dir * 200, fx.low ? 2 : 8), 3.4, 0.45);
+    bolt(fx, [x + dir * 20, y + 230], [x + dir * 90, y + 8], { color: SKY_LIGHT, width: 4, life: 0.18 });
+    ring(fx, x + dir * 96, y + 6, { radius: 150, color: "#9ad0ff", flat: 0.22, width: 11, life: 0.4 });
+    burst(fx, x + dir * 100, y + 8, { count: 20, color: "#bfe3ff", speed: 380, angle: Math.PI / 2, fan: 2.4 });
+  } else if (move === "smite") {
+    // the dive begins: the axe drags lightning down behind it
+    bolt(fx, [x - dir * 40, y + 190], [x + dir * 70, y + 70], { color: SKY_LIGHT, width: 4, life: 0.24 });
+  }
   if (step.title) shout(fx, step.title, step.color);
+}
+
+// where the dive lands: lightning spreads to both sides
+function spread(fx, x, y, dir) {
+  const at = x + dir * 62;
+  for (const side of [-1, 1]) chain(fx, ground(at, y, side * 180, fx.low ? 2 : 8), 3.6, 0.45);
+  fx.cracks.push({ x: at, y, size: 0.9, t: 0, life: 1.1 });
+  ring(fx, at, y + 6, { radius: 180, color: SKY_LIGHT, flat: 0.22, width: 12, life: 0.4 });
+  burst(fx, at, y + 10, { count: 24, color: SKY_CORE, speed: 420, angle: Math.PI / 2, fan: 2.6 });
 }
 
 // The Aegis: a ring of pale gold where its face or edge strikes.
@@ -132,7 +169,6 @@ function zeus(fx, after, before, dt) {
   const at = (moment) => last < moment && act.t >= moment;
   const { mark, floor, stand, t } = act;
   if (at(0)) {
-    [fx.dark, fx.darkLasts] = [ZEUS.time, ZEUS.time];
     flash(fx, 0.6, "#eaf8ff");
     burst(fx, x, y + 100, { count: 46, color: CORE, speed: 520 });
     ring(fx, x, y + 100, { radius: 130, color: SKY, width: 12, life: 0.35 });
@@ -482,6 +518,8 @@ export function direct(fx, before, after, dt) {
     if (ULTIMATES.has(move)) ultimate(fx, move, { now, passed, x, y, dir, dt, state: after, was: before });
     else if (passed(SWORD[move].at)) stroke(fx, move, is.fury, x, y, dir);
 
+    // the slide leaves a line of lightning on the ground, there for a moment
+    if (move === "reave") (fx.low ? [0.2, 0.4, 0.6, 0.8] : [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]).forEach((moment) => passed(moment) && chain(fx, ground(x - dir * (fx.low ? 100 : 60), y, dir * (fx.low ? 110 : 70), fx.low ? 1 : 2), 3, 0.7));
     if (move === "wheel") {
       // the blade draws rings around him as he turns over
       [0.3, 0.45, 0.6].forEach((moment, n) => passed(moment) && arc(fx, x, after.drawY + 100, { dir, radius: 105 + n * 14, color: ["#fff", "#ffc94a", "#ff7a2a"][n], from: -3.1, to: 3.1, width: 18 - n * 3, life: 0.3 }));
@@ -489,6 +527,14 @@ export function direct(fx, before, after, dt) {
       if (now > 0.1 && now < 0.8) burst(fx, x, y + 90, { count: 3, color: "#ffc94a", speed: 140, size: 4, life: 0.35, gravity: -60 });
     }
     if (move === "dive" && !is.action.struck && now > 0.3) burst(fx, x, y + 120, { count: 5, color: "#ffc94a", speed: 80, size: 6, life: 0.3, gravity: -200, streak: false });
+  }
+
+  // wherever the axe's dive comes down, whether or not the stroke is over by then
+  if (is.action?.move === "smite" && !after.grounded) fx.diving = true;
+  if (is.knock || is.dead) fx.diving = false;
+  if (fx.diving && after.grounded) {
+    fx.diving = false;
+    spread(fx, x, after.drawY, dir);
   }
 
   // the hammer in flight trails fire, and each thing it strikes bursts

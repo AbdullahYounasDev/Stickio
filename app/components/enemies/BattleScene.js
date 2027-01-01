@@ -87,7 +87,8 @@ export function Warnings({ war, camera, ground, time }) {
 }
 
 // ground: screen height of world level 0.
-export default function BattleScene({ war, camera, width, ground, time }) {
+// quiet: a finishing scene is playing, so no names or gauges, and it draws the blood itself.
+export default function BattleScene({ war, camera, width, ground, time, quiet = false }) {
   const seen = (thing) => thing.x > camera - 220 && thing.x < camera + width + 220;
   // the fallen lie beneath those still on their feet
   const foes = war.foes.filter(seen).sort((a, b) => (b.state === "dead") - (a.state === "dead"));
@@ -121,7 +122,7 @@ export default function BattleScene({ war, camera, width, ground, time }) {
         return (
           <g key={foe.id} transform={`translate(${foe.x - camera} ${ground - foe.y})`}>
             <Swordsman foe={foe} time={time} />
-            {foe.state !== "dead" && (
+            {foe.state !== "dead" && !quiet && (
               <g transform={`translate(0 ${-178 * size})`}>
                 <rect x={-wide / 2 - 1} width={wide + 2} height={boss ? 11 : 7} rx="3" fill="#000" opacity="0.5" />
                 <rect x={-wide / 2} y="1" width={wide * left} height={boss ? 9 : 5} rx="2" fill={boss ? "#e0342c" : left > 0.5 ? "#8fd35a" : left > 0.25 ? "#ffb84a" : "#ff5a4a"} />
@@ -129,12 +130,12 @@ export default function BattleScene({ war, camera, width, ground, time }) {
               </g>
             )}
             {/* how much more his guard will take */}
-            {boss && foe.state !== "dead" && [0, 1, 2].map((n) => (
+            {boss && foe.state !== "dead" && !quiet && [0, 1, 2].map((n) => (
               <rect key={n} x={-18 + n * 13} y={-178 * size + 14} width="11" height="5" rx="2" fill={n < 3 - foe.guard && foe.state !== "stunned" ? "#cfd8e6" : "#3a3f4a"} />
             ))}
             {foe.state === "stunned" && <Dizzy y={boss ? -160 * size : -204} size={size} time={time} />}
             {foe.state === "yield" && <Yield foe={foe} />}
-            {boss && foe.state !== "yield" && foe.state !== "dead" && !foe.skyward && spearable(foe) && (
+            {boss && !quiet && foe.state !== "yield" && foe.state !== "dead" && !foe.skyward && spearable(foe) && (
               <text y={-178 * size + 36} textAnchor="middle" fontSize="15" fontWeight="bold" fontFamily="Georgia, serif" letterSpacing="1" fill="#ffd35a" stroke="#1c0704" strokeWidth="4" paintOrder="stroke">WEAK: SPEAR HIM!</text>
             )}
             {/* what to do about the blow that is coming */}
@@ -158,7 +159,7 @@ export default function BattleScene({ war, camera, width, ground, time }) {
         </g>
       )}
       <Spears spears={war.spears.filter((s) => !s.in && seen(s))} camera={camera} ground={ground} />
-      <Loose debris={war.debris.filter(seen)} blood={war.blood.filter(seen)} camera={camera} ground={ground} />
+      <Loose debris={war.debris.filter(seen)} blood={quiet ? [] : war.blood.filter(seen)} camera={camera} ground={ground} />
     </g>
   );
 }

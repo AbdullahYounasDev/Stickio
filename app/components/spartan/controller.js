@@ -5,6 +5,7 @@ import { KICK } from "../enemies/antics";
 import { HURL, IMPALE } from "./impale";
 import { ZEUS } from "./zeus";
 import { ceiling, PIT, surface } from "../level";
+import { AXE_MOVES, SETTLE } from "./axe";
 import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP, SCENES } from "./combos";
 import { drop, updateDrops } from "./drops";
 import { GUARD, STEP, STORM, weaponOf } from "./weapons";
@@ -28,7 +29,7 @@ const smooth = (t) => t * t * (3 - 2 * t);
 
 // keys: what is held. Returns the warrior a moment later.
 export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounded }) {
-  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor } = warrior;
+  let { power, action, block, chain, since, fury, idle, down, queued, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor, last } = warrior;
   const spear = EQUIPMENT.javelin;
   const dir = facing < 0 ? -1 : 1;
   // (with the twin blades he carries no shield, so no stone can take it from him)
@@ -91,6 +92,7 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     [step, stepWait, action, queued] = [{ t: 0 }, STEP.wait, null, false];
   }
   if (knock || trip) step = null;
+  if (knock || trip || (action && action.name !== "sword")) last = null;
   impact = impact && impact.t < IMPACT_LASTS ? { ...impact, t: impact.t + dt } : null;
 
   // Left alone for a while he beats his shield and roars. Any key ends it.
@@ -137,8 +139,9 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       const weapon = weaponOf(warrior);
       // with the weapon away he has his fist (and his fury waits for its return)
       const move = thrown ? "punch" : chooseStrike({ fury, grounded, running: warrior.run > 0.5, chain, foes: warrior.foesNear || 0, weapon });
-      action = { name: "sword", move, t: 0, struck: false };
-      queued = false;
+      // (the axe goes on from where the last stroke left it)
+      action = { name: "sword", move, t: 0, struck: false, from: last && since < SETTLE.time ? { move: last, since } : null };
+      [queued, last] = [false, null];
       [chain, since] = [weapon.chain.includes(move) ? chain + 1 : 0, 0];
       // a light weapon needs more strokes to earn each step of it
       spark += thrown ? 0 : weapon.fury ?? 1;
@@ -176,7 +179,10 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     }
     // a stroke of several cuts stays one frame past its end, so that none is lost with it
     // (a full power that throws his weapon lasts until it is home again)
-    if (after >= 1 && !(SWORD[action.move]?.cuts && before < 1) && !(full && thrown?.phase === "storm") && !(action.move === "olympian" && warrior.calling)) action = null;
+    if (after >= 1 && !(SWORD[action.move]?.cuts && before < 1) && !(full && thrown?.phase === "storm") && !(action.move === "olympian" && warrior.calling)) {
+      last = weaponOf(warrior).sky && AXE_MOVES.includes(action.move) ? action.move : null;
+      action = null;
+    }
   }
 
   // The case on his back fills up again, one javelin at a time.
@@ -204,5 +210,5 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
       return j.stuck < 9 && j.y > -150;
     });
 
-  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor, thrown, throwWait, caught, raise, at: x };
+  return { ...warrior, shield, power, run, action, block, chain, since, fury, idle, down, queued, leap, impact, javelins, refill, flying, trip, spent, dropped, pickup, glow, lastX, boot, annoyed, knock, step, stepWait, guardDown, spark, guardAge, guardRest, storm, stormFor, thrown, throwWait, caught, raise, last, at: x };
 }

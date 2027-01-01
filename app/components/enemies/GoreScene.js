@@ -38,7 +38,8 @@ function Arm({ whole, near, seed, who }) {
   );
 }
 
-export function Loose({ debris, blood, camera, ground }) {
+// bright: to be seen in the dark of a finishing scene.
+export function Loose({ debris, blood, camera, ground, bright = false }) {
   return (
     <g>
       {/* with Blood off nothing cut off is shown; what they drop still flies */}
@@ -61,7 +62,7 @@ export function Loose({ debris, blood, camera, ground }) {
       {!gore.blood && <Sparks drops={blood} camera={camera} ground={ground} />}
       {gore.blood && blood.map((d, i) => (
         // drawn as a short streak along the way it is flying
-        <line key={i} x1={d.x - camera} y1={ground - d.y} x2={d.x - camera - d.vx * 0.018} y2={ground - d.y + d.vy * 0.018} stroke="#a4161a" strokeWidth={d.r * 1.5} strokeLinecap="round" />
+        <line key={i} x1={d.x - camera} y1={ground - d.y} x2={d.x - camera - d.vx * 0.018} y2={ground - d.y + d.vy * 0.018} stroke={bright ? "#ff2a2a" : "#a4161a"} strokeWidth={d.r * (bright ? 2.2 : 1.5)} strokeLinecap="round" />
       ))}
     </g>
   );

@@ -18,7 +18,9 @@ import { handOf } from "../spartan/catch";
 import SkyAxe from "../spartan/SkyAxe";
 import { SCALE } from "../spartan/zeus";
 import { unseen, ZEUS, zeusFigure } from "../spartan/zeus";
-import ZeusCharge from "../spartan/ZeusCharge";
+import ZeusCharge, { ZeusLight } from "../spartan/ZeusCharge";
+import ZeusBlood from "../spartan/ZeusBlood";
+import { Loose } from "../enemies/GoreScene";
 import { SCENES } from "../spartan/combos";
 import { CometFlame, Phalanx, SkySword, ThrownSpear } from "../spartan/Ultimates";
 
@@ -32,7 +34,7 @@ export function composeScene(man, width) {
     right: (man.feet.right - man.drawY) / SCALE,
     left: (man.feet.left - man.drawY) / SCALE,
   });
-  const stood = spartanPose(stance, man);
+  const stood = spartanPose(stance, { ...man, height });
   // the Axe of Zeus's finisher places him itself, wherever in the sky that is
   const sky = man.warrior.action?.name === "zeus" && man.warrior.action.t >= ZEUS.sky ? zeusFigure(man.warrior.action, stance, stood.gear, height) : null;
   const gear = sky?.gear ?? stood.gear;
@@ -43,7 +45,7 @@ export function composeScene(man, width) {
   const camera = man.camera ?? man.x - view.width / 2;
   const ground = GROUND + man.lift;
   const x = (sky?.x ?? man.x) + (gear?.slide ?? 0) - camera; // where the man is on screen
-  const pelvisY = sky ? ground - sky.y : ground - man.drawY - (height + 6 - (thrown?.sink ?? 0) - (gear?.sink ?? 0)) * SCALE;
+  const pelvisY = sky ? ground - sky.y : ground - man.drawY - (height + 6 + (gear?.hop ?? 0) - (thrown?.sink ?? 0) - (gear?.sink ?? 0)) * SCALE;
   let turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
   turn *= 1 - 0.16 * (gear?.twist ?? 0); // shoulders turned away as he coils
   // A spinning slash turns him right round.
@@ -81,20 +83,28 @@ export function composeScene(man, width) {
   // gone in a flash, until he comes down again
   const gone = man.warrior.action?.name === "zeus" && unseen(man.warrior.action.t);
 
+  // In the sky finisher the world goes dark; he, his axe and the blood do not.
+  const scene = man.warrior.action?.name === "zeus" ? man.warrior.action : null;
+  const night = scene ? (man.calm ? 0.42 * Math.min(1, scene.t / 0.8, (ZEUS.time - scene.t) / 0.8) : 0.62 * Math.min(1, scene.t / 0.2, (ZEUS.time - scene.t) / 0.4)) : 0;
+
   const art = (
     <g>
       <RoadObstacles camera={camera} width={view.width} lift={man.lift} />
       <FoundScene gear={man.war.gear} camera={camera} width={view.width} ground={ground} time={man.time} />
-      <BattleScene war={man.war} camera={camera} width={view.width} ground={ground} time={man.time} />
+      <BattleScene war={man.war} camera={camera} width={view.width} ground={ground} time={man.time} quiet={Boolean(scene)} />
       {man.war.charge && <Phalanx suit={man.warrior.suit} charge={man.war.charge} camera={camera} ground={ground} time={man.time} scale={SCALE} lite={man.lite} />}
       {echoes.map((n) => <g key={n} transform={`translate(${-forward * n * (charging ? 85 : storm ? 24 : 40)} 0)`} opacity={storm ? 0.34 - n * 0.09 : 0.5 - n * 0.09}>{hero}</g>)}
       {/* the world goes dark around him; he does not */}
       {cuts && <rect x="-200" y={view.top - 200} width={view.width + 400} height="2400" fill="#14061c" opacity={0.68 * Math.max(0, Math.min(1, (cuts.at - 0.11) * 12, (1 - cuts.at) * 7))} />}
       {flashes && (man.lite ? [1] : [1, 2, 3]).map((n) => <g key={`f${n}`} transform={`translate(${flashes.offset - Math.sign(flashes.to - flashes.from) * Math.min(n * 48, Math.abs(flashes.offset - flashes.from))} 0)`} opacity={0.45 - n * 0.1}>{hero}</g>)}
+      {night > 0 && <rect x="-200" y={view.top - 200} width={view.width + 400} height="2400" fill="#0c0516" opacity={night} />}
+      {scene && <ZeusLight action={scene} camera={camera} ground={ground} top={view.top} time={man.time} calm={man.calm} />}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
       {gone ? null : cuts ? <g transform={`translate(${cuts.offset} 0)`}>{hero}</g> : hero}
       {sky && <SkyAxe action={man.warrior.action} camera={camera} ground={ground} />}
       {sky?.gear.charged && <ZeusCharge figure={sky} x={x} y={pelvisY} turn={turn} time={man.time} calm={man.calm} />}
+      {scene && <Loose debris={[]} blood={man.war.blood} camera={camera} ground={ground} bright />}
+      {scene && <ZeusBlood action={scene} camera={camera} ground={ground} lite={man.lite} calm={man.calm} />}
       {man.warrior.annoyed > 0 && !man.warrior.dead && (
         <g transform={`translate(${x + forward * 26} ${pelvisY - 98}) scale(${1 + Math.sin(man.time * 20) * 0.14})`} fill="none" strokeLinecap="round">
           <path d="M-10 -3 Q-3 -3 -3 -10 M3 -10 Q3 -3 10 -3 M10 3 Q3 3 3 10 M-3 10 Q-3 3 -10 3" stroke="#3a0a08" strokeWidth="6" />

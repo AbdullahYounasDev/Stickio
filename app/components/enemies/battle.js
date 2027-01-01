@@ -51,7 +51,7 @@ const HAMMER = {
   // the Aegis: its own punch, edge and bash
   rap: { reach: 100, wide: 158, behind: 10, push: 300, rings: true }, edge: { reach: 130, wide: 158, behind: 20, push: 420, rings: true }, whirl: { reach: 135, wide: 158, behind: 135, push: 560, rings: true },
   // the Axe of Zeus
-  hew: { reach: 170, behind: 30, push: 420 }, rive: { reach: 172, behind: 60, push: 460 }, sunder: { reach: 190, behind: 100, push: 640, down: true },
+  hew: { reach: 170, behind: 30, push: 420 }, rive: { reach: 172, behind: 140, push: 460 }, sunder: { reach: 190, behind: 100, push: 640, down: true },
   reave: { reach: 175, behind: 20, push: 700, down: true }, smite: { reach: 160, behind: 150, push: 500, down: true },
   shove: { reach: 140, behind: 20, push: 800, down: true, rings: true }, crash: { reach: 140, behind: 140, push: 500, down: true, rings: true },
 };
