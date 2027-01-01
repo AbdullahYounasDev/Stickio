@@ -4,6 +4,7 @@
 // it flies over whatever stands in the way, and if the way is somehow too long it is simply
 // in his hand again. Only if he dies does it fall and lie. Rules only.
 import { PIT, surface } from "../level";
+import { CATCH } from "../spartan/catch";
 import { RICOCHET, STORM_PATH, WEAPONS } from "../spartan/weapons";
 import { DAMAGE, ENEMIES } from "./types";
 
@@ -21,9 +22,13 @@ export function updateThrown(war, warrior, dt, him, struck) {
   if (warrior.dead && w.phase !== "drop") w = { ...w, phase: "drop", vy: 0 };
   const caught = () => {
     warrior.thrown = null;
-    warrior.caught = rules.catch;
-    war.caught = { id: war.next++, kind: w.kind, x: him.x, y: him.y + HAND };
-    war.quake = Math.max(war.quake, 0.16);
+    // the hammer has weight: how long the catch is seen, and from where it came
+    const great = !shield && w.phase === "storm";
+    warrior.caught = shield ? rules.catch : great ? CATCH.great : CATCH.time;
+    warrior.great = great;
+    warrior.catchAim = [w.x - him.x, w.y - him.y - HAND];
+    war.caught = { id: war.next++, kind: w.kind, x: him.x, y: him.y + HAND, great };
+    war.quake = Math.max(war.quake, great ? 0.26 : 0.16);
   };
   // every enemy its path crossed since the last frame, however far apart the frames are
   const crossed = (from, to, y, done) => war.foes
@@ -105,7 +110,7 @@ export function updateThrown(war, warrior, dt, him, struck) {
       struck(f, "flingBack", w.x);
     }
     if (home) return caught();
-    warrior.thrown = { ...w, x, y, t, back: met };
+    warrior.thrown = { ...w, x, y, t, back: met, homing: t };
     return;
   }
 
@@ -149,5 +154,6 @@ export function updateThrown(war, warrior, dt, him, struck) {
   const bow = (shield ? 46 : 120) * (n % 2 ? -0.35 : 1); // high and low by turns (the Aegis flies flatter)
   const x = from.x + (to.x - from.x) * u;
   const y = clear(x, from.y + (to.y - from.y) * u + Math.sin(Math.PI * u) * bow, 30);
-  warrior.thrown = { ...w, x, y, t, next, route, at };
+  // (on the last leg of its path it is coming home)
+  warrior.thrown = { ...w, x, y, t, next, route, at, homing: next >= Math.max(1, route.length) ? (w.homing ?? 0) + dt : 0 };
 }

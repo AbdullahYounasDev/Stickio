@@ -4,7 +4,8 @@
 import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES } from "../spartan/combos";
 import { STORM } from "../spartan/weapons";
 import { IMPALE } from "../spartan/impale";
-import { ZEUS } from "../spartan/zeus";
+import { CATCH } from "../spartan/catch";
+import { sceneAt, ZEUS } from "../spartan/zeus";
 import { gore } from "../goreSetting";
 import { amount, arc, bolt, burst, flash, mote, pillar, ring, shout, cross } from "./particles";
 
@@ -138,23 +139,41 @@ function zeus(fx, after, before, dt) {
   }
   if (at(ZEUS.look + 0.2)) fromSky(fx, mark - 260, floor, 1, 0.6);
   if (at(ZEUS.look + 0.6)) fromSky(fx, mark + 280, floor, 3, 0.6);
-  // lightning round him all the way down
-  if (t >= ZEUS.sky && t < ZEUS.lands && Math.random() < dt * (fx.low ? 14 : 34)) {
-    const from = [x + between(-70, 70), y + between(20, 220)];
-    bolt(fx, from, [from[0] + between(-70, 70), from[1] + between(40, 160)], { color: SKY, width: 2.6, life: 0.12 });
+  const him = t >= ZEUS.sky ? sceneAt(act) : null;
+  // lightning round him as he hangs
+  if (him && t < ZEUS.hurl && Math.random() < dt * (fx.low ? 5 : 24)) {
+    const from = [him.x + between(-60, 60), him.y + between(-40, 110)];
+    bolt(fx, from, [from[0] + between(-60, 60), from[1] + between(-50, 70)], { color: SKY, width: 2.2, life: 0.12 });
   }
-  if (at(ZEUS.sky)) fromSky(fx, stand, floor + ZEUS.high, 4, 0.8);
+  // the corner opens
+  if (at(ZEUS.sky)) {
+    fromSky(fx, him.x, him.y - 20, 4, 0.9);
+    ring(fx, him.x, him.y + 30, { radius: 120, color: CORE, width: 11, life: 0.35 });
+    burst(fx, him.x, him.y + 30, { count: 34, color: SKY, speed: 430 });
+  }
+  // its trail of lightning as it spins down, and his as he follows. (A few bolts a second,
+  // not one a frame: they are the dearest thing to draw.)
+  const beat = (every) => Math.floor(t / every) !== Math.floor(last / every);
+  if (t >= ZEUS.hurl && t < ZEUS.hit && him.axe && beat(fx.low ? 0.07 : 0.03)) {
+    const before2 = sceneAt(act, Math.max(ZEUS.hurl, t - 0.05)).axe;
+    if (before2) bolt(fx, [before2.x, before2.y], [him.axe.x, him.axe.y], { color: SKY, width: 5, life: 0.22 });
+  }
+  if (t >= ZEUS.leap && t < ZEUS.grab && beat(fx.low ? 0.07 : 0.03)) {
+    const was2 = sceneAt(act, t - 0.05);
+    for (const up of fx.low ? [20] : [-20, 20, 60]) bolt(fx, [was2.x, was2.y + up], [him.x, him.y + up], { color: SKY, width: up === 20 ? 5 : 2, life: 0.2 });
+  }
   if (at(ZEUS.hit)) {
     ring(fx, mark, floor + 104, { radius: 110, color: CORE, width: 12, life: 0.3 });
     burst(fx, mark, floor + 104, { count: 40, color: SKY, speed: 520 });
     fx.freeze = Math.max(fx.freeze, 0.1);
   }
+  if (at(ZEUS.grab)) ring(fx, mark - act.dir * 60, floor + 104, { radius: 60, color: SKY, width: 8, life: 0.2 });
+  if (at(ZEUS.out - 0.04)) burst(fx, mark - act.dir * 20, floor + 110, { count: 34, color: red(), speed: 430, angle: act.dir > 0 ? Math.PI - 0.5 : 0.5, fan: 1.4, size: 6, life: 0.55 });
   if (at(ZEUS.lands)) ring(fx, stand, floor + 6, { radius: 130, color: SKY, flat: 0.22, width: 11 });
   // the lightning crawls down the haft while they stare
-  if (t >= ZEUS.push && t < ZEUS.bolt && Math.random() < dt * (fx.low ? 10 : 26)) bolt(fx, [mark, floor + 108], [mark + between(-50, 50), floor + between(30, 190)], { color: SKY, width: 1.8, life: 0.1 });
+  if (t >= ZEUS.push && t < ZEUS.bolt && Math.random() < dt * (fx.low ? 4 : 26)) bolt(fx, [mark, floor + 108], [mark + between(-50, 50), floor + between(30, 190)], { color: SKY, width: 1.8, life: 0.1 });
   if (at(ZEUS.bolt)) {
-    fromSky(fx, mark, floor + 90, 1, 2);
-    fromSky(fx, mark, floor + 90, 2, 1.6, 0.05);
+    fromSky(fx, mark, floor + 90, 1, 1.7);
     flash(fx, 0.7, "#eaf8ff");
     fx.freeze = Math.max(fx.freeze, 0.18);
     pillar(fx, mark, floor, { height: 800, color: "#9ad0ff", delay: 0, life: 0.8 });
@@ -493,7 +512,16 @@ export function direct(fx, before, after, dt) {
     burst(fx, sx, sy, { count: great ? 40 : 20, color: "#ffc94a", speed: great ? 600 : 420 });
     if (great) bolt(fx, [sx + between(-70, 70), sy + 420], [sx, sy], { color: "#ffb04a", width: 4, life: 0.16 });
   }
-  if (after.war.caught && after.war.caught.id !== before.war.caught?.id) {
+  // the hammer's weight drives him back, and his feet raise the dust
+  if (is.weapon === "hammer" && is.caught > 0 && !is.thrown) {
+    const length = is.great ? CATCH.great : CATCH.time;
+    if (1 - is.caught / length < 0.4 && after.grounded) {
+      const back = -(Math.sign(is.catchAim?.[0] ?? 0) || after.dir);
+      for (const foot of [-16, 14]) burst(fx, x + foot, y + 5, { count: fx.low ? 1 : is.great ? 4 : 2, color: "#c9a271", speed: is.great ? 150 : 100, size: is.great ? 4 : 3, life: 0.35, angle: back > 0 ? Math.PI - 0.5 : 0.5, fan: 0.8, streak: false });
+    }
+  }
+  // (the hammer's own flash is drawn in his hand: scene/compose.js)
+  if (after.war.caught && after.war.caught.id !== before.war.caught?.id && after.war.caught.kind !== "hammer") {
     ring(fx, after.war.caught.x, after.war.caught.y, { radius: 62, color: "#ffe08a", width: 9, life: 0.22 });
     burst(fx, after.war.caught.x, after.war.caught.y, { count: 14, color: "#ffc94a", speed: 300 });
   }

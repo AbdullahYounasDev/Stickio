@@ -1,7 +1,7 @@
 // How the Spartan carries himself. The legs come from the shared gait (pose.js);
 // here the arms take up sword and shield, strike, block, throw and boast.
 // Angles are in the world: 0 hangs down, negative reaches forwards, -180 is straight up.
-import { heightOf, zeusPose } from "./zeus";
+import { CATCH, armTo, catchOf, comingFrom, HOME, homing } from "./catch";
 import { EXECUTE, FURY_NEEDS, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { hasItem } from "./controller";
 import { armOf, CARRY, heldAt, hurlOf } from "./impale";
@@ -128,13 +128,29 @@ export function spartanPose(base, man) {
     shield = [mix(mix(40 - 14 * swing * walk, 50 - 36 * swing, run * walk) - breath, 20, crouch), mix(mix(-34, -70, crouch), -30, air)];
   }
 
-  // His hand goes up to take the hammer out of the air.
+  // He catches the Aegis.
   if (man.warrior.caught && !action && aegis) {
     const up = Math.min(1, man.warrior.caught / 0.2);
     shield = [mix(shield[0], -128, up), mix(shield[1], -20, up)];
-  } else if (man.warrior.caught && !action) {
-    const up = Math.min(1, man.warrior.caught / 0.22);
-    sword = [mix(sword[0], -150, up), mix(sword[1], -22, up), mix(sword[2], 6, up)];
+  }
+  // The hammer: he reaches his open hand to it as it comes, and its weight swings the arm
+  // back when it lands there. A stroke begun at the catch starts from wherever that has got.
+  const facing = man.facing < 0 ? -1 : 1;
+  let calling = 0, catching = null;
+  if (hammer && !dead && !trip) {
+    const way = homing(man.warrior.thrown);
+    if (way && !action) {
+      const arm = armTo(comingFrom(man.warrior.thrown.x - man.x, man.warrior.thrown.y - man.drawY - HOME, facing));
+      calling = ramp(way, 0, 0.16);
+      sword = [mix(sword[0], arm, calling), mix(sword[1], -8, calling), mix(sword[2], arm + 180, calling)];
+    } else if (man.warrior.caught && !man.warrior.thrown) {
+      const length = man.warrior.great ? CATCH.great : CATCH.time;
+      const u = 1 - man.warrior.caught / length;
+      const aim = man.warrior.catchAim ?? [1, 0];
+      catching = { u, ...catchOf(u, armTo(comingFrom(aim[0], aim[1], facing)), sword), back: Math.sign(aim[0]) || facing, great: man.warrior.great };
+      sword = catching.sword;
+      if (action) sword = [sword[0], sword[1], ((sword[2] + 180) % 360) - 180]; // (no second turn on the way into a stroke)
+    }
   }
 
   // Taking it up, he raises it to the sky.
@@ -231,10 +247,6 @@ export function spartanPose(base, man) {
       - 12 * bend(stood - 0.1, stood + 0.2, hurl - 0.25, hurl - 0.1) // chest out
       - 20 * bend(hurl - 0.3, hurl - 0.06, hurl - 0.05, hurl + 0.08) + 26 * bend(hurl - 0.04, hurl + 0.12, all - 0.6, all - 0.2);
     weapon = action.t < grab ? "none" : action.t < hurl + 0.04 ? "axe" : action.t < all - 0.35 ? "none" : "sword";
-  } else if (action?.name === "zeus") {
-    const sky = zeusPose(action.t);
-    [sword, spine, weapon] = [sky.arm, spine + sky.lean, sky.held ? "sword" : "none"];
-    shield = [mix(shield[0], -20, 0.7), shield[1]];
   } else if (action?.name === "impale") {
     const { arm, bend } = armOf(action.t, action.fromBody);
     [sword, spine, weapon] = [arm, spine + bend, heldAt(action.t)];
@@ -262,13 +274,23 @@ export function spartanPose(base, man) {
   }
 
   const legs = {};
-  // coming down out of the sky, knees drawn up
-  if (action?.name === "zeus" && heightOf(action.t) > 0) {
-    for (const [side, hip, knee] of [["right", -70, 92], ["left", 16, 80]]) Object.assign(legs, { [`${side}Hip`]: hip, [`${side}Knee`]: knee, [`${side}Ankle`]: -90 - hip - knee });
+  // the catch drives him back: braced, knees giving, and his feet slide
+  let slide = 0;
+  if (catching) {
+    const heavy = catching.great ? 1.5 : 1;
+    const still = (1 - walk) * (1 - crouch) * (1 - air);
+    spine -= 13 * heavy * catching.lean;
+    const brace = catching.lean * still;
+    for (const [side, hip, knee] of [["right", -34, 30], ["left", 30, 14]]) {
+      const h = mix(base[`${side}Hip`], hip, brace), k = mix(base[`${side}Knee`], knee, brace);
+      Object.assign(legs, { [`${side}Hip`]: h, [`${side}Knee`]: k, [`${side}Ankle`]: mix(base[`${side}Ankle`], -90 - h - k, brace) });
+    }
+    // (only the picture moves: his place on the road is not touched)
+    slide = -catching.back * 30 * heavy * catching.slide * (1 - 0.6 * walk) * (action ? 1 - ramp(action.t, 0, 0.14) : 1);
   }
   // With the spear the whole body strikes: he coils over the back foot, then steps deep, the
   // hips and shoulders turning, the back leg driving, the cloak snapping out behind.
-  let sink = 0, twist = 0, snap = 0;
+  let sink = catching ? 5 * catching.lean : 0, twist = 0, snap = 0;
   const stabbing = spear && ["jab", "drive", "pierce", "joust"].includes(action?.move);
   const cutting = twins && ["slice", "cross", "flurry"].includes(action?.move);
   if (action?.name === "sword" && (stabbing || cutting) && !air) {
@@ -384,7 +406,7 @@ export function spartanPose(base, man) {
   // While a javelin is in his hand it is no longer in the case.
   // the other blade: not while that hand is at the axe or the javelin, nor when both are lost
   const off = twins && has("sword") && !dead && !["execute", "impale", "hurl", "javelin"].includes(action?.name) && !man.warrior.trophy ? offAngle : null;
-  return { pose, gear: { suit: man.warrior.suit, lite: man.lite, calm: man.calm, aegis, sink, twist, snap, off, heat: twins ? man.warrior.storm : 0, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
+  return { pose, gear: { calling, catching, slide, suit: man.warrior.suit, lite: man.lite, calm: man.calm, aegis, sink, twist, snap, off, heat: twins ? man.warrior.storm : 0, arm: man.warrior.weapon, weapon, angle: sword[2], trail, block, worn, glow, spin, roll,
     // in the great moments the shield is drawn in front of him, never lost behind his back
-    front: action?.name === "zeus" || (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
+    front: (action?.name === "sword" && ULTIMATES.has(action.move)) || action?.name === "execute" || action?.name === "impale", wear: strength <= 30 ? 2 : strength <= 60 ? 1 : 0, ready: fury >= FURY_NEEDS, javelins: weapon === "javelin" ? Math.max(0, javelins - 1) : javelins } };
 }

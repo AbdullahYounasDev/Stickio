@@ -14,12 +14,15 @@ import { spartanPose, STANCE } from "../spartan/moves";
 import Spartan from "../spartan/Spartan";
 import FoundScene, { FoundNames } from "../spartan/FoundScene";
 import ThrownWeapon from "../spartan/Thrown";
+import { handOf } from "../spartan/catch";
 import SkyAxe from "../spartan/SkyAxe";
-import { unseen } from "../spartan/zeus";
+import { SCALE } from "../spartan/zeus";
+import { unseen, ZEUS, zeusFigure } from "../spartan/zeus";
+import ZeusCharge from "../spartan/ZeusCharge";
 import { SCENES } from "../spartan/combos";
 import { CometFlame, Phalanx, SkySword, ThrownSpear } from "../spartan/Ultimates";
 
-export const SCALE = 0.75; // size of the man in the scene
+export { SCALE };
 
 // man: the game's state. width: how wide the scene is at zoom 1.
 export function composeScene(man, width) {
@@ -30,15 +33,17 @@ export function composeScene(man, width) {
     left: (man.feet.left - man.drawY) / SCALE,
   });
   const stood = spartanPose(stance, man);
-  const { gear } = stood;
+  // the Axe of Zeus's finisher places him itself, wherever in the sky that is
+  const sky = man.warrior.action?.name === "zeus" && man.warrior.action.t >= ZEUS.sky ? zeusFigure(man.warrior.action, stance, stood.gear, height) : null;
+  const gear = sky?.gear ?? stood.gear;
   const thrown = man.warrior.knock && !man.warrior.dead ? knockPose(man.warrior.knock, stood.pose) : null;
-  const pose = thrown?.pose ?? stood.pose;
+  const pose = sky?.pose ?? thrown?.pose ?? stood.pose;
 
   const view = viewOf(man.zoom ?? 1, width, GROUND);
   const camera = man.camera ?? man.x - view.width / 2;
   const ground = GROUND + man.lift;
-  const x = man.x - camera; // where the man is on screen
-  const pelvisY = ground - man.drawY - (height + 6 - (thrown?.sink ?? 0) - (gear?.sink ?? 0)) * SCALE;
+  const x = (sky?.x ?? man.x) + (gear?.slide ?? 0) - camera; // where the man is on screen
+  const pelvisY = sky ? ground - sky.y : ground - man.drawY - (height + 6 - (thrown?.sink ?? 0) - (gear?.sink ?? 0)) * SCALE;
   let turn = forward * Math.max(0.85, Math.abs(man.facing)); // turning, without going paper thin
   turn *= 1 - 0.16 * (gear?.twist ?? 0); // shoulders turned away as he coils
   // A spinning slash turns him right round.
@@ -50,6 +55,11 @@ export function composeScene(man, width) {
   const slam = impact?.big && impact.t < 0.45 ? (1 - impact.t / 0.45) * 9 : 0;
   const shake = Math.max(slam, man.war.quake * 16);
   const jolt = shake ? [Math.sin(man.time * 95) * shake, Math.cos(man.time * 80) * shake] : [0, 0];
+
+  // where his hammer hand is, in the world: the hammer comes to it, and nowhere else
+  const [hx, hy] = handOf(pose);
+  const hand = { x: camera + x + SCALE * turn * hx, y: ground - pelvisY - SCALE * hy, angle: gear?.angle ?? 0, dir: Math.sign(turn) };
+  const flash = gear?.catching && gear.catching.u < 0.22 ? 1 - gear.catching.u / 0.22 : 0;
 
   const move = man.warrior.action?.name === "sword" ? man.warrior.action.move : null;
   const through = move ? man.warrior.action.t / SWORD[move].time : 0;
@@ -83,7 +93,8 @@ export function composeScene(man, width) {
       {flashes && (man.lite ? [1] : [1, 2, 3]).map((n) => <g key={`f${n}`} transform={`translate(${flashes.offset - Math.sign(flashes.to - flashes.from) * Math.min(n * 48, Math.abs(flashes.offset - flashes.from))} 0)`} opacity={0.45 - n * 0.1}>{hero}</g>)}
       {charging && <g transform={`translate(${x} ${pelvisY - 40}) scale(${forward} 1)`}><CometFlame time={man.time} /></g>}
       {gone ? null : cuts ? <g transform={`translate(${cuts.offset} 0)`}>{hero}</g> : hero}
-      {man.warrior.action?.name === "zeus" && <SkyAxe action={man.warrior.action} camera={camera} ground={ground} />}
+      {sky && <SkyAxe action={man.warrior.action} camera={camera} ground={ground} />}
+      {sky?.gear.charged && <ZeusCharge figure={sky} x={x} y={pelvisY} turn={turn} time={man.time} calm={man.calm} />}
       {man.warrior.annoyed > 0 && !man.warrior.dead && (
         <g transform={`translate(${x + forward * 26} ${pelvisY - 98}) scale(${1 + Math.sin(man.time * 20) * 0.14})`} fill="none" strokeLinecap="round">
           <path d="M-10 -3 Q-3 -3 -3 -10 M3 -10 Q3 -3 10 -3 M10 3 Q3 3 3 10 M-3 10 Q-3 3 -10 3" stroke="#3a0a08" strokeWidth="6" />
@@ -97,7 +108,24 @@ export function composeScene(man, width) {
       {!SCENES.has(man.warrior.action?.name) && !man.warrior.dead && <FoundNames at={man.x} gear={man.war.gear} taking={man.warrior.taking} camera={camera} width={view.width} ground={ground} lesson={man.lesson} time={man.time} />}
       {man.war.wrath && <ThrownSpear wrath={man.war.wrath} camera={camera} ground={ground} />}
       {man.war.sky && <SkySword sky={man.war.sky} camera={camera} ground={ground} />}
-      <ThrownWeapon thrown={man.warrior.thrown} camera={camera} ground={ground} time={man.time} />
+      <ThrownWeapon thrown={man.warrior.thrown} camera={camera} ground={ground} time={man.time} hand={hand} />
+      {/* his open hand glows as he calls it, and flashes as it lands there */}
+      {(gear?.calling > 0 || flash > 0) && (
+        <g transform={`translate(${hand.x - camera} ${ground - hand.y})`}>
+          {gear.calling > 0 && (
+            <>
+              <circle r={15 + Math.sin(man.time * 22) * 2.5} fill="#ffb03a" opacity={0.4 * gear.calling} />
+              <circle r="7" fill="#ffe9a8" opacity={0.75 * gear.calling} />
+            </>
+          )}
+          {flash > 0 && (
+            <>
+              <circle r={(gear.catching.great ? 52 : 30) * (1.4 - flash * 0.4)} fill="#ffd35a" opacity={(man.calm ? 0.2 : 0.55) * flash} />
+              <circle r={gear.catching.great ? 20 : 12} fill="#fff6d8" opacity={(man.calm ? 0.35 : 0.9) * flash} />
+            </>
+          )}
+        </g>
+      )}
       <ThrownJavelins flying={man.warrior.flying} camera={camera} ground={ground} />
       <Weather lite={man.lite} width={view.width} top={view.top} time={man.time} camera={camera} />
     </g>

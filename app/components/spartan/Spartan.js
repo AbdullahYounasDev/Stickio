@@ -7,6 +7,7 @@ import JavelinCase from "./equipment/JavelinCase";
 import { Scabbard } from "./equipment/Sword";
 import { Leg, ShieldArm, SwordArm } from "./Limbs";
 import { Breath, Eyes, Shine, Sparks } from "./armour/Extras";
+import { ShieldFront } from "./equipment/Shield";
 import { kit } from "./suits";
 import SwordTrail from "./SwordTrail";
 
@@ -33,6 +34,7 @@ export default function Spartan({ pose, gear, time = 0, wind = 0, facingLeft = f
         <g transform={torso}>
           <Cape suit={suit} time={time} wind={wind} />
           {worn.case && <JavelinCase count={javelins} />}
+          {worn.slung && <g transform="translate(-24 24) rotate(-10) scale(0.9)"><ShieldFront suit={suit} turn={14} /></g>}
         </g>
         {!guarding && <g transform="translate(0 64)">{facingLeft ? sword : shield}</g>}
         {guarding && facingLeft && <g transform="translate(0 64)">{sword}</g>}

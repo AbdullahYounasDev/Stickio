@@ -49,10 +49,12 @@ export function spartanSounds(before, after) {
     if (passed(ZEUS.sky)) sounds.push("thunder", "warcry");
     if (passed(ZEUS.hurl)) sounds.push("throw", "axeSwing");
     if (passed(ZEUS.hit)) sounds.push("behead", "slam");
-    if (passed(ZEUS.lands)) sounds.push("land");
-    if (passed(ZEUS.push + 0.1)) sounds.push("groan");
+    if (passed(ZEUS.grab)) sounds.push("land");
+    if (passed(ZEUS.push + 0.1)) sounds.push("groan", "spearHit");
+    if (passed(ZEUS.pull)) sounds.push("draw");
+    if (passed(ZEUS.out - 0.04)) sounds.push("spearHit");
     if (passed(ZEUS.bolt)) sounds.push("thunder", "slam", "break");
-    if (passed(ZEUS.pull)) sounds.push("draw", "spearHit");
+    if (passed(ZEUS.lands)) sounds.push("land");
   } else if (is.action?.name === "hurl") {
     if ((was.action?.name !== "hurl" || was.action.t < HURL.release) && is.action.t >= HURL.release) sounds.push("throw", "warcry");
   } else if (is.action) {

@@ -6,10 +6,10 @@ import { HURL, IMPALE } from "../spartan/impale";
 import { BOLTS, GUARD, STORM, WEAPONS, weaponOf } from "../spartan/weapons";
 import { dropFinds, updateFinds } from "../spartan/finds";
 import { tally } from "../coins/tally";
-import { ZEUS } from "../spartan/zeus";
+import { slideOf, ZEUS } from "../spartan/zeus";
 import { blow, dent } from "./blows";
 import { fleeing, kicks, loseNerve, RUSH, RUSH_FROM, tripsOnStone, tumble, tumbling } from "./antics";
-import { footed, parry, spearable, updateAxe, updateWarlord, updateWaves } from "./warlord";
+import { parry, spearable, updateAxe, updateWarlord, updateWaves } from "./warlord";
 import { behead, headComesOff, maybeSever } from "./dismember";
 import { CHARGE_SPEED, LOCKED, spearMoves, updateSpears } from "./spear";
 import { updateThrown } from "./thrown";
@@ -688,6 +688,19 @@ function finisher(war, warrior, dt, { x, y }) {
   }
 }
 
+// Where he comes to land: beside the Warlord, on road flat enough for both his feet, as near
+// to the usual place as there is.
+function landing(foe, side) {
+  const flat = (at) => surface(at) > PIT && [-34, -17, 17, 34].every((d) => Math.abs(surface(at + d) - surface(at)) <= 10);
+  for (const off of [0, -12, 12, -24, 24, 40, 60, -40]) {
+    for (const way of [side, -side]) {
+      const at = foe.x + way * (ZEUS.stand + off);
+      if (flat(at) && Math.abs(surface(at) - surface(foe.x)) < 24) return { at, side: way };
+    }
+  }
+  return { at: foe.x, side };
+}
+
 // The Axe of Zeus's finisher (spartan/zeus.js). He need not be near: he comes from the sky.
 function skyfall(war, warrior) {
   const action = warrior.action;
@@ -702,8 +715,9 @@ function skyfall(war, warrior) {
   } else war.press = null;
   if (ready && action?.name === "sword" && action.t < 0.1) {
     // he comes down on the side the Warlord faces, or the other if there is no footing there
-    if (!footed(ready.x, ready.dir) && footed(ready.x, -ready.dir)) ready.dir = -ready.dir;
-    warrior.action = { name: "zeus", t: 0, foe: ready.id, dir: -ready.dir, stand: ready.x + ready.dir * ZEUS.stand, floor: ready.y, mark: ready.x };
+    const spot = landing(ready, ready.dir);
+    ready.dir = spot.side;
+    warrior.action = { name: "zeus", t: 0, foe: ready.id, dir: -ready.dir, stand: spot.at, floor: ready.y, road: surface(spot.at) > PIT ? surface(spot.at) : ready.y, mark: ready.x };
     ready.doomed = true;
     war.press = null;
     return;
@@ -714,10 +728,23 @@ function skyfall(war, warrior) {
   boss.doomed = true;
   boss.look = Math.max(0, Math.min(1, (action.t - ZEUS.look) / 0.8));
   const away = action.dir;
+  // the throw drives him back a little on his knees
+  boss.x = boss.spot = action.mark + away * slideOf(action.t);
+  // blood as it goes in, as it goes deeper, and most as it comes out
   if (action.t >= ZEUS.hit && !boss.pierced) {
     boss.pierced = true;
-    spurt(war, boss.x, boss.y + 100, away, 30, 1.2);
-    war.quake = 0.4;
+    spurt(war, boss.x, boss.y + 104, away, 30, 1.2);
+    war.quake = 0.5;
+  }
+  if (action.t >= ZEUS.push + 0.08 && !boss.driven) {
+    boss.driven = true;
+    spurt(war, boss.x - away * 12, boss.y + 100, -away, 18, 0.9);
+    war.quake = Math.max(war.quake, 0.18);
+  }
+  if (action.t >= ZEUS.out - 0.04 && !boss.torn) {
+    boss.torn = true;
+    spurt(war, boss.x - away * 12, boss.y + 112, -away, 64, 1.6);
+    war.quake = Math.max(war.quake, 0.35);
   }
   if (action.t >= ZEUS.falls) {
     Object.assign(boss, { smitten: true, fall: "back", skyward: false });

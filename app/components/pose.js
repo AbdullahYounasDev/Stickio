@@ -36,7 +36,7 @@ function step(u, { stride, stance, lift }) {
 }
 
 // Two-bone IK: hip and knee angles that put the ankle at (x, y) from the pelvis.
-function solveLeg(x, y) {
+export function solveLeg(x, y) {
   const d = clamp(Math.hypot(x, y), 20, THIGH + SHIN - 0.01);
   const aim = Math.atan2(-x, y);
   const a = Math.acos(clamp((THIGH ** 2 + d ** 2 - SHIN ** 2) / (2 * THIGH * d), -1, 1));
