@@ -6,7 +6,7 @@ import { HURL, IMPALE } from "./impale";
 import { ZEUS } from "./zeus";
 import { ceiling, PIT, surface } from "../level";
 import { AXE_MOVES, SETTLE } from "./axe";
-import { CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP, SCENES } from "./combos";
+import { HANG_MOST, PLUNGE, CHAIN_WINDOW, chooseStrike, EXECUTE, IMPACT_LASTS, FURY_NEEDS, SWORD, TAUNT, ULTIMATES, WHEEL_LEAP, SCENES } from "./combos";
 import { drop, updateDrops } from "./drops";
 import { GUARD, STEP, STORM, weaponOf } from "./weapons";
 import { EQUIPMENT } from "./equipment";
@@ -158,6 +158,9 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     const quick = action.name === "sword" && !ULTIMATES.has(action.move) ? 1 + storm * STORM.quicker : 1;
     action = { ...action, t: action.t + dt * quick };
     if (action.name === "zeus") queued = false;
+    // a jump attack waits, ready, until he is down
+    const plunge = action.name === "sword" && !action.struck && !warrior.dead ? PLUNGE[action.move] : undefined;
+    if (plunge && !grounded && action.t > plunge * time && (action.hang ?? 0) < HANG_MOST) action = { ...action, t: plunge * time, hang: (action.hang ?? 0) + dt };
     // once he has seen it, a second press goes straight to the end of the sky finisher
     if (action.name === "zeus" && pressed && warrior.canSkip && action.t > 0.3 && action.t < ZEUS.falls) action = { ...action, t: ZEUS.falls };
     const after = action.t / time;
@@ -173,9 +176,9 @@ export function updateWarrior(warrior, keys, dt, { x, y, facing, crouch, grounde
     }
     if (action.move === "wheel" && grounded && before < 0.06 && after >= 0.06) leap = WHEEL_LEAP;
     // A dive ends in a blow to the ground.
-    if (["dive", "skewer", "meteor", "crash"].includes(action.move) && !action.struck && grounded && after >= 0.3) {
-      action = { ...action, struck: true };
-      impact = { x: x + dir * 62, y, t: 0 };
+    if (plunge && grounded && after >= 0.3) {
+      action = { ...action, struck: true, down: action.t };
+      impact = { x: x + dir * 62, y, t: 0, big: action.move === "meteor" || action.move === "smite" };
     }
     // a stroke of several cuts stays one frame past its end, so that none is lost with it
     // (a full power that throws his weapon lasts until it is home again)

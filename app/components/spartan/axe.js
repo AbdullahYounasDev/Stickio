@@ -95,7 +95,7 @@ export function strokeAt(move, t, from) {
 }
 
 // What the rest of him does: off the ground, down on a knee, turning.
-function body(move, t, struck) {
+function body(move, t, down) { // down: the moment he landed, if he has
   if (move === "hew") {
     const coil = ramp(t, 0.08, 0.3) * (1 - ramp(t, 0.34, 0.52));
     return { spin: 1 - 0.42 * coil, low: 14 * ramp(t, 0.3, 0.52) * (1 - ramp(t, 0.8, 1)), hop: 0, roll: 0 };
@@ -110,7 +110,7 @@ function body(move, t, struck) {
   }
   if (move === "reave") return { spin: 1, hop: 0, low: 46 * ramp(t, 0.04, 0.2) * (1 - ramp(t, 0.82, 1)), kneel: true, roll: 0 };
   const turning = t < 0.3 ? 360 * ramp(t, 0.02, 0.3) : 0;
-  return { spin: 1, hop: 0, low: struck ? 30 * ramp(t, 0.3, 0.4) * (1 - ramp(t, 0.82, 1)) : 0, roll: turning, tuck: ramp(t, 0.02, 0.12) * (1 - ramp(t, 0.24, 0.34)) };
+  return { spin: 1, hop: 0, low: down === undefined ? 0 : 30 * ramp(t, down, down + 0.1) * (1 - ramp(t, 0.82, 1)), roll: turning, tuck: ramp(t, 0.02, 0.12) * (1 - ramp(t, 0.24, 0.34)) };
 }
 
 // The legs for that: base is how he would stand, height the height of his hips.
@@ -158,7 +158,7 @@ export function axeFigure(warrior, rest, off) {
     const from = action.from && AXE_MOVES.includes(action.from.move) ? resting(action.from.move, action.from.since) : { ...home, two: 0 };
     axe = strokeAt(action.move, t, from);
     two = mix(from.two, 1, ramp(t, 0, 0.12));
-    extra = body(action.move, t, action.struck);
+    extra = body(action.move, t, action.down === undefined ? undefined : action.down / SWORD[action.move].time);
   } else {
     axe = resting(last, since);
     two = axe.two;

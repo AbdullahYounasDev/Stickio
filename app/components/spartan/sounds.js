@@ -1,6 +1,6 @@
 // Which sounds the Spartan makes between one frame of the game and the next.
 import { cueOf } from "../enemies/cues";
-import { EXECUTE, SWORD, TAUNT, ULTIMATES } from "./combos";
+import { EXECUTE, SWORD, TAUNT, ULTIMATES, PLUNGE } from "./combos";
 import { HURL, IMPALE } from "./impale";
 import { EQUIPMENT } from "./equipment";
 import { STORM } from "./weapons";
@@ -60,7 +60,7 @@ export function spartanSounds(before, after) {
   } else if (is.action) {
     const { name, move } = is.action;
     const time = name === "sword" ? SWORD[move].time : name === "taunt" ? TAUNT.time : EQUIPMENT.javelin.time;
-    const same = was.action?.name === name && was.action.t < is.action.t;
+    const same = was.action?.name === name && was.action.t <= is.action.t; // (held in the air, its time stands still)
     const now = is.action.t / time;
     const then = same ? was.action.t / time : -1;
     const passed = (moment) => then < moment && now >= moment;
@@ -73,8 +73,9 @@ export function spartanSounds(before, after) {
       if (move === "wrath" && passed(0.5)) sounds.push("slam", "spearHeavy", "break");
       if (move === "olympian" && passed(SWORD.olympian.at)) sounds.push("rumble");
       if (move === "thousand" && passed(0.8)) sounds.push("twinCrash", "slam");
-      if ((move === "quake" || move === "meteor") && passed(SWORD[move].at + 0.08)) sounds.push("slam");
-      if (passed(SWORD[move].at)) sounds.push(SWORD[move].sound);
+      if (move === "quake" && passed(SWORD[move].at + 0.08)) sounds.push("slam");
+      // (a jump attack is heard as he comes down; the slam of the heavy ones is the landing's own)
+      if (PLUNGE[move] ? is.action.struck && !(same && was.action.struck) : passed(SWORD[move].at)) sounds.push(SWORD[move].sound);
     } else if (name === "kick") {
       if (passed(0.2)) sounds.push("throw");
     } else if (name === "javelin") {

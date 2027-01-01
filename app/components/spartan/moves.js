@@ -3,7 +3,7 @@
 // Angles are in the world: 0 hangs down, negative reaches forwards, -180 is straight up.
 import { armTo as axeArm, axeFigure, legsOf, wakeOf, AXE_MOVES } from "./axe";
 import { CATCH, armTo, catchOf, comingFrom, HOME, homing } from "./catch";
-import { EXECUTE, FURY_NEEDS, SWORD, TAUNT, ULTIMATES } from "./combos";
+import { EXECUTE, FURY_NEEDS, PLUNGE, SWORD, TAUNT, ULTIMATES } from "./combos";
 import { hasItem } from "./controller";
 import { armOf, CARRY, heldAt, hurlOf } from "./impale";
 import { EQUIPMENT } from "./equipment";
@@ -304,7 +304,22 @@ export function spartanPose(base, man) {
     if (held && w > 0) sword = [...axeArm(held.near), held.angle].map((v, n) => mix(sword[n], v, w));
   }
 
+  // Falling with a jump attack ready: he leans into the dive, legs trailing and working, the
+  // more the longer the fall, and comes out of it as he lands.
   const legs = {};
+  let plunging = 0;
+  if (action?.hang) {
+    const t = action.t / SWORD[action.move].time;
+    const into = (1 - Math.exp(-6 * action.hang)) * (action.struck ? 1 - ramp(t, PLUNGE[action.move], PLUNGE[action.move] + 0.14) : 1);
+    const beat = Math.sin(action.hang * 13);
+    spine += (11 + 3 * beat) * into;
+    for (const [side, hip, knee, way] of [["right", -34, 74, 1], ["left", 30, 40, -1]]) {
+      const h = mix(base[`${side}Hip`], hip + 9 * beat * way, into), k = mix(base[`${side}Knee`], knee - 10 * beat * way, into);
+      Object.assign(legs, { [`${side}Hip`]: h, [`${side}Knee`]: k, [`${side}Ankle`]: -90 - h - k + 14 * into });
+    }
+    if (!action.struck) trail = null; // (a wake that stands still is no wake)
+    plunging = into;
+  }
   // the catch drives him back: braced, knees giving, and his feet slide
   let slide = 0;
   if (catching) {
@@ -321,7 +336,7 @@ export function spartanPose(base, man) {
   }
   // With the spear the whole body strikes: he coils over the back foot, then steps deep, the
   // hips and shoulders turning, the back leg driving, the cloak snapping out behind.
-  let sink = catching ? 5 * catching.lean : low, twist = 0, snap = 0;
+  let sink = catching ? 5 * catching.lean : low, twist = 0, snap = plunging; // (the cloak streams)
   const stabbing = spear && ["jab", "drive", "pierce", "joust"].includes(action?.move);
   const cutting = twins && ["slice", "cross", "flurry"].includes(action?.move);
   if (action?.name === "sword" && (stabbing || cutting) && !air) {

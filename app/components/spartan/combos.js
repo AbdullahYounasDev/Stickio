@@ -59,6 +59,11 @@ export const SWORD = {
   thousand: { time: 2.1, at: 0.8, sound: "twinFlurry", keys: [[0.1, 26, -112, 90], [0.18, -100, -4, 82], [0.26, 24, -112, 90], [0.34, -106, -4, 100], [0.42, 24, -112, 90], [0.5, -96, -4, 82], [0.6, 24, -112, 90], [0.68, -48, -26, 150], [0.9, -48, -26, 150]], off: [[0.1, -96, -4, 104], [0.18, 24, -112, 92], [0.26, -104, -4, 78], [0.34, 24, -112, 92], [0.42, -96, -6, 96], [0.5, 24, -112, 92], [0.6, -100, -4, 80], [0.68, -30, -30, 140], [0.9, -30, -30, 140]] },
 };
 
+// The jump attacks, whose blow lands when he does. Each is held at this moment of its stroke
+// for as long as he is still in the air. (The twins' drill strikes on its way down instead.)
+export const PLUNGE = { dive: 0.39, skewer: 0.39, meteor: 0.44, crash: 0.39, smite: 0.44 };
+export const HANG_MOST = 4; // seconds: no fall is as long, so no stroke can stick
+
 export const CHAIN_WINDOW = 0.6; // how long after a stroke the next press still continues it
 export const FURY_NEEDS = 5; // strokes in a row before Spartan Fury is ready
 export const WHEEL_LEAP = 390;

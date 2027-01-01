@@ -1,7 +1,7 @@
 // Watches the game from one frame to the next and sets off the effects. A run of sword
 // strokes builds up step by step: white, gold, fire, lightning, then crimson and gold,
 // and Spartan Fury at the end.
-import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES } from "../spartan/combos";
+import { EXECUTE, FURY_NEEDS, SWORD, ULTIMATES, PLUNGE } from "../spartan/combos";
 import { STORM } from "../spartan/weapons";
 import { IMPALE } from "../spartan/impale";
 import { CATCH } from "../spartan/catch";
@@ -509,14 +509,20 @@ export function direct(fx, before, after, dt) {
   impaling(fx, after, before, dt);
   if (is.action?.name === "sword") {
     const { move, t } = is.action;
-    const same = was.action?.name === "sword" && was.action.t < t;
+    const same = was.action?.name === "sword" && was.action.t <= t; // (held in the air, its time stands still)
     const now = t / SWORD[move].time;
     const then = same ? was.action.t / SWORD[move].time : -1;
 
     const passed = (moment) => then < moment && now >= moment;
 
     if (ULTIMATES.has(move)) ultimate(fx, move, { now, passed, x, y, dir, dt, state: after, was: before });
-    else if (passed(SWORD[move].at)) stroke(fx, move, is.fury, x, y, dir);
+    else if (PLUNGE[move]) {
+      // a jump attack breaks on the ground when he does; only the axe draws lightning on the way
+      const landed = is.action.struck && !(same && was.action.struck);
+      if (move === "smite" && passed(SWORD[move].at)) stroke(fx, move, is.fury, x, y, dir);
+      else if (move !== "smite" && landed) stroke(fx, move, is.fury, x, y, dir);
+      if (move === "smite" && landed) spread(fx, x, y, dir);
+    } else if (passed(SWORD[move].at)) stroke(fx, move, is.fury, x, y, dir);
 
     // the slide leaves a line of lightning on the ground, there for a moment
     if (move === "reave") (fx.low ? [0.2, 0.4, 0.6, 0.8] : [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]).forEach((moment) => passed(moment) && chain(fx, ground(x - dir * (fx.low ? 100 : 60), y, dir * (fx.low ? 110 : 70), fx.low ? 1 : 2), 3, 0.7));
@@ -527,14 +533,6 @@ export function direct(fx, before, after, dt) {
       if (now > 0.1 && now < 0.8) burst(fx, x, y + 90, { count: 3, color: "#ffc94a", speed: 140, size: 4, life: 0.35, gravity: -60 });
     }
     if (move === "dive" && !is.action.struck && now > 0.3) burst(fx, x, y + 120, { count: 5, color: "#ffc94a", speed: 80, size: 6, life: 0.3, gravity: -200, streak: false });
-  }
-
-  // wherever the axe's dive comes down, whether or not the stroke is over by then
-  if (is.action?.move === "smite" && !after.grounded) fx.diving = true;
-  if (is.knock || is.dead) fx.diving = false;
-  if (fx.diving && after.grounded) {
-    fx.diving = false;
-    spread(fx, x, after.drawY, dir);
   }
 
   // the hammer in flight trails fire, and each thing it strikes bursts
